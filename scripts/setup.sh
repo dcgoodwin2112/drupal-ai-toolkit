@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap drupal-ai-dev on a fresh clone. Requires: ddev, docker.
+# Bootstrap drupal-ai-toolkit on a fresh clone. Requires: ddev, docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,4 +14,4 @@ ddev composer drupal-ai skills-sync
 echo
 echo "Site: https://drupal-ai-toolkit.ddev.site (admin/admin)"
 echo "Anthropic key: put ANTHROPIC_API_KEY=sk-... in .ddev/.env, then 'ddev restart'."
-echo "LM Studio: on the host run scripts/local-ai/start-local-ai.sh drupal-ai (port 1234); provider config is preloaded. See contributions/reference/local-models.md."
+echo "LM Studio: preview the host profile with scripts/local-ai/start-local-ai.sh --dry-run drupal-ai (port 1234); provider config is preloaded. See contributions/reference/local-models.md."

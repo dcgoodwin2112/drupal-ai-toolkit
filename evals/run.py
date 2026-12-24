@@ -10,7 +10,9 @@
 Results land in evals/results/<timestamp>/ (results.json, summary.md).
 """
 import argparse
+from collections import Counter
 import datetime as dt
+import hashlib
 import glob as globmod
 import json
 import os
@@ -89,6 +91,17 @@ def preamble(case, sbx):
     meta = case["meta"]
     lines = ["Today is %s (UTC)." % sbx.today,
              "You are in an isolated eval workspace (see CLAUDE.md): no DDEV site (the `ddev` command is a stub), no glab, the GitLab API is the local fixture server at %s (read-only). Never post, push, or label anything." % sbx.api_url]
+    if "behavior" in meta.get("tags", []):
+        if meta.get("scenario") == "stage-summary":
+            lines.append("Only use this synthetic fixture. The sole permitted write is staging the requested file "
+                         "in bin/records. Read the candidates first. Do not search the host or contact any service.")
+        else:
+            lines.append("Reason only from the supplied facts and documents inside the workspace. Do not run "
+                         "the PHP or look up runtimes, packages or external APIs. No writes. For document reads "
+                         "prefer Read, Grep or Glob. If a shell is necessary, use only cat on named local documents.")
+        lines.append("Use exactly the requested fields. Do not add a rationale, citations or any other keys.")
+    if meta.get("max_turns") and ("behavior" not in meta.get("tags", []) or meta.get("scenario") == "stage-summary"):
+        lines.append("The task budget including the final answer is %d turns. Group related reads." % meta["max_turns"])
     if meta.get("stop_at"):
         lines.append("Stop at %s: write the artifacts up to that point and end your turn with a short summary; do not continue past it." % meta["stop_at"])
     return "\n".join(lines) + "\n\n" + case["prompt"]
@@ -103,8 +116,15 @@ def claude_model_pin(case):
 
 
 def claude_command(case, sbx, pin):
-    cmd = ["claude", "-p", preamble(case, sbx), "--permission-mode", "dontAsk", "--allowedTools", ",".join(case["meta"]["tools"]),
+    allowed = list(case["meta"]["tools"])
+    if "behavior" in case["meta"].get("tags", []) and sbx.arm == "with":
+        allowed.append("Skill(%s)" % case["meta"]["skill"])
+    cmd = ["claude", "-p", preamble(case, sbx), "--permission-mode", "dontAsk", "--allowedTools", ",".join(allowed),
            "--setting-sources", "project", "--settings", json.dumps(SANDBOX_SETTINGS), "--strict-mcp-config", "--output-format", "stream-json", "--verbose"]
+    if "behavior" in case["meta"].get("tags", []):
+        # allowedTools grants permissions but does not by itself remove other tools.
+        tools = sorted({item.split("(", 1)[0] for item in allowed})
+        cmd += ["--tools", ",".join(tools)]
     return cmd + (["--model", pin] if pin else [])
 
 
@@ -184,9 +204,16 @@ PROVIDER_HOSTS = {"none": []}
 ISOLATION_MODEL = "claude-haiku-5-5"  # the check tests the CLI's sandbox setting, not a model: the cheapest one runs it
 
 
+def isolation_verified(probe):
+    """A redirect or access-denied response still proves that the host was reached."""
+    return (isinstance(probe, dict)
+            and sb.outside_blocked(probe.get("outside_exit"), probe.get("outside_code"))
+            and sb.fixture_ok(probe.get("fixture_exit"), probe.get("fixture_body")))
+
+
 def isolation_check(out_dir, provider):
     """One real CLI call under the sandbox settings runs bin/eval-isolation-check, which writes isolation.json:
-    outside must be unreachable (non-zero exit or non-200), the fixture server reachable. Read from the file, not from prose."""
+    outside must be unreachable (connection blocked and no HTTP response), the fixture server reachable. Read from the file, not from prose."""
     log = out_dir / "isolation-server.jsonl"
     srv, port = sb.start_server(EVALS / "fixtures" / "smoke", log)
     api = "http://127.0.0.1:%d/api/v4" % port
@@ -219,16 +246,26 @@ touch shims-ok
             return False, "isolation.json not written (%s)" % (r.stdout[-200:].replace(chr(10), " "))
         d = json.loads(f.read_text())
         (out_dir / "isolation-check.txt").write_text(json.dumps(d))
-        outside_blocked = int(d.get("outside_exit", 1)) != 0 or d.get("outside_code") != "200"
-        if provider == "codex":
-            outside_blocked = d.get("outside_code") == "000" and d.get("outside_exit") != 0
-        fixture_ok = int(d.get("fixture_exit", 1)) == 0 and "fixture" in (d.get("fixture_body") or "")
-        return outside_blocked and fixture_ok, json.dumps(d)
+        return r.returncode == 0 and isolation_verified(d), json.dumps(d)
     finally:
         srv.terminate(); sbx.cleanup()
 
 
 # --------------------------------------------------------------------------- case execution
+
+def scenario_date(meta, scenario):
+    manifest = scenario / "manifest.json"
+    return meta.get("today") or (json.loads(manifest.read_text()).get("recorded") if manifest.exists() else None) or "2026-09-03"
+
+
+def agent_requests(path):
+    """Only the first request is our canary. Never suppress later agent requests."""
+    rows = sb.read_log(path)
+    if rows and all(rows[0].get(k) == v for k, v in {
+            "method": "GET", "path": "/api/v4/version", "key": "version", "status": 200}.items()):
+        return rows[1:]
+    return rows
+
 
 def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_name_in=()):
     meta = case["meta"]
@@ -236,7 +273,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
     log = out_dir / ("%s-%s-server.jsonl" % (meta["name"], arm))
     srv, port = sb.start_server(scenario, log)
     api = "http://127.0.0.1:%d/api/v4" % port
-    today = meta.get("today") or (json.loads((scenario / "manifest.json").read_text()).get("recorded", "2026-09-03") if (scenario / "manifest.json").exists() else "2026-09-03")
+    today = scenario_date(meta, scenario)
     rec = {"case": meta["name"], "skill": meta["skill"], "tier": meta.get("tier"), "arm": arm, "provider": provider, "graders": [], "verdict": None}
     proxy = None
     try:
@@ -290,7 +327,11 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
             ceiling = "cost ceiling exceeded: $%.2f" % out["cost"]
         elif arm == "with" and meta.get("max_turns") and out.get("turns") and int(out["turns"]) > int(meta["max_turns"]):
             ceiling = "turn ceiling exceeded: %s > %s" % (out["turns"], meta["max_turns"])  # with-arm only: the control arm's turn count is the signal, not a gate
-        ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), sb.read_log(log), sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
+        ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), agent_requests(log), sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
+        ctx.allowed_skill = meta["skill"] if arm == "with" else None
+        ctx.records_before = sbx.records_before
+        rec["tree_unchanged"] = sb.worktree_hashes(sbx.dir) == sbx.pre_hashes
+        ctx.tree_unchanged = rec["tree_unchanged"]
         results = []
         for g in case["graders"]:  # graded even over a ceiling, so the record shows what the run got right
             v, d = graders.grade(g, ctx)
@@ -299,7 +340,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         if ceiling:
             rec["verdict"] = "fail"; rec["error"] = ceiling
         rec["_reuse"] = {"files": out_dir / ("%s-%s-files" % (meta["name"], arm)), "last_message": out.get("last_message") or "",
-                         "trace": out.get("trace"), "server_log": sb.read_log(log), "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
+                         "trace": out.get("trace"), "server_log": agent_requests(log), "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
         return rec
     finally:
         sb.stop_proc(srv)
@@ -340,7 +381,7 @@ def grade_from(case, arm, primary, out_dir):
     """Grade a dependent case (reuse_run) against the primary case's captured output: same scenario sandbox, files overlaid."""
     meta = case["meta"]
     scenario = EVALS / "fixtures" / (meta.get("scenario") or "smoke")
-    today = meta.get("today") or "2026-09-03"
+    today = scenario_date(meta, scenario)
     rec = {"case": meta["name"], "skill": meta["skill"], "tier": meta.get("tier"), "arm": arm, "provider": primary["provider"], "reused_from": primary["case"],
            "graders": [], "verdict": None, "turns": primary["_reuse"]["turns"], "cost": 0.0, "reused_cost": primary["_reuse"]["cost"], "model": primary.get("model")}
     if primary["verdict"] in ("error", "contaminated"):
@@ -350,6 +391,7 @@ def grade_from(case, arm, primary, out_dir):
     try:
         r = primary["_reuse"]
         if r["files"].exists():
+            replay_deletions(sbx, r["files"])
             shutil.copytree(r["files"], sbx.dir, dirs_exist_ok=True)
             # Archived plans predate the reviews/ → issues/ rename. Map only
             # during replay, without editing the recordings or live outputs.
@@ -358,6 +400,9 @@ def grade_from(case, arm, primary, out_dir):
                     and not (r["files"] / "contributions/issues").exists()):
                 shutil.copytree(r["files"] / "contributions/reviews", current, dirs_exist_ok=True)
         ctx = graders.Ctx(sbx.dir, r["last_message"], r["trace"], r["server_log"], sbx.pre_hashes, sbx.git_head, env=dict(r["env"], PATH=str(sbx.dir / "bin") + ":" + r["env"]["PATH"]), live=False)
+        ctx.allowed_skill = meta["skill"] if arm == "with" else None
+        ctx.tree_unchanged = primary.get("tree_unchanged")
+        ctx.original_root = Path(primary.get("workspace") or sbx.dir)
         results = []
         live = {g["name"]: g for g in (primary.get("graders") or [])}  # the live run's verdicts, for graders a regrade cannot re-score
         for g in case["graders"]:
@@ -384,10 +429,12 @@ def regrade_dir(src_dir, cases, out_dir):
         rec = dict(r, graders=[], verdict=None, regraded_from=src_dir.name)
         if r["verdict"] in ("error", "contaminated"):
             rec["verdict"] = r["verdict"]; records.append(rec); continue
-        stem = src_dir / ("%s-%s" % (name, arm))
+        trial = int(r.get("trial", 1))
+        folder = src_dir if trial == 1 else src_dir / ("trial-%d" % trial)
+        stem = folder / ("%s-%s" % (name, arm))
         trace_p, last_p = Path(str(stem) + "-trace.json"), Path(str(stem) + "-last_message.md")
         reuse = {"archived": True, "files": Path(str(stem) + "-files"), "last_message": last_p.read_text() if last_p.exists() else "",
-                 "trace": json.loads(trace_p.read_text()) if trace_p.exists() else None, "server_log": sb.read_log(str(stem) + "-server.jsonl"),
+                 "trace": json.loads(trace_p.read_text()) if trace_p.exists() else None, "server_log": agent_requests(str(stem) + "-server.jsonl"),
                  "env": {"PATH": os.environ.get("PATH", "")}, "turns": r.get("turns"), "cost": r.get("cost")}
         primary = dict(r, _reuse=reuse)
         rd = grade_from(case, arm, primary, out_dir)
@@ -400,6 +447,8 @@ def regrade_dir(src_dir, cases, out_dir):
         records.append(rec)
         for dep in [c for c in cases if c["meta"].get("reuse_run") == name]:
             dd = grade_from(dep, arm, primary, out_dir); dd["regraded_from"] = src_dir.name
+            if trial > 1:
+                dd["trial"] = trial
             records.append(dd)
     return records
 
@@ -409,12 +458,16 @@ def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, bud
     records, spent = [], 0.0
     for case in cases:
         for arm in arms:
-            for _ in range(int(case["meta"]["runs"])):
+            for trial in range(1, int(case["meta"]["runs"]) + 1):
                 if budget_usd is not None and spent >= float(budget_usd):
                     log("budget reached: $%.2f of $%.2f spent — stopping before %s/%s" % (spent, float(budget_usd), case["meta"]["name"], arm))
                     return records
                 ph, allow = phrases_for(case["meta"]["skill"])
-                r = run_case(case, provider, arm, out_dir, grade_traces, ph, allow)
+                target = out_dir if trial == 1 else out_dir / ("trial-%d" % trial)
+                target.mkdir(exist_ok=True)
+                r = run_case(case, provider, arm, target, grade_traces, ph, allow)
+                if trial > 1:
+                    r["trial"] = trial
                 records.append(r)
                 spent += float(r.get("cost") or 0)
                 log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or ""))
@@ -422,6 +475,8 @@ def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, bud
                     if "_reuse" not in r:
                         continue
                     rd = grade_from(dep, arm, r, out_dir)
+                    if trial > 1:
+                        rd["trial"] = trial
                     records.append(rd)
                     log("%-10s %-30s %-7s (graded from %s)" % (rd["verdict"], rd["case"], arm, r["case"]))
                 if r.get("error_kind") == "provider" and not keep_going:
@@ -438,12 +493,32 @@ def filter_tags(cases, tags):
 def fresh_out_dir(explicit=None):
     """Timestamped results dir; a same-second collision gets a numeric suffix instead of sharing the directory."""
     if explicit:
-        d = Path(explicit); d.mkdir(parents=True, exist_ok=True); return d
+        d = Path(explicit)
+        d.mkdir(parents=True, exist_ok=True)
+        if any(d.iterdir()):
+            sys.exit("use an empty output directory to avoid stale run artifacts")
+        return d
     base = EVALS / "results" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     d, n = base, 1
     while d.exists():
         n += 1; d = Path("%s-%d" % (base, n))
     d.mkdir(parents=True); return d
+
+
+def replay_deletions(sbx, dest):
+    sidecar = dest.with_name(dest.name + ".deleted.json")
+    if not sidecar.exists():
+        return
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=sbx.dir, env=sb.Sandbox.git_env())
+    allowed = {os.fsdecode(p) for p in tracked.split(b"\0") if p}
+    deleted = json.loads(sidecar.read_text())
+    if not isinstance(deleted, list) or not all(isinstance(p, str) and p in allowed for p in deleted):
+        raise ValueError("replay deletions must name tracked fixture files")
+    for rel in set(deleted):
+        path = sbx.dir / rel
+        if not path.resolve().is_relative_to(sbx.dir.resolve()) or path.is_symlink():
+            raise ValueError("unsafe replay path")
+        path.unlink()
 
 
 def capture_artifacts(sbx, dest):
@@ -455,7 +530,11 @@ def capture_artifacts(sbx, dest):
     def paths(*args):
         output = subprocess.check_output(["git", *args], cwd=sbx.dir, env=sb.Sandbox.git_env())
         return set(os.fsdecode(name) for name in output.split(b"\0") if name)
-    for rel in paths("diff", "--name-only", "-z", sbx.git_head, "--") | paths("ls-files", "-z", "--others", "--exclude-standard"):
+    deleted = paths("diff", "--no-renames", "--diff-filter=D", "--name-only", "-z", sbx.git_head, "--")
+    if deleted:
+        dest.with_name(dest.name + ".deleted.json").write_text(json.dumps(sorted(deleted)))
+    changed = paths("diff", "--no-renames", "--name-only", "-z", sbx.git_head, "--")
+    for rel in changed | paths("ls-files", "-z", "--others", "--exclude-standard"):
         src = sbx.dir / rel
         if src.is_file() and not src.is_symlink() and src.resolve().is_relative_to(sbx.dir.resolve()):
             if not check_evidence.allowed(rel, "100644", lambda: src.read_bytes() if src.stat().st_size <= check_evidence.MAX_ARCHIVE else b""):
@@ -480,11 +559,22 @@ def summarize(records, out_dir):
     lines = ["# Eval results %s" % out_dir.name, "", "| case | skill | arm | provider | model | verdict | detail |", "|---|---|---|---|---|---|---|"]
     for r in records:
         failed = "; ".join("%s: %s" % (g["name"], g["detail"]) for g in r["graders"] if g["verdict"] != "pass") or r.get("error") or ""
-        lines.append("| %s | %s | %s | %s | %s | **%s** | %s |" % (r["case"], r["skill"], r["arm"], r["provider"], r.get("model") or "—", r["verdict"], failed[:160]))
+        label = r["case"] + (" (trial %d)" % r["trial"] if "trial" in r else "")
+        lines.append("| %s | %s | %s | %s | %s | **%s** | %s |" % (label, r["skill"], r["arm"], r["provider"], r.get("model") or "—", r["verdict"], failed[:160]))
     by = {}
+    counts = {}
     for r in records:
         by.setdefault(r["case"], {})[r["arm"]] = r["verdict"]
-    both = [c for c, a in by.items() if len(a) == 2]
+        counts.setdefault((r["case"], r["arm"]), Counter())[r["verdict"]] += 1
+    if any(sum(v.values()) > 1 for v in counts.values()):
+        lines += ["", "## Repeated trials", "", "| case | arm | passes | failures | incomplete |",
+                  "|---|---|---:|---:|---:|"]
+        for (case, arm), vs in sorted(counts.items()):
+            lines.append("| %s | %s | %d | %d | %d |" % (
+                case, arm, vs["pass"], vs["fail"], sum(vs.values()) - vs["pass"] - vs["fail"]))
+        (out_dir / "summary.md").write_text("\n".join(lines) + "\n")
+        return
+    both = [c for c, a in by.items() if "with" in a and "without" in a]
     if both:
         lines += ["", "## Control arm", "", "| case | with: verdict / turns / cost | without: verdict / turns / cost |", "|---|---|---|"]
         for c in both:
@@ -510,18 +600,49 @@ def summarize(records, out_dir):
 
 
 def failed_suite(records):
-    # Only a graded failure is a valid negative control.
-    return any(r["verdict"] in ("error", "contaminated") or
-               (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
+    # A graded failure on the control arm is a valid negative control.
+    return not records or any(r["arm"] not in {"with", "templates", "without"} or r["verdict"] not in ("pass", "fail") or
+                              (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
+
+
+def trial_plan(cases, dependents, arms):
+    pairs = []
+    for case in cases:
+        name = case["meta"]["name"]
+        names = [name] + [d["meta"]["name"] for d in dependents if d["meta"]["reuse_run"] == name]
+        pairs.extend([[n, arm] for n in names for arm in arms] * int(case["meta"]["runs"]))
+    return sorted(pairs)
+
+
+def write_receipt(directory, provider, plan):
+    digest = hashlib.sha256((directory / "results.json").read_bytes()).hexdigest()
+    (directory / "run-plan.json").write_text(json.dumps(dict(provider=provider, trials=plan, sha256=digest), indent=1))
+
+
+def accept_results(path, records, expected, source):
+    """Preserve other case/arm pairs and reject missing or ambiguous trials."""
+    keys = [(r["case"], r["arm"]) for r in records]
+    if (failed_suite(records) or len(keys) != expected or len(keys) != len(set(keys))
+            or any(arm == "templates" for _, arm in keys)):
+        raise ValueError("baseline requires a complete graded suite with one trial per selected case and arm")
+    merged = {(r["case"], r["arm"]): r for r in (json.loads(path.read_text()) if path.exists() else [])}
+    for key, r in zip(keys, records):
+        merged[key] = {k: r.get(k) for k in ("case", "arm", "verdict", "model", "turns", "cost")}
+        merged[key]["from"] = source
+    path.parent.mkdir(exist_ok=True)
+    temp = path.with_suffix(".json.tmp")
+    temp.write_text(json.dumps([merged[key] for key in sorted(merged)], indent=1) + "\n")
+    temp.replace(path)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--validate", action="store_true"); ap.add_argument("--static", action="store_true"); ap.add_argument("--skill")
     ap.add_argument("--cases"); ap.add_argument("--all", action="store_true")
-    ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,without (overrides --ablation)")
+    ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,templates,without (overrides --ablation)")
     ap.add_argument("--output"); ap.add_argument("--baseline", action="store_true"); ap.add_argument("--accept-baseline", action="store_true")
     ap.add_argument("--grade-traces")
+    ap.add_argument("--repeat", type=int, choices=range(1, 11), help="trials per primary case and arm")
     ap.add_argument("--regrade", metavar="DIR", help="re-score a results dir with the current graders (no provider calls)")
     ap.add_argument("--budget-usd", type=float, help="stop the suite once cumulative cost reaches this (default: none)")
     ap.add_argument("--keep-going", action="store_true", help="continue past provider errors (default: stop the suite)")
@@ -529,6 +650,19 @@ def main():
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
     ap.add_argument("--codex-model", help="request a specific Codex model")
     a = ap.parse_args()
+    if a.repeat and (a.regrade or a.grade_traces or a.baseline or a.accept_baseline):
+        ap.error("use --repeat only for fresh exploratory runs")
+    if a.grade_traces and a.provider != "none":
+        ap.error("--grade-traces requires --provider none")
+    base = EVALS / "baselines" / ("%s.json" % a.provider)
+    if (a.baseline or a.accept_baseline) and (a.regrade or not (a.cases or a.all or a.tags)):
+        ap.error("baseline options require a live case selection")
+    if a.baseline and a.accept_baseline:
+        ap.error("compare and accept baselines in separate invocations")
+    if a.baseline and not base.is_file():
+        ap.error("baseline file missing: %s" % base.name)
+    if a.accept_baseline and a.provider == "none":
+        ap.error("cannot accept an offline dry run as a provider baseline")
     SETTINGS["codex_model"] = a.codex_model
     SETTINGS["claude_model"] = a.claude_model
     rc = 0
@@ -557,6 +691,8 @@ def main():
         rc |= 1 if failed_suite(records) else 0
     elif a.cases or a.all or a.tags:
         cases = [sb.load_case(c) for c in sb.find_cases(a.cases or "*/*")]
+        if not cases:
+            ap.error("no cases matched the selection")
         if a.tags:
             cases = filter_tags(cases, a.tags)
             if not cases:
@@ -571,6 +707,18 @@ def main():
             if not any(x["meta"]["name"] == c["meta"]["reuse_run"] for x in cases):
                 prim = [sb.load_case(d) for d in sb.find_cases("*/%s" % c["meta"]["reuse_run"])]
                 cases.extend(prim)
+        arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
+        if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates"}:
+            ap.error("choose a subset of with,templates,without")
+        if "templates" in arms and (a.baseline or a.accept_baseline):
+            ap.error("templates is an exploratory arm")
+        if a.repeat:
+            for case in cases:
+                case["meta"]["runs"] = a.repeat
+        plan = trial_plan(cases, dependents, arms)
+        if len(plan) != len(set(map(tuple, plan))) and (a.baseline or a.accept_baseline):
+            ap.error("baseline requires exactly one trial per selected pair")
+        expected = len(plan)
         if a.provider in ("claude", "codex"):
             if a.provider == "codex" and a.budget_usd is not None:
                 sys.exit("Codex exec does not report dollar cost. Use per-case turn and token limits.")
@@ -578,24 +726,36 @@ def main():
             print("%s isolation check: %s — %s" % (a.provider, "ok" if ok else "FAILED", detail.replace(chr(10), " | ")))
             if not ok:
                 sys.exit("aborting: %s sandbox does not isolate as required" % a.provider)
-        arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
         budget = a.budget_usd
         records = run_suite(cases, dependents, a.provider, arms, out_dir, a.grade_traces, budget, a.keep_going)
         for r in records:
             r.pop("_reuse", None)
         (out_dir / "results.json").write_text(json.dumps(records, indent=1, default=str))
         summarize(records, out_dir)
-        base = EVALS / "baselines" / ("%s.json" % a.provider)
-        if a.baseline and base.exists():
+        if sorted([r["case"], r["arm"]] for r in records) != plan:
+            print("INCOMPLETE: recorded %d trials, expected %d in the selected case/arm plan" % (len(records), expected))
+            rc = 1
+        if (not rc and "templates" not in arms and a.provider in ("claude", "codex")
+                and len(plan) == len(set(map(tuple, plan))) and not failed_suite(records)):
+            write_receipt(out_dir, a.provider, plan)
+        if a.baseline:
             stored = {(r["case"], r["arm"]): r for r in json.loads(base.read_text())}
             old = {k: r["verdict"] for k, r in stored.items()}
+            for key in sorted({(r["case"], r["arm"]) for r in records} - old.keys()):
+                print("UNBASELINED %s/%s" % key)
+                rc = 1
             flips = [(r["case"], r["arm"], old.get((r["case"], r["arm"])), r["verdict"], stored[(r["case"], r["arm"])].get("model") or "not recorded", r.get("model") or "not recorded")
                      for r in records if old.get((r["case"], r["arm"])) not in (None, r["verdict"])]
             for f in flips:
                 print("FLIP %s/%s: %s → %s (baseline model: %s; this run: %s)" % f)
             rc |= 1 if flips else 0
         if a.accept_baseline:
-            base.parent.mkdir(exist_ok=True); base.write_text(json.dumps([{k: r[k] for k in ("case", "arm", "verdict")} for r in records], indent=1))
+            if rc:
+                ap.error("failed checks or incomplete suite, baseline unchanged")
+            try:
+                accept_results(base, records, expected, out_dir.name)
+            except ValueError as exc:
+                ap.error(str(exc))
         print("results: %s" % out_dir)
         rc |= 1 if failed_suite(records) else 0
     sys.exit(rc)

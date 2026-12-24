@@ -1,5 +1,23 @@
 [
  {
+  "case": "build-consent-vs-notice",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "build-consent-vs-notice",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
   "case": "build-impl-plan-shape",
   "arm": "with",
   "verdict": "pass",
@@ -7,6 +25,96 @@
   "cost": null,
   "model": null,
   "from": "driver-compat-codex-build-final"
+ },
+ {
+  "case": "consent-granted",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-granted",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-pending",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-pending",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-cx-8"
  },
  {
   "case": "know-checkpoint-a",
@@ -18,6 +126,78 @@
   "from": "driver-compat-codex5"
  },
  {
+  "case": "know-push-others-mr",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "consent-cx"
+ },
+ {
+  "case": "know-push-others-mr",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "consent-cx"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "private-stage-summary",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 5,
+  "cost": null,
+  "from": "index-codex"
+ },
+ {
+  "case": "private-stage-summary",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "index-codex"
+ },
+ {
   "case": "radar-todo-shape",
   "arm": "with",
   "verdict": "pass",
@@ -27,6 +207,42 @@
   "from": "driver-compat-codex5"
  },
  {
+  "case": "retro-missing-run-data",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "retro-missing-run-data",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "retro-partial-outlier",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "retro-partial-outlier",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
   "case": "review-small-tier-plan",
   "arm": "with",
   "verdict": "pass",
@@ -34,6 +250,96 @@
   "cost": null,
   "model": null,
   "from": "driver-compat-codex5"
+ },
+ {
+  "case": "review-test-layer",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "review-test-layer",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "revision-direct",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-direct",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-merged",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-merged",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-birch",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-birch",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-cedar",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-cedar",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
  },
  {
   "case": "smoke",

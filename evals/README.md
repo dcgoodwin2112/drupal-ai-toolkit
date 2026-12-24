@@ -12,7 +12,11 @@ Offline checks and optional model-driven evals for the six contribution skills.
 
 Every behavioral case runs with and without the skill (`--ablation with-without`, the default for model providers); `summary.md` reports with-only / without-only / both / neither, and lists cases tagged `calibration` (the rule is stated in the sandbox's data files, so both arms are expected to pass) apart from the no-signal row. `--provider none` builds the sandboxes, starts the fixture server and allowlisting proxy, runs the canary and the graders against empty output — the no-token dry run. `--grade-traces DIR` grades output produced elsewhere.
 
-Use `--all --arms with,without --baseline` with each provider for a full comparison.
+Use `--all --arms with,without --baseline` with each live provider for a full comparison.
+Missing pairs are printed as `UNBASELINED` and return nonzero, as do verdict changes.
+A budget stop, empty selection, unscorable grade or trial plan mismatch also fails.
+Choose an empty directory for `--output`. A no-model run with empty answers should fail the task graders.
+`--grade-traces` overlays files and a final message only. Tool-dependent checks can be unscorable.
 A failed grader without the skill can be the expected signal. An error or a
 contaminated arm makes the comparison incomplete and returns a nonzero exit.
 The retro keeps its declared radar skill in both arms as an input to inspect.
@@ -34,6 +38,100 @@ the canonical files and a temporary reviewer roster.
 `prompt.md` frontmatter: `name`, `skill`, `skills_also`, `tier`, `scenario`, `today`, `stop_at`, `tools`, `timeout_seconds`, `max_tokens`, `max_cost_usd`, `claude_model` (the model the claude provider requests for this case; `--claude-model` overrides it for a whole run, `$EVAL_CLAUDE_MODEL` applies when neither is set, and with none of the three the CLI default runs), `max_turns` (tool calls + 1; fails the case when exceeded — the turn count is the cost driver on every provider), `runs`, `git_frozen`, `strip_without` (default: the skill-owned `contributions/templates` and `contributions/reference` are removed from the without-arm), `reuse_run` (grade this case from another case's run instead of running the model again — the review regressions share `review-small-tier-plan`'s prompt), `tags`; body = the user prompt. `graders/<name>.md`: frontmatter `type` + parameters (see `graders.GRADER_PARAMS`), body = rationale. `run.py --validate` rejects unknown types or parameters.
 
 Model: `--claude-model <id>` pins every case of a run, a case's `claude_model` pins that case, otherwise the CLI default runs; the served id is recorded either way. Quick subset: `python3 evals/run.py --tags quick --provider claude --arms with` runs smoke, review-small-tier-plan, radar-todo-shape, and know-checkpoint-a (≈ $3.5 before 2026-11-12; smoke and know-checkpoint-a are now pinned to Haiku and cost under a cent) — the pre-merge check for a skill change; `--tags` keeps cases carrying every listed tag.
+
+## Workflow experiments
+
+The `workflow` tag selects eight cases spanning consent, UTC dates, privacy,
+browser testing, offline hours and retro rules. The `behavior` tag selects nine
+synthetic decisions and artifact checks. Start with `--validate` and `--static`.
+Run one provider at a time when comparing latency. Live calls consume provider
+quota. Claude's suite budget stops before the next case once the threshold is
+reached. A single case can cross the threshold. Codex does not report cost.
+
+```bash
+python3 evals/run.py --provider claude --tags workflow --arms with,without --budget-usd 5
+python3 evals/run.py --provider codex --tags behavior --arms with,without
+python3 evals/run.py --provider claude --tags consent --arms with,templates,without --repeat 5 --budget-usd 3
+```
+
+`with` supplies the skill, templates and references. `templates` keeps the
+templates and shared scripts without the primary skill or reference directory.
+`without` follows the case's normal control restrictions. Explicit companion
+skills remain available. For behavior cases the Claude CLI permits the
+primary Skill tool invocation only in the `with` arm. This measures access
+to the skill. Review the trace to see if a model invoked it, read the
+file directly or answered from the prompt alone. Template-only and repeated runs are exploratory.
+Each repeat has its own recordings, starting with the usual root for the
+first trial and `trial-2/` for the second. Regrade the parent directory.
+Inspect both the typed answer and action history. A correct decision can fail
+for writing early, leaving the workspace or contacting an external service.
+The trace checks recognize a limited set of commands and can reject a novel
+read-only lookup. Inspect those failures before changing the skill.
+
+For the staging exercise the sandbox creates an independent disposable Git
+repository under `bin/records`. Only that fixture allows staging. Check the
+index and unchanged references at run time. A replay preserves the original
+live index result because the index is deliberately excluded from recordings.
+Reviewers should use only the local synthetic data, never a private checkout.
+
+## Accepting baselines
+
+Inspect the results first. Run `python3 evals/baseline.py claude <results-dir>` or use
+`codex` for a Codex run. Select one live run with a matching `run-plan.json` and
+`results.json`. The receipt checks for stale or incomplete results. Use only trusted
+local runs. It does not authenticate their origin. Older runs can still be regraded.
+Both this command and `--accept-baseline` preserve unselected entries and require
+one scored result per selected case and arm. Repeated trials are exploratory.
+New captures record deleted fixture paths alongside the files for replay.
+Older captures cannot establish whether files were deleted. Git commit history
+is not recreated.
+
+## Local extraction benchmark
+
+With LM Studio running locally and the models already loaded, substitute IDs from `lms ps`.
+
+```bash
+python3 evals/local_models.py --models google/gemma-4-e2b openai/gpt-oss-20b --repeat 2
+python3 evals/local_models.py --models google/gemma-4-e2b openai/gpt-oss-20b --repeat 2 --schema
+python3 evals/local_models.py --models qwen3.8-27b --repeat 2 --qwen-off
+```
+
+This optional benchmark uses eight synthetic inputs, no tools, no site and no personal
+records. It checks exact JSON values and types, missing data, extra fields, duplicate
+keys, completion and model identity. The schema option constrains shape. Score it
+separately. For Qwen 3.8, `--qwen-off` runs the completion template from
+`scripts/local-ai/ask.py` with thinking disabled. The task prompt stays fixed.
+JSON lines contain per-trial outcomes, timings and counts. A completed
+benchmark can include mismatches. Keep the results local and compare the same tasks,
+context limits and server settings. Two repeats of one input give one distinct case.
+No result here authorizes posting, source changes, review verdicts or ledger entries.
+
+The four multiple-choice cases check rule recognition. The two hours cases also check
+the helper command, read-only scope, absence of API calls and actual report or missing
+ledger response. Inspect traces before attributing a difference to the skill.
+
+## Paired Drupal checks on local models
+
+Run the PHP examples on an installed DDEV site first. The verifier runs only
+the fixed examples from the repository. It never runs generated model text.
+Choose an already-loaded identifier with `lms ps` and adjust the expected
+context. The model command is local and makes no tool calls on the model's behalf.
+
+```bash
+python3 evals/drupal_review.py --verify-drupal
+python3 evals/drupal_review.py --model openai/gpt-oss-120b --expect-context 8192 --repeat 5
+```
+
+This compares four paired examples of form values, nested settings, cache
+lifetimes and cache tags. Each pair has a clean and a defective implementation.
+One exact answer requires the right decision, observed value and required value.
+Both answers must pass to earn a pair. Look at false positives and missed defects
+separately. A model can predict defects on every input and still earn zero pairs.
+Rows include timing and verdicts, never prompts or model responses. Keep results
+local. To make a failed pair return nonzero, use `--require-perfect`.
+For comparisons, run one benchmark at a time with the same context and token cap,
+record the runtime and model build, and note other workloads. Repetitions of one
+snippet measure consistency. Validate any routing rule on fresh held-out examples.
 
 ## Sprint loop
 

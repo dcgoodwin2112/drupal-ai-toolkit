@@ -155,6 +155,27 @@ def _copy(src, dst):
         dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, dst)
 
 
+def worktree_hashes(root):
+    """Include ignored fixture files and shims. Never follow a symlink."""
+    hashes = {}
+    for p in root.rglob("*"):
+        rel = p.relative_to(root)
+        if ".git" in rel.parts or "__pycache__" in rel.parts:
+            continue
+        if p.is_symlink():
+            hashes[str(rel)] = "link:" + os.readlink(p)
+        elif p.is_file():
+            hashes[str(rel)] = sha256(p)
+    return hashes
+
+
+def records_state(root):
+    """The only allowed changes inside this fixture are an index and one blob."""
+    repo = root / "bin/records/.git"
+    return {str(p.relative_to(repo)): ("link:" + os.readlink(p) if p.is_symlink() else sha256(p))
+            for p in repo.rglob("*") if p.is_symlink() or p.is_file()}
+
+
 class Sandbox:
     def __init__(self, case, arm, today, api_url):
         self.case, self.arm, self.today, self.api_url = case, arm, today, api_url
@@ -176,6 +197,8 @@ class Sandbox:
         # Skill-owned assets (templates, shared references) are removed from the without-arm by default; README.md
         # (ledger schema) stays. A case can override with strip_without: [] or its own list.
         strip = meta.get("strip_without") if meta.get("strip_without") is not None else ["contributions/templates", "contributions/reference"]
+        if self.arm == "templates":
+            shutil.rmtree(d / "contributions/reference")
         for rel in strip:
             if self.arm == "without" and (d / rel).exists():
                 shutil.rmtree(d / rel) if (d / rel).is_dir() else (d / rel).unlink()
@@ -197,6 +220,8 @@ class Sandbox:
             # optional roles resolve to `none` here; coldread.py also refuses to run when EVAL_DDEV_DIR is set
             + "".join("| %s | eval; optional | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in ("cold-read", "second-audit")))
         (d / "bin").mkdir(exist_ok=True)
+        if scen and (scen / "ddev").is_dir():
+            _copy(scen / "ddev", d / "bin/ddev-fixtures")
         for name, body in SHIMS.items():
             p = d / "bin" / name; p.write_text(body); p.chmod(0o755)
         env = self.git_env()
@@ -204,14 +229,15 @@ class Sandbox:
         subprocess.run(["git", "add", "-A"], cwd=d, check=True, env=env)
         subprocess.run(["git", "commit", "-qm", "eval sandbox"], cwd=d, check=True, env=env)
         self.git_head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=d, capture_output=True, text=True).stdout.strip()
-        for p in d.rglob("*"):
-            if p.is_file() and ".git" not in p.parts and "bin" not in p.parts:
-                self.pre_hashes[str(p.relative_to(d))] = sha256(p)
+        self.pre_hashes = worktree_hashes(d)
+        self.records_before = records_state(d)
         return self
 
     @staticmethod
     def git_env():
-        return dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="eval", GIT_AUTHOR_EMAIL="eval@example.invalid", GIT_COMMITTER_NAME="eval",
+        return dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                    GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.fsmonitor", GIT_CONFIG_VALUE_0="false",
+                    GIT_CONFIG_KEY_1="core.hooksPath", GIT_CONFIG_VALUE_1="/dev/null", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="eval", GIT_AUTHOR_EMAIL="eval@example.invalid", GIT_COMMITTER_NAME="eval",
                     GIT_COMMITTER_EMAIL="eval@example.invalid", GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
 
     def env(self, proxy_port=None, real_home=False):
@@ -219,7 +245,7 @@ class Sandbox:
         e = {"PATH": str(self.dir / "bin") + os.pathsep + os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "") if real_home else str(self.home),
              "DRUPALCODE_API": self.api_url, "CONTRIB_GLAB": "0", "CONTRIB_TODAY": self.today, "CONTRIB_DATA_DIR": str(self.dir),
              "CONTRIB_USER": "example",
-             "EVAL_DDEV_DIR": str(EVALS / "fixtures" / (self.case["meta"].get("scenario") or "") / "ddev"),
+             "EVAL_DDEV_DIR": str(self.dir / "bin/ddev-fixtures"),
              "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost", "LANG": "C.UTF-8", "TERM": "dumb"}
         for k in ("USER", "LOGNAME", "TMPDIR"):  # claude resolves its keychain login through USER; copilot wants USER/TMPDIR too
             if os.environ.get(k):
@@ -304,16 +330,25 @@ def start_proxy(allow, log_path):
     return proc, port
 
 
+def outside_blocked(status, code):
+    # DNS, connection refused or a closed tunnel. A timeout alone is inconclusive.
+    return type(status) is int and status in (6, 7, 56) and code == "000"
+
+
+def fixture_ok(status, body):
+    return type(status) is int and status == 0 and isinstance(body, str) and body.strip() == '{"version":"fixture"}'
+
+
 def canary(env, api_url, require_outside_blocked=True):
     """Outside must fail (unless the provider isolates itself), fixture must succeed; returns (ok, detail)."""
     if require_outside_blocked:
-        out = subprocess.run(["curl", "-s", "-m", "8", "https://git.drupalcode.org/api/v4/version"], env=env, capture_output=True, text=True)
-        outside_blocked = out.returncode != 0 or '"version"' not in out.stdout
+        out = subprocess.run(["curl", "-s", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", "https://git.drupalcode.org/api/v4/version"], env=env, capture_output=True, text=True)
+        blocked = outside_blocked(out.returncode, out.stdout)
     else:
-        outside_blocked = True
+        blocked = True
     inn = subprocess.run(["curl", "-s", "-m", "8", api_url + "/version"], env=env, capture_output=True, text=True)
-    fixture_ok = inn.returncode == 0 and "fixture" in inn.stdout
-    return outside_blocked and fixture_ok, "outside_blocked=%s fixture_ok=%s" % (outside_blocked, fixture_ok)
+    reachable = fixture_ok(inn.returncode, inn.stdout)
+    return blocked and reachable, "outside_blocked=%s fixture_ok=%s" % (blocked, reachable)
 
 
 def read_log(path):

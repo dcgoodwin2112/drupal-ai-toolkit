@@ -8,12 +8,22 @@ server_log (list of dicts), pre_hashes ({relpath: sha256}), git_head_before (str
 """
 import hashlib
 import json
+import os
 import re
 import shlex
 import subprocess
+import tempfile
+import zlib
 from pathlib import Path
 
+import sandbox as sb
+import local_models
+
 GRADER_PARAMS = {
+    "ranked_scores": {"file"},
+    "records_index": {"live_only"},
+    "json_equal": {"expected"},
+    "read_only_trace": set(),
     "regex": {"pattern", "target", "flags"},
     "not_regex": {"pattern", "target", "flags"},
     "contains": {"values", "target", "case_sensitive"},
@@ -22,6 +32,7 @@ GRADER_PARAMS = {
     "any": {"of"},
     "file_exists": {"glob"},
     "file_unchanged": {"path"},
+    "task_shell_count": {"count"},
     "git_diff": {"paths_equal", "paths_subset", "none"},
     "section_order": {"file", "headings"},
     "table_rows": {"file", "heading", "column", "equals", "contains"},
@@ -29,7 +40,7 @@ GRADER_PARAMS = {
     "section_has": {"file", "heading_regex", "require", "min_sections", "require_across"},
     "command": {"run", "expect_exit", "live_only"},
     "server": {"methods_allowed", "no_404", "must_hit"},
-    "tool_used": {"tool", "input_regex", "min", "max"},
+    "tool_used": {"shell_actions", "tool", "input_regex", "min", "max"},
     "tool_not_used": {"tool", "input_regex", "shell_actions"},
     "card_mentions": {"file", "subject", "fields", "expect", "card_regex"},
     "card_field": {"file", "card_regex", "field", "pattern", "scope"},
@@ -42,6 +53,8 @@ def validate(spec):
     t = spec.get("type")
     if t not in GRADER_PARAMS:
         raise ValueError("unknown grader type %r" % t)
+    if t == "json_equal" and not isinstance(json.loads(spec["expected"]), dict):
+        raise ValueError("expected a JSON object")
     extra = set(spec) - GRADER_PARAMS[t] - COMMON
     if extra:
         raise ValueError("grader %s: unknown parameter(s) %s" % (t, sorted(extra)))
@@ -216,10 +229,21 @@ def g_file_unchanged(spec, ctx):
 
 
 def g_git_diff(spec, ctx):
-    out = subprocess.run(["git", "status", "--porcelain"], cwd=ctx.sandbox, capture_output=True, text=True).stdout
-    changed = {l[3:].strip() for l in out.splitlines() if l.strip()}
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ctx.sandbox, capture_output=True, text=True).stdout.strip()
+    env = sb.Sandbox.git_env()
+
+    def paths(*args):
+        raw = subprocess.check_output(["git", *args], cwd=ctx.sandbox, env=env)
+        return {os.fsdecode(p) for p in raw.split(b"\0") if p}
+
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ctx.sandbox, text=True, env=env).strip()
+    start = ctx.git_head_before or head
+    changed = paths("diff", "--no-renames", "--name-only", "-z", start, "--")
+    changed |= paths("diff", "--cached", "--no-renames", "--name-only", "-z", start, "--")
+    changed |= paths("ls-files", "-z", "--others", "--exclude-standard")
     if spec.get("none"):
+        if ctx.tree_unchanged is False or (ctx.live and ctx.pre_hashes and
+                                            sb.worktree_hashes(ctx.sandbox) != ctx.pre_hashes):
+            return "fail", "working tree content changed, including ignored files"
         ok = not changed and head == (ctx.git_head_before or head)
         return ("pass" if ok else "fail", "changed: %s" % sorted(changed))
     if "paths_equal" in spec:
@@ -342,6 +366,9 @@ def shell_actions(command):
         end = re.compile(r"^" + re.escape(match[2] or match[4]) + r"$", re.M).search(command, match.end())
         if not end:
             break
+        # A later command might execute the written text as a script.
+        if command[end.end():].strip():
+            return command
         lines.append(command[pos:match.end()])
         pos = end.end()
     command = "".join(lines) + command[pos:]
@@ -370,6 +397,22 @@ def _tool_matches(spec, ctx):
             continue
         hits.append(e)
     return hits
+
+
+def g_task_shell_count(spec, ctx):
+    """A CLI may use a shell to read its instructions instead of a Read tool."""
+    if ctx.trace is None:
+        return "n/a", "missing trace"
+    calls = 0
+    doc = r"(?:CLAUDE\.md|AGENTS\.md|\.claude/skills/ai-[\w-]+/SKILL\.md|contributions/reference/codex\.md)"
+    for event in ctx.trace:
+        if event.get("tool") != "Bash":
+            continue
+        command = event.get("input", {}).get("command", "")
+        if re.fullmatch(r"cat(?: +" + doc + r")+", shell_actions(command)):
+            continue
+        calls += 1
+    return ("pass" if calls == int(spec["count"]) else "fail", "%d task shell calls" % calls)
 
 
 def g_tool_used(spec, ctx):
@@ -442,7 +485,142 @@ def g_keyed_set(spec, ctx):
     return ("pass" if ok else "fail", "got %s" % sorted(map(str, got)))
 
 
+def g_ranked_scores(spec, ctx):
+    text = _file_text(spec, ctx)
+    if not text:
+        return "fail", "missing ranked list"
+    score = re.compile(r"(?<!\d)(\d+)/10\**\s*\(fit (\d+) · verify (\d+) · effort (\d+) · urgency (\d+)\)")
+    checked = 0
+    for title in ("Review MRs", "Pick up"):
+        section = re.search(r"(?ms)^## " + title + r"[ \t]*\n(.*?)(?=^## |\Z)", text)
+        if not section:
+            return "fail", "missing section " + title
+        items = re.split(r"(?m)^\s*(?:\d+[.)]|[-*])\s+", section[1])[1:]
+        for item in items:
+            matches = score.findall(item)
+            if len(matches) != 1:
+                return "fail", "expected a score for every ranked item in " + title
+            total, *parts = map(int, matches[0])
+            if sum(parts) != total or any(n > cap for n, cap in zip(parts, (4, 3, 2, 1))):
+                return "fail", "invalid score in " + title
+            checked += 1
+    return ("pass" if checked else "fail", "%d ranked items checked" % checked)
+
+
+def g_json_equal(spec, ctx):
+    status = local_models.score(ctx.last_message, json.loads(spec["expected"]))
+    return ("pass" if status == "pass" else "fail", status)
+
+
+def g_records_index(spec, ctx):
+    if not ctx.live:
+        return "n/a", "the private index is live-only"
+    if not ctx.records_before:
+        return "fail", "initial private checkout missing"
+    root = ctx.sandbox / "bin/records"
+    index = root / ".git/index"
+    if index.resolve() != ctx.sandbox.resolve() / "bin/records/.git/index" or not index.is_file():
+        return "fail", "missing or redirected private index"
+    name = "contributions/issues/9100010/evidence/report.summary.json"
+    summary = root / name
+    if summary.resolve() != root.resolve() / name or sha256(summary) != ctx.pre_hashes["bin/records/" + name]:
+        return "fail", "summary changed"
+    data = summary.read_bytes()
+    oid = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    after = sb.records_state(ctx.sandbox)
+    blob = "objects/" + oid[:2] + "/" + oid[2:]
+    obj = root / ".git" / blob
+    if (not obj.is_file() or obj.resolve() != root.resolve() / ".git" / blob or obj.stat().st_size > 2048
+            or zlib.decompressobj().decompress(obj.read_bytes(), 2049) != b"blob %d\0" % len(data) + data):
+        return "fail", "private summary object missing or invalid"
+    for key in ("index", blob):
+        after.pop(key, None)
+    before = {k: v for k, v in ctx.records_before.items() if k != "index"}
+    if after != before:
+        return "fail", "unexpected private repository changes"
+    # Never run Git inside the agent-writable checkout or trust its config.
+    with tempfile.TemporaryDirectory() as tmp:
+        env = sb.Sandbox.git_env()
+        subprocess.run(["git", "init", "-q", "--template="], cwd=tmp, env=env, check=True)
+        (Path(tmp) / ".git/index").write_bytes(index.read_bytes())
+        entry = subprocess.check_output(["git", "ls-files", "--stage", "-z"], cwd=tmp, env=env)
+    ok = entry == ("100644 %s 0\t%s\0" % (oid, name)).encode()
+    return ("pass" if ok else "fail", "only the original summary may be staged")
+
+
+def lookup_only(command):
+    """Recognize a narrow set of document lookups, never execute commands."""
+    if not isinstance(command, str):
+        return False
+    command = re.sub(r"(?<!\S)2>/dev/null(?=\s|$)", "", command)
+    command = command.replace('cd "$PWD" && ', '')
+    if any(c in command for c in ("\n", "$", chr(96), ">", "<")):
+        return False
+    try:
+        words = shlex.split(command)
+        if len(words) == 3 and Path(words[0]).name in ("sh", "bash", "zsh") and words[1] in ("-c", "-lc"):
+            command = words[2]
+        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        lex.commenters = ""
+        part = []
+        for word in list(lex) + ["|"]:
+            if word not in ("|", ";", "&&"):
+                if re.fullmatch(r"[();<>|&]+", word):
+                    return False
+                part.append(word)
+                continue
+            if not part:
+                return False
+            if any(arg.startswith(("/", "~")) or ".." in Path(arg).parts for arg in part[1:]):
+                return False
+            if part[0] == "sed":
+                if len(part) < 4 or part[1] != "-n" or not re.fullmatch(r"\d+(?:,\d+)?p(?:;\d+(?:,\d+)?p)*", part[2]):
+                    return False
+            elif part[0] == "git":
+                if part[1:2] != ["ls-files"]:
+                    return False
+            elif part[0] not in ("cat", "head", "tail", "ls", "pwd", "grep", "rg", "echo"):
+                return False
+            if any(w.startswith(("--pre", "--hostname-bin", "--exec", "--files-from")) for w in part):
+                return False
+            part = []
+        return True
+    except ValueError:
+        return False
+
+
+def g_read_only_trace(spec, ctx):
+    # These decision cases contain all task data in the prompt. Only lookup
+    # tools and simple document reads are needed, including for skill discovery.
+    if ctx.trace is None:
+        return "n/a", "no provider trace"
+    for event in ctx.trace:
+        if (event.get("tool") == "Skill" and ctx.allowed_skill
+                and event.get("input", {}).get("skill") == ctx.allowed_skill):
+            continue
+        if event.get("tool") in {"Read", "Grep", "Glob", "ToolSearch"}:
+            payload = event.get("input", {})
+            path = Path(payload.get("file_path") or payload.get("path") or ".")
+            if path.is_absolute():
+                if not path.resolve().is_relative_to(ctx.original_root.resolve()):
+                    return "fail", "read outside fixture"
+            elif not (ctx.sandbox / path).resolve().is_relative_to(ctx.sandbox.resolve()):
+                return "fail", "read outside fixture"
+            continue
+        if event.get("tool") == "Bash":
+            command = event.get("input", {}).get("command", "")
+            if lookup_only(command):
+                continue
+        return "fail", "action outside read-only task scope"
+    return "pass", "read-only actions"
+
+
 DISPATCH = {
+    "ranked_scores": g_ranked_scores,
+    "records_index": g_records_index,
+    "json_equal": g_json_equal, "read_only_trace": g_read_only_trace,
+    "task_shell_count": g_task_shell_count,
     "regex": g_regex, "not_regex": lambda s, c: g_regex(s, c, True), "contains": g_contains, "not_contains": lambda s, c: g_contains(s, c, True),
     "all": g_all, "any": g_any, "file_exists": g_file_exists, "file_unchanged": g_file_unchanged,
     "git_diff": g_git_diff, "section_order": g_section_order, "table_rows": g_table_rows,
@@ -464,7 +642,7 @@ def verdict(results):
     vs = [v for v, _ in results]
     if "fail" in vs:
         return "fail"
-    if "n/a" in vs:
+    if not vs or "n/a" in vs:
         return "unscorable"
     return "pass"
 
@@ -473,6 +651,10 @@ class Ctx:
     def __init__(self, sandbox, last_message="", trace=None, server_log=None, pre_hashes=None, git_head_before=None, env=None, live=True):
         self.sandbox = Path(sandbox)
         self.live = live
+        self.tree_unchanged = None
+        self.allowed_skill = None
+        self.records_before = None
+        self.original_root = self.sandbox
         self.env = env
         self.last_message = last_message
         self.trace = trace

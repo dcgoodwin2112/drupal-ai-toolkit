@@ -5,6 +5,8 @@
 #        description <ref> <<< … >>>
 #        mr <ref> <mr-ref> <state> DRAFT|ready <source> <target> <head-sha> <author> <updated> <changes> <title> <url>
 #        pipeline <mr-ref> <id> <status> <sha> <url>
+#        status unverified = none of the returned pipeline revisions matched the MR head.
+#        For a merged-results pipeline, verify target and parents independently.
 #        note issue|mr <id> <author> <created> <<< … >>>
 #        missing <what> <status>
 exec python3 "$(dirname "$0")/contrib.py" context "$@"

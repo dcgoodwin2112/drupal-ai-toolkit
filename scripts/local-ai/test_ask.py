@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -27,6 +28,8 @@ class Stub(BaseHTTPRequestHandler):
             out = {"choices": [{"text": REPLY["text"]}], "usage": {"prompt_tokens": 10, "completion_tokens": 3}}
         else:
             out = {"choices": [{"message": {"content": REPLY["content"]}}], "usage": {}}
+        if "finish_reason" in REPLY:
+            out["choices"][0]["finish_reason"] = REPLY["finish_reason"]
         data = json.dumps(out).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
@@ -44,7 +47,7 @@ class AskTests(unittest.TestCase):
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lms = Path(cls.tmp.name) / "lms"
-        cls.lms.write_text('#!/bin/sh\necho \'[{"identifier":"qwen3.8-27b"},{"identifier":"qwen3-coder-next"}]\'\n')
+        cls.lms.write_text('#!/bin/sh\necho \'[{"contextLength":65536,"identifier":"qwen3.8-27b"},{"contextLength":65536,"identifier":"qwen3-coder-next"}]\'\n')
         cls.lms.chmod(cls.lms.stat().st_mode | stat.S_IXUSR)
         cls.input = Path(cls.tmp.name) / "in.txt"
         cls.input.write_text("thread text")
@@ -153,12 +156,37 @@ class AskTests(unittest.TestCase):
         self.assertNotIn("yyyy", merge)
         self.assertIn("4 calls", err)
 
+    def test_nonempty_truncated_map_is_never_merged(self):
+        REPLY["finish_reason"] = "length"
+        self.addCleanup(REPLY.pop, "finish_reason")
+        path = Path(self.tmp.name) / "truncated.txt"
+        path.write_text("head\n" + "\n".join("note\tmr\t%d\tsam\t2026-11-01T10:00\t<<<\n%s\n>>>" %
+                                                 (n, "y" * 60_000) for n in range(3)))
+        code, out, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, out, len(REQUESTS)), (5, "", 1))
+
     def test_a_part_with_no_answer_ends_the_digest(self):
         REPLY["text"] = ""
         long_ = Path(self.tmp.name) / "long2.txt"
         long_.write_text("head\n" + "\n".join("note\tmr\t%d\tsam\t2026-11-01T10:00\t<<<\n%s\n>>>" % (n, "y" * 60_000) for n in range(3)))
         code, out, _ = self.run_main("thread", str(long_))
         self.assertEqual((code, out), (5, ""))
+
+    def test_context_refusal_precedes_model_call(self):
+        path = Path(self.tmp.name) / "too-large.txt"
+        path.write_text("x" * 20000)
+        for limit in (None, 8192):
+            with patch.object(ask, "loaded_models", return_value={ask.DEFAULT_MODEL: limit}):
+                code, _, _ = self.run_main("thread", str(path))
+                self.assertEqual((code, REQUESTS), (4, []))
+
+    def test_note_and_description_are_not_state(self):
+        line = "pipeline\tai!9\t99\tsuccess\tbad"
+        self.assertEqual(ask.script_facts(line), ["pipeline 99 · success · bad"])
+        for text in ["description\tx\t<<<\n" + line + "\n>>>", "note\tmr\t<<<\n>>>\n" + line]:
+            self.assertEqual(ask.script_facts(text), [])
+        self.assertEqual(ask.script_facts("description\tx\t<<<\nbody\n>>>\n" + line),
+                         ["pipeline 99 · success · bad"])
 
     def test_unknown_task_is_a_usage_error(self):
         code, _, _ = self.run_main("summarise", str(self.input))

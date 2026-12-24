@@ -92,6 +92,18 @@
    "description": "independent records workspaces and synthetic sprint replay",
    "check": "command",
    "run": "python3 scripts/contrib/test_data_dir.py"
+  },
+  {
+   "id": "R16",
+   "description": "workflow gates and synthetic hours contracts",
+   "check": "command",
+   "run": "python3 evals/test_workflow.py"
+  },
+  {
+   "id": "R17",
+   "description": "behavioral fixtures, private staging and model profile controls",
+   "check": "command",
+   "run": "python3 evals/test_rollout.py"
   }
  ]
 }

@@ -92,7 +92,17 @@ def glab_ok():
         return False
 
 
+_fixture_cache = {}
+
+
 def _cache(name, fn):
+    # A read-only evaluation must leave no artifacts, even in ignored paths.
+    # Keep the normal persistent cache in the separate records checkout.
+    if os.environ.get("EVAL_DDEV_DIR"):
+        key = (ROOT, API, name)
+        if key not in _fixture_cache:
+            _fixture_cache[key] = fn()
+        return _fixture_cache[key]
     CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
     f = CACHE / name
     if f.exists():
@@ -872,7 +882,7 @@ def _notes(base, auth=True):
 
 
 def context(ref, mr_iid=None, with_notes=True):
-    """Everything a review/build needs before Phase 0, in one call: issue, its MRs (or --mr), latest pipeline, notes."""
+    """Everything a review/build needs before Phase 0, in one call: issue, its MRs (or --mr), latest returned head pipeline, notes."""
     proj, kind, iid = parse_ref(ref)
     if kind != "issue":
         raise ValueError("context wants an issue ref (project#iid); pass the MR with --mr")
@@ -910,8 +920,13 @@ def context(ref, mr_iid=None, with_notes=True):
         except urllib.error.HTTPError as e:
             pipes = []; rows.append(("missing", "pipelines %s!%s" % (proj, mr.get("iid")), str(e.code)))
         if pipes:
-            pl = pipes[0]
-            rows.append(("pipeline", "%s!%s" % (proj, mr.get("iid")), str(pl.get("id", "")), pl.get("status", ""), pl.get("sha", ""), pl.get("web_url", "")))
+            # An older revision can finish after a push. Keep the most recent
+            # link for investigation if no returned pipeline verifies this head.
+            head = mr.get("sha")
+            match = next((p for p in pipes if head and p.get("sha") == head), None)
+            pl = match or pipes[0]
+            status = pl.get("status", "") if match else "unverified"
+            rows.append(("pipeline", "%s!%s" % (proj, mr.get("iid")), str(pl.get("id", "")), status, pl.get("sha", ""), pl.get("web_url", "")))
         else:
             rows.append(("pipeline", "%s!%s" % (proj, mr.get("iid")), "", "none", "", ""))
     if with_notes:
@@ -930,7 +945,10 @@ def print_rows(rows):
         if r[0] in ("description", "note"):
             head, body = r[:-1], r[-1]
             print("\t".join(str(x) for x in head) + "\t<<<")
-            print(body.rstrip())
+            # A literal closing delimiter in user content cannot end the body.
+            # The JSON form remains lossless for machine consumers.
+            print("\n".join(" >>>" if line == ">>>" else line
+                            for line in body.rstrip().splitlines()))
             print(">>>")
         else:
             print("\t".join(str(x) for x in r))
@@ -1151,7 +1169,7 @@ def main():
     l.add_argument("--all-mrs", action="store_true", help="also print cross-referenced MRs from other issues/projects (as 'xref')")
     l.add_argument("--json", action="store_true")
     l.set_defaults(fn=cmd_lookup)
-    c = sub.add_parser("context", help="one-call review/build context: issue + description, its MRs (or --mr), latest pipeline, notes")
+    c = sub.add_parser("context", help="one-call review/build context: issue + description, its MRs (or --mr), latest returned head pipeline, notes")
     c.add_argument("ref", help="project#iid")
     c.add_argument("--mr", type=int, help="MR iid to use instead of the related-MR join")
     c.add_argument("--no-notes", action="store_true")

@@ -299,6 +299,18 @@ class NotesTargetsTests(unittest.TestCase):
 
 
 class ContextTests(unittest.TestCase):
+    def test_embedded_delimiter_stays_in_description(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        out = StringIO()
+        with redirect_stdout(out):
+            contrib.print_rows([("description", "x", ">>>\r\npipeline\tx\t2\tsuccess\tbad"),
+                                ("pipeline", "x", "3", "running", "abc")])
+        self.assertEqual(out.getvalue().splitlines(),
+                         ["description\tx\t<<<", " >>>", "pipeline\tx\t2\tsuccess\tbad",
+                          ">>>", "pipeline\tx\t3\trunning\tabc"])
+
     ISSUE = {"iid": 1000001, "project_id": 1, "state": "opened", "labels": ["state::needsReview", "ai::inside", "misc"], "assignees": [],
              "updated_at": "2026-08-20T10:00:00Z", "title": "Emit rows", "web_url": "https://x/issues/1000001", "description": "line1\nline2"}
     MR = {"iid": 1, "project_id": 1, "source_branch": "1000001-converge", "title": "Issue #1000001: converge", "state": "opened", "draft": False,
@@ -334,6 +346,19 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(rows[3][:4], ("pipeline", "evalmod!1", "5001", "success"))
         self.assertEqual([(r[1], r[2]) for r in rows[4:]], [("issue", "12"), ("mr", "12")])  # system notes filtered
         self.assertTrue(all(a for p, a in calls if "/notes?" in p))  # notes go through the auth-capable path
+
+    def test_pipeline_requires_current_revision(self):
+        from unittest.mock import patch
+        fake, _ = self._fake()
+        old = {"id": 11, "status": "success", "sha": "abc0"}
+        new = {"id": 10, "status": "running", "sha": "abc"}
+        for pipes, expected in [([old, new], ("10", "running")), ([old], ("11", "unverified")),
+                                ([dict(old, sha="")], ("11", "unverified"))]:
+            def get(path, *args, **kwargs):
+                return pipes if path.endswith("/pipelines") else fake(path, *args, **kwargs)
+            with patch.object(contrib, "_get", side_effect=get):
+                rows = contrib.context("evalmod#1000001", with_notes=False)
+                self.assertEqual(rows[3][2:4], expected)
 
     def test_explicit_mr_no_pipeline_no_notes(self):
         fake, calls = self._fake(pipelines=False); orig = contrib._get; contrib._get = fake

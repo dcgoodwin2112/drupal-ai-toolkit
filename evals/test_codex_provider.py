@@ -93,7 +93,7 @@ class ProviderTests(unittest.TestCase):
                 (workspace.dir / "shims-ok").touch()
             (workspace.dir / "isolation.json").write_text(json.dumps(dict(
                 outside_exit=outside, outside_code="000" if outside else "200",
-                fixture_exit=fixture, fixture_body="fixture")))
+                fixture_exit=fixture, fixture_body='{"version":"fixture"}')))
             return subprocess.CompletedProcess([], 0, "", "")
         with tempfile.TemporaryDirectory() as tmp, patch.object(sb, "start_server", return_value=(Mock(), 1)), \
                 patch.object(provider, "invoke", side_effect=invoke):

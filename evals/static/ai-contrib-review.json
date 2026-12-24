@@ -145,6 +145,12 @@
    "check": "contains",
    "file": "contributions/templates/PLAN.md",
    "text": "Driver: <id this session reports> · default for this tier: <id>"
+  },
+  {
+   "id": "P04",
+   "description": "Verify revision before reporting CI",
+   "check": "contains",
+   "text": "only if its full revision matches the reviewed head"
   }
  ]
 }

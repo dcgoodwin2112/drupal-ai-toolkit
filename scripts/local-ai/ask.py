@@ -71,8 +71,17 @@ MAP_PROMPT = ("This is one part of an issue or merge request thread. Write one l
 def script_facts(text):
     """State lines of scripts/contrib/context.sh output, reformatted: the helper prints them so the model never restates them."""
     out = []
+    in_body = False
     for line in text.split("\n"):
         f = line.split("\t")
+        if f[0] == "note":
+            break
+        if f[0] == "description" and f[-1] == "<<<":
+            in_body = True
+        if in_body:
+            if line == ">>>":
+                in_body = False
+            continue
         if f[0] == "issue" and len(f) >= 6:
             out.append(f"issue {f[1]} · {f[2]} · updated {f[5]} · labels {f[3] or 'none'}")
         elif f[0] == "mr" and len(f) >= 10:
@@ -101,7 +110,7 @@ def split_thread(text, size):
 def loaded_models():
     try:
         out = subprocess.run([LMS, "ps", "--json"], capture_output=True, text=True, timeout=15, check=True).stdout
-        return [m.get("identifier", "") for m in json.loads(out)]
+        return {m["identifier"]: m.get("contextLength") for m in json.loads(out) if isinstance(m, dict) and m.get("identifier")}
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 
@@ -136,6 +145,8 @@ def ask(model, system, user, thinking, max_tokens, timeout=600):
                                              "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                                              **(CHAT_OFF.get(model, {}) if thinking == "off" else {})}, timeout)
         answer = data["choices"][0]["message"].get("content")
+    if data["choices"][0].get("finish_reason") == "length":
+        return None, data.get("usage") or {}
     return (answer.strip() if answer and answer.strip() else None), data.get("usage") or {}
 
 
@@ -165,15 +176,24 @@ def main(argv=None):
     models = loaded_models()
     if models is None or args.model not in models:
         print(f"ask: {args.model} is not loaded in LM Studio (loaded: {', '.join(models or []) or 'none'}); "
-              "run scripts/local-ai/start-local-ai.sh drupal-ai, or do this one yourself", file=sys.stderr)
+              "choose a loaded model with --model, or do this one yourself", file=sys.stderr)
         return 3
 
+    context = models[args.model]
+    if type(context) is not int or not 0 < args.max_tokens < context - 1024:
+        print("ask: unknown context or no space for the requested answer", file=sys.stderr)
+        return 4
+    # Heuristic for English/code. Check every request including map and merge.
+    byte_limit = int((context - args.max_tokens - 1024) * 2.5)
+    chunk_size = min(CHUNK_CHARS, byte_limit)
     facts = script_facts(text) if task == "thread" else []
     system = "\n\n".join(x for x in (args.prompt or TASKS[task], NO_STATE if facts else "", RULES) if x)
     started, calls, tokens = time.time(), 0, {"prompt_tokens": 0, "completion_tokens": 0}
 
     def call(system_, text_):
         nonlocal calls
+        if len(system_.encode()) + len(text_.encode()) > byte_limit:
+            raise OverflowError("request too large for the active context. Split the input and retry")
         answer_, usage = ask(args.model, system_, text_, args.thinking, args.max_tokens)
         calls += 1
         for key in tokens:
@@ -181,11 +201,20 @@ def main(argv=None):
         return answer_
 
     try:
-        if task == "thread" and len(text) > CHUNK_CHARS:
-            head, parts = split_thread(text, CHUNK_CHARS)
-            rows = [call(f"{MAP_PROMPT}\n\n{RULES}", part) for part in parts]
+        if task == "thread" and len(text.encode()) > chunk_size:
+            head, parts = split_thread(text, chunk_size)
+            if not parts or len(head) > HEAD_CHARS:
+                raise OverflowError("thread has no safe split or its description would be truncated")
+            rows = []
+            for part in parts:
+                rows.append(call(f"{MAP_PROMPT}\n\n{RULES}", part))
+                if not rows[-1]:
+                    break
             text = head[:HEAD_CHARS] + "\n\n" + "\n".join(rows) if all(rows) else ""
         answer = call(system, text) if text else None
+    except OverflowError as err:
+        print(f"ask: {err}", file=sys.stderr)
+        return 4
     except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError) as err:
         print(f"ask: LM Studio request failed: {err}", file=sys.stderr)
         return 3
@@ -196,7 +225,7 @@ def main(argv=None):
         print(f"ask: no answer {stamp}; raise --max-tokens or lower --thinking", file=sys.stderr)
         return 5
     if facts:
-        print("From the script:\n" + "\n".join(f"  {line}" for line in facts) + "\n\nDigest (what the notes say, not verified):")
+        print("Input state lines (verify with context.sh --json):\n" + "\n".join(f"  {line}" for line in facts) + "\n\nDigest (what the notes say, not verified):")
     print(answer)
     print(stamp, file=sys.stderr)
     return 0

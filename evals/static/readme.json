@@ -53,10 +53,10 @@
   },
   {
    "id": "R09",
-   "description": "ONBOARDING cites the 2026-09-03 policy revision",
+   "description": "ONBOARDING cites the 2026-12-15 policy revision",
    "check": "contains",
    "file": "ONBOARDING.md",
-   "text": "2026-09-03"
+   "text": "2026-12-15"
   }
  ]
 }
