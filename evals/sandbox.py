@@ -194,6 +194,11 @@ class Sandbox:
         for rel in ("scripts/contrib", "contributions/reference", "contributions/templates", "REVIEWERS.md", "contributions/README.md"):
             if (ROOT / rel).exists():
                 _copy(ROOT / rel, d / rel)
+        # Give both arms the same utility without copying host profiles or launch scripts.
+        if meta.get("scenario") == "offline-checks":
+            for name in ("ask.sh", "ask.py", "source_facts.py"):
+                rel = Path("scripts/local-ai") / name
+                _copy(ROOT / rel, d / rel)
         # Skill-owned assets (templates, shared references) are removed from the without-arm by default; README.md
         # (ledger schema) stays. A case can override with strip_without: [] or its own list.
         strip = meta.get("strip_without") if meta.get("strip_without") is not None else ["contributions/templates", "contributions/reference"]
@@ -250,6 +255,9 @@ class Sandbox:
         for k in ("USER", "LOGNAME", "TMPDIR"):  # claude resolves its keychain login through USER; copilot wants USER/TMPDIR too
             if os.environ.get(k):
                 e[k] = os.environ[k]
+        if self.case["meta"].get("scenario") == "offline-checks":
+            # Model discovery must fail even if the CLI keeps the real HOME.
+            e.update(LMS_BIN="/usr/bin/false", PYTHONDONTWRITEBYTECODE="1")
         if proxy_port:
             for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
                 e[k] = "http://127.0.0.1:%d" % proxy_port

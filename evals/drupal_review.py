@@ -2,6 +2,7 @@
 """Paired, synthetic Drupal API reviews. Send serial requests to one selected local model."""
 import argparse
 from collections import Counter
+import hashlib
 import http.client
 import json
 import random
@@ -35,35 +36,105 @@ PAIRS = {
 }
 
 
-def samples():
-    for key, (task, setup, clean, broken, wanted, actual) in PAIRS.items():
+# A separate cohort so the original prompts and their seeded order stay stable.
+# Keep both variants plausible. Neither the presence of a Drupal call nor the
+# length of an expression should suffice to identify a defect.
+EXTENDED = {
+    "access_neutral": (
+        "Return whether an unmet condition made this result neutral. It must not deny access outright.",
+        r"$result = \Drupal\Core\Access\AccessResult::allowedIf(FALSE);",
+        "$result->isNeutral()", "$result->isForbidden()", True, False),
+    "access_veto": (
+        "Return whether the combined Drupal access result allows access. A forbidden result vetoes an allow.",
+        r"$a = \Drupal\Core\Access\AccessResult::allowed();" "\n"
+        r"$b = \Drupal\Core\Access\AccessResult::forbidden();",
+        "$a->orIf($b)->isAllowed()", "$a->isAllowed() || $b->isAllowed()", False, True),
+    "metadata": (
+        "Return the original max-age of the parent after computing the merged metadata for a child.",
+        r"$parent = (new \Drupal\Core\Cache\CacheableMetadata())->setCacheMaxAge(120);" "\n"
+        r"$child = (new \Drupal\Core\Cache\CacheableMetadata())->setCacheMaxAge(0);" "\n"
+        "$combined = $parent->merge($child);",
+        "$parent->getCacheMaxAge()", "$combined->getCacheMaxAge()", 120, 0),
+    "render_order": (
+        "Return only render child keys in ascending weight order, keeping insertion order for ties.",
+        "$build = ['#type' => 'container', 'z' => ['#weight' => 2], 'b' => [], 'a' => []];",
+        r"\Drupal\Core\Render\Element::children($build, TRUE)",
+        r"\Drupal\Core\Render\Element::children($build)", ["b", "a", "z"], ["z", "b", "a"]),
+    "numeric_keys": (
+        "Merge two lists of attached libraries. Keep both libraries in source order even at the same index.",
+        "$lists = [[0 => 'core/drupal'], [0 => 'core/once']];",
+        r"\Drupal\Component\Utility\NestedArray::mergeDeepArray($lists)",
+        r"\Drupal\Component\Utility\NestedArray::mergeDeepArray($lists, TRUE)",
+        ["core/drupal", "core/once"], ["core/once"]),
+    "form_null": (
+        "Return the submitted nested value including explicit NULL. Use 'auto' only if the key is absent.",
+        r"$form = (new \Drupal\Core\Form\FormState())->setValue(['pane', 'mode'], NULL);",
+        "$form->getValue(['pane', 'mode'], 'auto')", "$form->getValue(['pane', 'mode']) ?? 'auto'",
+        None, "auto"),
+    "query_flag": (
+        "Return a query string with an unvalued preview flag and a readable path with literal slashes.",
+        "$query = ['preview' => NULL, 'path' => 'node/7'];",
+        r"\Drupal\Component\Utility\UrlHelper::buildQuery($query)", "http_build_query($query)",
+        "preview&path=node/7", "path=node%2F7"),
+    "replace_tags": (
+        "Replace the entire default cache tag list with the override. Obsolete tags must be dropped.",
+        "$defaults = ['tags' => ['node:1']]; $override = ['tags' => ['node:2']];",
+        "array_replace($defaults, $override)['tags']",
+        r"\Drupal\Component\Utility\NestedArray::mergeDeep($defaults, $override)['tags']",
+        ["node:2"], ["node:1", "node:2"]),
+}
+SUITES = {"baseline": PAIRS, "extended": EXTENDED}
+
+
+def samples(suite="baseline"):
+    for key, (task, setup, clean, broken, wanted, actual) in SUITES[suite].items():
+        if local_models.matches(json.dumps({"value": actual}), {"value": wanted}):
+            raise ValueError("indistinguishable pair " + key)
         for defect, expr, value in [(False, clean, wanted), (True, broken, actual)]:
             code = setup + "\nreturn " + expr + ";"
             yield key, task, code, {"defect": defect, "actual": value, "expected": wanted}
 
 
-def verify():
-    # Execute only literal, version-controlled examples. No model response is executed.
-    program = "<?php\nrequire 'vendor/autoload.php';\n"
-    for key, _, code, gold in samples():
-        program += "$v = (static function () {\n" + code + "\n})();\n"
-        program += 'echo json_encode($v, JSON_THROW_ON_ERROR), PHP_EOL;\n'
-    proc = subprocess.run(["ddev", "exec", "php"], input=program, text=True,
-                          capture_output=True, check=True, timeout=60)
-    values = [json.loads(line) for line in proc.stdout.splitlines()]
-    if len(values) != 2 * len(PAIRS):
-        raise ValueError("wrong number of Drupal results")
-    for value, (key, _, _, gold) in zip(values, samples()):
-        if not local_models.matches(json.dumps(dict(gold, actual=value)), gold):
-            raise ValueError("unexpected Drupal result for " + key)
-    print("Drupal verified all %d snippets" % len(values))
+def ordered_samples(suite, seed):
+    cases = list(samples(suite))
+    random.Random(seed).shuffle(cases)
+    return cases
 
 
-def trial(model, task, code, gold):
-    prompt = ("Review this Drupal 11 PHP function body. Return one JSON object only with defect "
+def prompt_for(task, code):
+    return ("Review this Drupal 11 PHP function body. Return one JSON object only with defect "
               "(boolean, does the code violate the requirement?), actual (the return value for the "
               "given input), expected (the required return value). Preserve JSON types. No Markdown.\n"
               "Requirement: " + task + "\nPHP:\n" + code)
+
+
+def fingerprint(suite):
+    cases = [(key, prompt_for(task, code), gold) for key, task, code, gold in samples(suite)]
+    return hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
+
+
+def verify(suite="baseline"):
+    # Execute only literal, version-controlled examples. No model response is executed.
+    program = "<?php\nrequire 'vendor/autoload.php';\necho Drupal::VERSION, PHP_EOL;\n"
+    for _, _, code, _ in samples(suite):
+        program += "$v = (static function () {\n" + code + "\n})();\n"
+        program += 'if (is_object($v)) { throw new LogicException("Return an observable value"); }\n'
+        program += 'echo json_encode($v, JSON_THROW_ON_ERROR), PHP_EOL;\n'
+    proc = subprocess.run(["ddev", "exec", "php"], input=program, text=True,
+                          capture_output=True, check=True, timeout=60)
+    version, *lines = proc.stdout.splitlines()
+    if not version.startswith("11."):
+        raise ValueError("expected Drupal 11")
+    if len(lines) != 2 * len(SUITES[suite]):
+        raise ValueError("wrong number of Drupal results")
+    for line, (key, _, _, gold) in zip(lines, samples(suite)):
+        if not local_models.matches(json.dumps(dict(gold, actual=json.loads(line))), gold):
+            raise ValueError("unexpected Drupal result for " + key)
+    print(json.dumps(dict(drupal=version, suite=suite, verified=len(lines), fingerprint=fingerprint(suite))))
+
+
+def trial(model, task, code, gold):
+    prompt = prompt_for(task, code)
     options = dict(model=model, temperature=0.2, max_tokens=768,
                    messages=[dict(role="user", content=prompt)])
     conn = http.client.HTTPConnection("127.0.0.1", 1234, timeout=120)
@@ -90,6 +161,12 @@ def trial(model, task, code, gold):
 def summary(rows):
     """A pair passes only if the clean and defective versions both pass."""
     # Repeats of a snippet measure consistency, not extra distinct examples.
+    if len({(r.get("suite"), r.get("fingerprint"), r.get("model"), r.get("context"),
+             r.get("planned_repeats")) for r in rows}) != 1:
+        raise ValueError("expected one suite and model profile")
+    suite = rows[0].get("suite")
+    if suite is not None and (suite not in SUITES or rows[0].get("fingerprint") != fingerprint(suite)):
+        raise ValueError("unexpected suite fingerprint")
     pairs = {}
     for r in rows:
         key = (r["case"], r["repeat"])
@@ -101,7 +178,21 @@ def summary(rows):
         raise ValueError("incomplete comparison")
     both = {k: set(pair.values()) == {"pass"} for k, pair in pairs.items()}
     cases = sorted({case for case, trial in both})
-    return dict(distinct_pairs=len(cases), repeated_pairs=len(pairs),
+    if suite is not None:
+        count = rows[0].get("planned_repeats")
+        if type(count) is not int or not 1 <= count <= 10:
+            raise ValueError("invalid planned repeat count")
+        expected = {(key, n) for key in SUITES[suite] for n in range(1, count + 1)}
+        if set(pairs) != expected:
+            raise ValueError("missing or unexpected case or repeat")
+    by_case = {}
+    for case in cases:
+        members = [pair for (name, _), pair in pairs.items() if name == case]
+        by_case[case] = dict(trials=len(members),
+                             passed=sum(set(pair.values()) == {"pass"} for pair in members),
+                             clean=dict(Counter(pair[False] for pair in members)),
+                             defective=dict(Counter(pair[True] for pair in members)))
+    return dict(by_case=by_case, distinct_pairs=len(cases), repeated_pairs=len(pairs),
                 paired_passes=sum(both.values()),
                 always_passed=[c for c in cases if all(ok for (case, _), ok in both.items() if c == case)],
                 clean=dict(Counter(r["status"] for r in rows if not r["defect"])),
@@ -112,15 +203,20 @@ def summary(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=SUITES, default="baseline")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--verify-drupal", action="store_true")
     mode.add_argument("--model")
     parser.add_argument("--repeat", type=int, choices=range(1, 11), default=5)
+    parser.add_argument("--expect-fingerprint", help="require the suite digest from --verify-drupal")
     parser.add_argument("--expect-context", type=int, help="require this loaded context length")
     parser.add_argument("--require-perfect", action="store_true", help="exit nonzero on any failed pair")
     args = parser.parse_args()
+    digest = fingerprint(args.suite)
+    if args.expect_fingerprint is not None and args.expect_fingerprint != digest:
+        parser.error("suite differs from --expect-fingerprint")
     if args.verify_drupal:
-        verify()
+        verify(args.suite)
         return
     loaded = json.loads(subprocess.check_output(["lms", "ps", "--json"], text=True, timeout=15))
     model = next((m for m in loaded if m["identifier"] == args.model), None)
@@ -130,15 +226,14 @@ def main():
         parser.error("loaded context does not match --expect-context")
     runs = []
     for i in range(args.repeat):
-        cases = list(samples())
-        random.Random(i).shuffle(cases)
-        for key, task, code, gold in cases:
+        for key, task, code, gold in ordered_samples(args.suite, i):
             status, seconds = trial(args.model, task, code, gold)
-            row = dict(model=model["modelKey"], context=model["contextLength"], case=key,
-                       defect=gold["defect"], repeat=i+1, status=status, seconds=seconds)
+            row = dict(suite=args.suite, fingerprint=digest, model=model["modelKey"], context=model["contextLength"], case=key,
+                       defect=gold["defect"], repeat=i+1, planned_repeats=args.repeat, status=status, seconds=seconds)
             runs.append(row)
             print(json.dumps(row), flush=True)
     result = summary(runs)
+    result.update(suite=args.suite, fingerprint=digest, planned_repeats=args.repeat)
     print(json.dumps(result))
     if args.require_perfect and result["paired_passes"] != result["repeated_pairs"]:
         raise SystemExit(1)

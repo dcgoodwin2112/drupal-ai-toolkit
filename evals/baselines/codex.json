@@ -414,6 +414,114 @@
   "from": "log-same-day-without"
  },
  {
+  "case": "offline-approved",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-approved",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
   "case": "private-stage-summary",
   "arm": "with",
   "verdict": "pass",

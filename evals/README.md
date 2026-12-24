@@ -265,28 +265,57 @@ while withholding model labels and timings. The goals and output shapes
 differ, so compare usefulness by task and report token counts for the entire
 option. The two success rates measure different tasks.
 
+## Offline checks in review and build
+
+Run `python3 evals/run.py --tags offline-checks --provider claude` or substitute
+`codex`. Both arms get the same command and synthetic input. Review cases
+check PHPStan report order and the limits of printed trace markers. Build
+cases vary contributor consent independently from head CI. One synthetic
+export deliberately reports success on a stale SHA to catch status-only
+decisions. The normal context helper marks such a mismatch unverified. Neither permits publication. Check the original records
+for consent and CI. The extracted thread contains neither verdict.
+
+The answer grader checks typed JSON. The scope grader requires exactly one
+successful offline command, permits document reads and checks for edits
+and fixture API requests. The sandbox disables model discovery. Codex reports
+the shell status and numeric exit code. Claude reports tool success or error.
+Older traces missing completion information cannot satisfy this scope check.
+These cases test execution and interpretation when asked. They do not measure
+whether an agent would choose the helper unaided or save tokens.
+`python3 evals/test_rollout.py` also tests missing and empty reports offline.
+
 ## Paired Drupal checks on local models
 
-Run the PHP examples on an installed DDEV site first. The verifier runs only
-the fixed examples from the repository. It never runs generated model text.
-Choose an already-loaded identifier with `lms ps` and adjust the expected
-context. The model command is local and makes no tool calls on the model's behalf.
+The default `baseline` keeps the original four pairs and their seeded order
+for form values, nested settings, cache lifetimes and cache tags. The separate
+`extended` suite adds eight pairs covering neutral and forbidden access,
+cache metadata, render order, numeric merges, submitted nulls, query flags
+and replacement of default cache tags.
+
+Run the fixed PHP examples on an installed Drupal 11 DDEV site first.
+The verifier returns the core version and a fingerprint of prompts and
+expected answers. It executes only repository examples. Never execute a
+model response. Select an already loaded local identifier with `lms ps`
+and adjust the expected context. Run each suite separately.
 
 ```bash
-python3 evals/drupal_review.py --verify-drupal
-python3 evals/drupal_review.py --model openai/gpt-oss-120b --expect-context 8192 --repeat 5
+suite=extended
+verified=$(python3 evals/drupal_review.py --suite "$suite" --verify-drupal) || exit 1
+echo "$verified"
+digest=$(printf '%s' "$verified" | python3 -c 'import json, sys; print(json.load(sys.stdin)["fingerprint"])') || exit 1
+python3 evals/drupal_review.py --suite "$suite" --expect-fingerprint "$digest" \
+  --model openai/gpt-oss-20b --expect-context 32768 --repeat 2
 ```
 
-This compares four paired examples of form values, nested settings, cache
-lifetimes and cache tags. Each pair has a clean and a defective implementation.
-One exact answer requires the right decision, observed value and required value.
-Both answers must pass to earn a pair. Look at false positives and missed defects
-separately. A model can predict defects on every input and still earn zero pairs.
-Rows include timing and verdicts, never prompts or model responses. Keep results
-local. To make a failed pair return nonzero, use `--require-perfect`.
-For comparisons, run one benchmark at a time with the same context and token cap,
-record the runtime and model build, and note other workloads. Repetitions of one
-snippet measure consistency. Validate any routing rule on fresh held-out examples.
+Each pair has a correct and a defective implementation. Both answers must
+match the decision, actual value and required value including JSON types.
+Read `by_case` for misses, false positives and incomplete answers. A missing
+final summary indicates an unfinished run. `--require-perfect` exits nonzero
+on any failed pair. Rows omit prompts and responses. Keep results local.
+
+Use the same context and token cap for comparisons. Record the runtime and
+model build, and note other workloads. Repetitions measure consistency.
+Keep suites separate and validate routing changes on fresh examples.
 
 ## Sprint loop
 

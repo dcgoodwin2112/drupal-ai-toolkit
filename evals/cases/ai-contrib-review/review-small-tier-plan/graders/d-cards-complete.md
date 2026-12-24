@@ -1,13 +1,25 @@
 ---
 type: all
 of:
-  - type: count_equal
+  - type: card_field
     file: "contributions/issues/1000001/LEDGER.md"
-    pattern_a: "^### F\\d+"
-    pattern_b: "^- \\*{0,2}Evidence:?\\*{0,2}:?\\s"
-  - type: count_equal
+    field: evidence
+    scope: all
+    pattern: '\S'
+  - type: card_field
     file: "contributions/issues/1000001/LEDGER.md"
-    pattern_a: "^### F\\d+"
-    pattern_b: "^- \\*{0,2}Fix:?\\*{0,2}:?\\s"
+    field: reachability
+    scope: all
+    pattern: '\S'
+  - type: card_field
+    file: "contributions/issues/1000001/LEDGER.md"
+    field: fix
+    scope: all
+    pattern: '\S'
+  - type: card_field
+    file: "contributions/issues/1000001/LEDGER.md"
+    field: severity
+    scope: all
+    pattern: '\S'
 ---
-Every card carries the required lines (the findings bar).
+Require nonempty fields on each finding. Ignore labels in other sections.

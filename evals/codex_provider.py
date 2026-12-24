@@ -45,7 +45,8 @@ def parse(stdout):
             if item["type"] == "agent_message":
                 last = item["text"]
             elif item["type"] == "command_execution":
-                trace.append({"tool": "Bash", "input": {"command": item["command"]}})
+                trace.append({"tool": "Bash", "input": {"command": item["command"]},
+                              "exit_code": item.get("exit_code"), "status": item.get("status")})
             elif item["type"] == "file_change":
                 for change in item.get("changes", []):
                     trace.append({"tool": "Write" if change["kind"] == "add" else "Edit",

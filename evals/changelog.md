@@ -2,6 +2,13 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Offline review and build checks
+
+- Exercise offline lint, trace and thread extraction with six synthetic cases.
+  Grade command completion and the resulting decisions separately.
+- Keep the four original Drupal pairs and add eight independently verified
+  pairs under `--suite extended`. Report both variants per case.
+
 ## Source facts and optional explanations
 
 - Extract lint counts and first locations, printed failure markers and quoted notes offline.

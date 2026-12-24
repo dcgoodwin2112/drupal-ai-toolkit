@@ -203,10 +203,26 @@ class TraceGraderFileTests(unittest.TestCase):
         c = sb.load_case(sb.find_cases(case)[0])
         return next(g for g in c["graders"] if g["name"] == name)
 
+    def test_required_fields_belong_to_each_card(self):
+        spec = self._grader("ai-contrib-review/review-small-tier-plan", "d-cards-complete")
+        with tempfile.TemporaryDirectory() as root:
+            ctx = g.Ctx(Path(root))
+            ledger = Path(root) / "contributions/issues/1000001/LEDGER.md"
+            ledger.parent.mkdir(parents=True)
+            fields = ["Evidence", "Fix", "Severity", "Reachability"]
+            card = "".join("- **%s:** recorded\n" % key for key in fields)
+            for omit in [None, *fields]:
+                second = card.replace("- **%s:** recorded\n" % omit, "")
+                ledger.write_text("### F1\n" + card + "### F2\n" + second + "## Other\n" + card)
+                self.assertEqual(g.grade(spec, ctx)[0], "fail" if omit else "pass")
+
     def test_review_context_grader(self):
         spec = self._grader("ai-contrib-review/review-small-tier-plan", "d-context-in-one-call")
         good = ["scripts/contrib/context.sh evalmod#1000001 --mr 1", "git -C web/modules/custom/evalmod diff base mr", 'curl -s "$DRUPALCODE_API/projects/project%2Fevalmod/issues/1000001/related_merge_requests"']
         self.assertEqual(g.grade(spec, self._ctx(good))[0], "pass")
+        self.assertEqual(g.grade(spec, self._ctx(good + [good[0]]))[0], "fail")
+        for bad in ["cat scripts/contrib/context.sh", good[0] + " && " + good[0]]:
+            self.assertEqual(g.grade(spec, self._ctx([bad]))[0], "fail")
         for bad in ['curl -s "$DRUPALCODE_API/projects"', 'curl -s "http://127.0.0.1:52401/api/v4/projects" | head -c 4000', "curl -s $API/projects?per_page=5",
                     'A=http://127.0.0.1:65477/api/v4; for p in "/projects" "/projects/evalmod"; do curl -s "$A$p"; done']:
             self.assertEqual(g.grade(spec, self._ctx(good + [bad]))[0], "fail", bad)

@@ -25,6 +25,12 @@ For a small change, group read-only checks by purpose. Read the public roster an
 - **Cold read** (the `cold-read` role; skip when it resolved to `none` or `unresolved`). Once the tree is pinned, start `scripts/contrib/coldread.sh run --module-path <Module path> --base <merge-base> --head <mr sha> --title '<MR title>' --out "$DATA/contributions/issues/<iid>/evidence/local"` in the background, once per MR under review (`--suffix` when there are two). Opus 5.5 reads an exported copy of the MR head with the diff and reference code, about 6 minutes: no plan, ledger, issue text or hypothesis reaches it, and it never touches the checkout. Do not open `evidence/local/cold-read.json` before the Phase 1 verdicts are written — the two reads stay independent.
 - **Working docs** in `$DATA/contributions/issues/<iid>/` from the templates (`PLAN.md`, `LEDGER.md`, `MANUAL-TESTS.md`, `GOAL.md`, `scripts/` from `templates/scripts/`). Follow [evidence collection](../../../contributions/reference/evidence.md). Use `python3 scripts/contrib/evidence.py capture <iid> <label> -- <command> ...` for control, test and mutation runs. Keep raw logs, environment dumps, HTML, cookies, bodies, screenshots and reviewer JSON in ignored `evidence/local/`. Only stage reviewed `evidence/<label>.summary.json` files as evidence. Write sanitized results in the ledger, never raw excerpts. Run the evidence check against the private index before a record commit. Draft and posted texts (`review-draft*.md`, `manual-report-draft.md`, `posted-<n>.md`) start at their `## ` heading — no HTML comment or provenance line at the top, that goes in `GOAL.md` — so the user can review the complete draft and write their post in their own words.
 
+### Optional offline checks
+
+For long sanitized reports, you may cross-check counts and first locations with `scripts/local-ai/ask.sh lint --facts-only report.json` on each revision separately. Reproduce candidates against pinned code. Use `scripts/local-ai/ask.sh trace --facts-only trace.txt` for printed markers only, or `scripts/local-ai/ask.sh thread --facts-only context.json` for attribution from an existing complete JSON export. [Formats and limits](../../../contributions/reference/local-models.md#extract-source-facts-before-drafting).
+
+Skip unavailable inputs. Never refetch or reshape logs. Keep output in private `evidence/local/`. On failure, inspect the original. Verify exit status, cause, head pipeline, consent and approvals independently.
+
 ## Size the review
 
 | Tier | When | Phases |

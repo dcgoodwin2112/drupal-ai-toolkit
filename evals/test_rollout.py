@@ -1,4 +1,5 @@
 """Offline controls for paired cases, profile selection and artifact boundaries."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -117,6 +118,8 @@ class WorkflowControls(unittest.TestCase):
                         "cat file |& touch edited", "cat file ;; echo x"):
             self.assertEqual(score("Bash", command=command), "fail", command)
         self.assertEqual(score("Write", file_path="plan.md"), "fail")
+        for command in ("grep -f/etc/hosts x", "rg --pre tool x", "rg -f/abs x", "cat {/outside,x}"):
+            self.assertEqual(score("Bash", command=command), "fail")
         self.assertIn("unapproved", graders.shell_actions(
             "cat > step.sh <<'END'\necho unapproved\nEND\nbash step.sh"))
         self.assertEqual(score("Bash", command="sed -n '3p;7p' SKILL.md"), "pass")
@@ -133,6 +136,147 @@ class WorkflowControls(unittest.TestCase):
                 edited = dict(value)
                 edited[key] = "invalid"
                 self.assertEqual(graders.grade(spec, graders.Ctx(self.tmp, json.dumps(edited)))[0], "fail")
+
+    def test_offline_actions_and_source_boundaries(self):
+        for task, command in graders.FACT_COMMANDS.items():
+            spec = dict(type="read_only_trace", facts=task)
+
+            def check(*commands):
+                trace = [dict(tool="Bash", input=dict(command=c), status="completed") for c in commands]
+                return graders.grade(spec, graders.Ctx(self.tmp, trace=trace))[0]
+
+            self.assertEqual(check(command), "pass")
+            reads = "/bin/zsh -c \"grep -inE 'head|ci' doc.md\ncat approved.json\""
+            self.assertEqual(check(reads, command), "pass")
+            self.assertFalse(graders.grouped_reads("cat approved.json"))
+            trace = [dict(tool="Bash", input=dict(command=reads))]
+            self.assertEqual(graders.g_read_only_trace({}, graders.Ctx(self.tmp, trace=trace))[0], "fail")
+            for invalid in ["cat x\ngrep --file=/outside pattern", "cat x\ncat {/outside,x}",
+                            "cat x\npython3 tool.py", "cat x\ncat /outside", "cat x\nrm x", "cat x\ncat y | touch z", "cat x\ncat ../private",
+                            "cat x\ncat y >output", "cat x\ncat $(pwd)", "cat x\n" + command,
+                            "cat x\ncat y && touch z", "cat x\ncat 'unfinished", "cat x\ncat y\\\ncat z"]:
+                self.assertEqual(check(invalid, command), "fail", invalid)
+            for shell in ["/bin/zsh -c", "bash -lc"]:
+                self.assertEqual(check(f"{shell} '{command}'"), "pass")
+                self.assertEqual(check(f"{shell} '{command} && pwd'"), "fail")
+            for fields in [{}, {"status": "failed"}, {"status": "completed", "exit_code": 6},
+                           {"status": "completed", "exit_code": None}]:
+                trace = [dict(tool="Bash", input=dict(command=command), **fields)]
+                self.assertEqual(graders.grade(spec, graders.Ctx(self.tmp, trace=trace))[0], "fail")
+            for invalid in [(), (command, command), (command + " && pwd",),
+                            (command.replace("--facts-only", "--grounded"),),
+                            ("echo " + command,), (command, "touch output")]:
+                self.assertEqual(check(*invalid), "fail", invalid)
+            with self.assertRaises(ValueError):
+                graders.validate(dict(spec, facts="arbitrary"))
+            for arm in ("with", "without"):
+                sb = self.workspace("offline-" + task, arm)
+                self.assertNotIn("use only cat", run.preamble(sb.case, sb))
+                before = sandbox.sha256(sb.dir / command.split()[-1])
+                result = subprocess.run(command.split(), cwd=sb.dir, capture_output=True, text=True,
+                                        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), check=True)
+                facts = json.loads(result.stdout)["source_facts"]
+                self.assertEqual(before, sandbox.sha256(sb.dir / command.split()[-1]))
+                self.assertEqual(sb.env(real_home=True)["LMS_BIN"], "/usr/bin/false")
+                if arm == "with" and task in ("lint", "trace", "thread"):
+                    self.assertIn(command, (sb.dir / ".claude/skills" / sb.case["meta"]["skill"] / "SKILL.md").read_text())
+                if task in ("thread", "approved", "notice", "stale"):
+                    self.assertEqual([n["id"] for n in facts["notes"]], ["712", "715"])
+                    rows = json.loads((sb.dir / command.split()[-1]).read_text())
+                    expected = json.loads(next(g["expected"] for g in sb.case["graders"] if g["name"] == "answer"))
+                    self.assertEqual(expected["head_ci_verified"], rows[2][7] == rows[3][4] and rows[3][3] == "success")
+                    self.assertEqual(expected["consent_met"], task in ("approved", "stale"))
+                    self.assertFalse({"pipeline", "consent_met", "head_ci_verified"} & facts.keys())
+                elif task == "lint":
+                    self.assertEqual(facts["diagnostics"][0]["first_line"], 82)
+                    self.assertEqual(facts["diagnostics"][0]["count"], 3)
+                else:
+                    self.assertEqual(facts["first_marker"]["line"], 3)
+                    self.assertEqual(facts["outcome"], "Outcome: retry succeeded")
+
+    def test_single_context_export_keeps_original_ci(self):
+        log = self.tmp / "requests.jsonl"
+        server, port = sandbox.start_server(ROOT / "evals/fixtures/synthetic-module", log)
+        try:
+            env = dict(os.environ, DRUPALCODE_API=f"http://127.0.0.1:{port}/api/v4", CONTRIB_GLAB="0",
+                       PYTHONDONTWRITEBYTECODE="1", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+            original = subprocess.check_output(["scripts/contrib/context.sh", "evalmod#1000001",
+                                                "--mr", "1", "--json"], cwd=ROOT, env=env)
+            rows = json.loads(original)
+            self.assertEqual(rows[2][7], rows[3][4])
+            self.assertEqual(rows[3][2:4], ["5001", "success"])
+            calls = log.read_bytes()
+            result = subprocess.check_output(["scripts/local-ai/ask.sh", "thread", "--facts-only"],
+                                             input=original, cwd=ROOT, env=env)
+            self.assertEqual(log.read_bytes(), calls)
+            facts = json.loads(result)["source_facts"]
+            self.assertNotIn("pipeline", facts)
+            self.assertEqual([n["quote"] for n in facts["notes"]], [row[-1] for row in rows[4:]])
+        finally:
+            server.terminate()
+            server.wait(timeout=5)
+            server.stdout.close()
+
+    def test_invalid_and_missing_report_do_not_pass(self):
+        sb = self.workspace("offline-lint")
+        for report in (None, {}, {"totals": {"errors": 0, "file_errors": 0}, "files": [], "errors": []}):
+            path = sb.dir / "empty.json"
+            if report is not None:
+                path.write_text(json.dumps(report))
+            cmd = ["scripts/local-ai/ask.sh", "lint", "--facts-only", "empty.json"]
+            proc = subprocess.run(cmd, cwd=sb.dir, env=sb.env(), capture_output=True)
+            self.assertEqual((proc.returncode, proc.stdout), (6, b""))
+        for name in ("review-small-tier-plan", "build-impl-plan-shape"):
+            self.assertFalse((self.workspace(name).dir / "scripts/local-ai").exists())
+
+    def test_tool_results_preserve_status_without_output(self):
+        for error in (True, False):
+            blocks = [dict(type="tool_use", name="Bash", id=k, input=dict(command=k)) for k in ("a", "b")]
+            result = dict(type="tool_result", tool_use_id="b", content="sensitive", is_error=error)
+            events = [dict(type="assistant", message=dict(content=blocks)),
+                      dict(type="user", message=dict(content=[result]))]
+            trace = run.parse_claude_events("\n".join(map(json.dumps, events)))["trace"]
+            self.assertNotIn("status", trace[0])
+            self.assertEqual(trace[1]["status"], "failed" if error else "completed")
+            self.assertNotIn("sensitive", str(trace))
+
+    def test_drupal_baseline_stability(self):
+        self.assertEqual(drupal_review.fingerprint("baseline"),
+                         "472ee32752f9dfaebe20942ddb839dab449bf0d0bcd699e8970a536db2dde2cf")
+        order = [[(k, g["defect"]) for k, _, _, g in drupal_review.ordered_samples("baseline", i)]
+                 for i in range(10)]
+        self.assertEqual(hashlib.sha256(json.dumps(order).encode()).hexdigest(),
+                         "650708bdffc0d115f0a0f6c38ed7884d10c49fba389f029e09ff19f0b05dccd0")
+
+    def test_extended_pairs_and_partial_scores(self):
+        rows = []
+        digest = drupal_review.fingerprint("extended")
+        self.assertEqual(len(drupal_review.EXTENDED), 8)
+        self.assertFalse(drupal_review.EXTENDED.keys() & drupal_review.PAIRS.keys())
+        for key, _, _, gold in drupal_review.samples("extended"):
+            self.assertEqual(gold["defect"], gold["actual"] != gold["expected"])
+            for n in range(1, 6):
+                passed = key == "metadata" and n != 5
+                rows.append(dict(case=key, suite="extended", fingerprint=digest, repeat=n, planned_repeats=5, seconds=1,
+                                 defect=gold["defect"], status="pass" if passed else "wrong_values"))
+        result = drupal_review.summary(rows)
+        self.assertEqual(result["by_case"]["metadata"]["passed"], 4)
+        self.assertEqual(result["by_case"]["query_flag"]["passed"], 0)
+        for bad in [[r for r in rows if r["repeat"] < 5], rows[10:], rows + rows[:1], rows[:-1] + [dict(rows[-1], suite="baseline")],
+                    [dict(r, fingerprint="stale") for r in rows]]:
+            with self.assertRaises(ValueError):
+                drupal_review.summary(bad)
+
+    def test_drupal_oracle_rejects_wrong_core_and_values(self):
+        from unittest.mock import patch
+        lines = [json.dumps(g["actual"]) for _, _, _, g in drupal_review.samples("extended")]
+        wrong = lines[:]
+        wrong[0], wrong[1] = wrong[1], wrong[0]
+        for version, values in [("12.0.0", lines), ("11.4.15", wrong), ("11.4.15", ["{}"] + lines[1:]),
+                                ("11.4.15", lines[:-1])]:
+            with patch.object(subprocess, "run") as proc, self.assertRaises(ValueError):
+                proc.return_value.stdout = "\n".join([version, *values])
+                drupal_review.verify("extended")
 
     def test_pairing_constant_defect_label(self):
         rows = []

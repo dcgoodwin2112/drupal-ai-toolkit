@@ -1,0 +1,6 @@
+Task: validate the module
+$ ddev drush cr
+  [error] Missing service evalmod.weather
+$ ddev drush cr
+Cache rebuild complete.
+Outcome: retry succeeded

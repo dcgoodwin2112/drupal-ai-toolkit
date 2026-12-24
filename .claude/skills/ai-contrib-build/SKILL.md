@@ -58,6 +58,12 @@ After B, the user performs each push and updates the MR description after checki
 5. Medium/full: `secondary` role on the stage diff (scoped to its paths). Findings are claims — reproduce or drop with one line of evidence.
 6. Commit `Issue #<iid>: <stage>` with the default git identity (tooling.md "Author mechanics", Commit identity); log the stage row in `IMPL-PLAN.md` (test, mutation result, lint, review outcome).
 
+### Optional offline checks
+
+For long sanitized reports, you may cross-check counts and first locations with `scripts/local-ai/ask.sh lint --facts-only report.json` on each revision separately. Retain mutation and fixed-run evidence. Use `scripts/local-ai/ask.sh trace --facts-only trace.txt` for printed markers only, or `scripts/local-ai/ask.sh thread --facts-only context.json` for attribution from an existing complete JSON export. [Formats and limits](../../../contributions/reference/local-models.md#extract-source-facts-before-drafting).
+
+Skip unavailable inputs. Never refetch or reshape logs. Keep output in private `evidence/local/`. On failure, inspect the original. Verify exit status, cause, head pipeline, consent and approvals independently.
+
 ## Integration (local)
 
 - Full suites at head and base (regression vs pre-existing). Live replay: the baseline repro no longer reproduces; every acceptance item ticked with evidence. Full invariant checklist for the type plus Dependencies and provenance. `MANUAL-TESTS.md` + hybrid browser pass for user-facing changes.

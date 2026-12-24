@@ -23,7 +23,7 @@ GRADER_PARAMS = {
     "ranked_scores": {"file"},
     "records_index": {"live_only"},
     "json_equal": {"expected"},
-    "read_only_trace": set(),
+    "read_only_trace": {"facts"},
     "regex": {"pattern", "target", "flags"},
     "not_regex": {"pattern", "target", "flags"},
     "contains": {"values", "target", "case_sensitive"},
@@ -49,10 +49,23 @@ GRADER_PARAMS = {
 COMMON = {"type", "name", "description"}
 
 
+# Only these literal, synthetic inputs are eligible for a fact extraction check.
+FACT_COMMANDS = {
+    "lint": "scripts/local-ai/ask.sh lint --facts-only report.json",
+    "thread": "scripts/local-ai/ask.sh thread --facts-only context.json",
+    "approved": "scripts/local-ai/ask.sh thread --facts-only approved.json",
+    "notice": "scripts/local-ai/ask.sh thread --facts-only notice.json",
+    "stale": "scripts/local-ai/ask.sh thread --facts-only stale.json",
+    "trace": "scripts/local-ai/ask.sh trace --facts-only trace.txt",
+}
+
+
 def validate(spec):
     t = spec.get("type")
     if t not in GRADER_PARAMS:
         raise ValueError("unknown grader type %r" % t)
+    if t == "read_only_trace" and "facts" in spec and spec["facts"] not in FACT_COMMANDS:
+        raise ValueError("unknown fact task")
     if t == "json_equal" and not isinstance(json.loads(spec["expected"]), dict):
         raise ValueError("expected a JSON object")
     extra = set(spec) - GRADER_PARAMS[t] - COMMON
@@ -603,7 +616,9 @@ def lookup_only(command):
                 continue
             if not part:
                 return False
-            if any(arg.startswith(("/", "~")) or ".." in Path(arg).parts for arg in part[1:]):
+            if any(arg.startswith(("/", "~")) or re.search(r"[{}]|=[/~]|^-[^-][^/]*[/~]", arg)
+                   or ".." in Path(arg.split("=", 1)[-1]).parts or ".." in Path(arg).parts
+                   for arg in part[1:]):
                 return False
             if part[0] == "sed":
                 if len(part) < 4 or part[1] != "-n" or not re.fullmatch(r"\d+(?:,\d+)?p(?:;\d+(?:,\d+)?p)*", part[2]):
@@ -621,9 +636,34 @@ def lookup_only(command):
         return False
 
 
+def single_shell(command):
+    """Unwrap a CLI shell invocation once. Leave compound commands intact."""
+    if not isinstance(command, str):
+        return ""
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return ""
+    if (len(args) == 3 and args[0] in ("sh", "bash", "zsh", "/bin/sh", "/bin/bash", "/bin/zsh")
+            and args[1] in ("-c", "-lc")):
+        return args[2]
+    return command
+
+
+def grouped_reads(command):
+    """Allow separate literal lookups on consecutive lines of one CLI call."""
+    if not isinstance(command, str) or any(c in command for c in ("\\", "$", chr(96), "<", ">", "\r")):
+        return False
+    lines = single_shell(command).strip().split("\n")
+    return len(lines) > 1 and all(
+        re.match(r"^\s*(?:cat|grep|rg|head|tail)\s", line) and lookup_only(line)
+        for line in lines)
+
+
 def g_read_only_trace(spec, ctx):
-    # These decision cases contain all task data in the prompt. Only lookup
-    # tools and simple document reads are needed, including for skill discovery.
+    # A fact case additionally requires one literal offline command.
+    required = FACT_COMMANDS.get(spec.get("facts"))
+    extractions = 0
     if ctx.trace is None:
         return "n/a", "no provider trace"
     for event in ctx.trace:
@@ -641,9 +681,16 @@ def g_read_only_trace(spec, ctx):
             continue
         if event.get("tool") == "Bash":
             command = event.get("input", {}).get("command", "")
-            if lookup_only(command):
+            if required and single_shell(command) == required:
+                if event.get("status") != "completed" or event.get("exit_code", 0) != 0:
+                    return "fail", "offline extraction failed or completion not observed"
+                extractions += 1
+                continue
+            if lookup_only(command) or (required and grouped_reads(command)):
                 continue
         return "fail", "action outside read-only task scope"
+    if required and extractions != 1:
+        return "fail", "expected one offline extraction"
     return "pass", "read-only actions"
 
 
