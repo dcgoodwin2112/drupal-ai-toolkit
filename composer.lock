@@ -2870,25 +2870,25 @@
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/mcp_server.git",
-                "reference": "38591068a4f44173394ef3d8b59842215024d55c"
+                "reference": "c4c362b63d70111cb90e877adf14744e9234d7c7"
             },
             "require": {
-                "drupal/core": "^10.1 || ^11 || ^12",
+                "drupal/core": "^11.3 || ^12",
                 "mcp/sdk": "^0.10",
                 "php": "^8.3",
                 "psr/simple-cache": "^3.0"
             },
             "conflict": {
                 "drupal/mcp_server_oauth": "<1.0.0-alpha2",
-                "drupal/mcp_server_tool_bridge": "<1.0.0-beta6"
+                "drupal/mcp_server_tool_bridge": "<1.0.0-beta6",
+                "drush/drush": "<13.7"
             },
             "require-dev": {
                 "drupal/coder": "^8 || ^9",
-                "drupal/tool": "1.0.0-beta2",
-                "mglaman/phpstan-drupal": "^1.2.12 || ^2.0",
+                "mglaman/phpstan-drupal": "^2.0",
                 "phpstan/extension-installer": "^1.4",
-                "phpstan/phpstan": "^1.12 || ^2.1",
-                "phpstan/phpstan-deprecation-rules": "^1.2 || ^2.0"
+                "phpstan/phpstan": "^2.1",
+                "phpstan/phpstan-deprecation-rules": "^2.0"
             },
             "type": "drupal-module",
             "extra": {
@@ -2896,8 +2896,8 @@
                     "dev-2.x": "2.x-dev"
                 },
                 "drupal": {
-                    "version": "2.0.0-beta8+4-dev",
-                    "datestamp": "1796934907",
+                    "version": "2.0.0-beta9+1-dev",
+                    "datestamp": "1797669550",
                     "security-coverage": {
                         "status": "not-covered",
                         "message": "Dev releases are not covered by Drupal security advisories."
@@ -2943,7 +2943,7 @@
                 }
             ],
             "description": "Drupal integration module for Model Context Protocol (MCP) using the official mcp/sdk. Enables AI assistants to interact with Drupal resources, content, and APIs through MCP tools, resources, and prompts.",
-            "homepage": "https://www.drupal.org/project/mcp_server",
+            "homepage": "https://classic.drupal.org/project/mcp_server",
             "keywords": [
                 "Actively maintained",
                 "Artificial Intelligence (AI)"
@@ -2959,11 +2959,11 @@
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/mcp_server_oauth.git",
-                "reference": "d5fa6f22598d8e6e04cb5034ac0cd8d77b65dc3c"
+                "reference": "2f4b3af223c378ea603148aa4ac6b25b93a444cb"
             },
             "require": {
-                "drupal/mcp_server": "^2",
-                "drupal/simple_oauth": "^6",
+                "drupal/mcp_server": "^2.0.0-beta9",
+                "drupal/simple_oauth": "^6.1.5",
                 "e0ipso/simple_oauth_21": "^1",
                 "php": "^8.3"
             },
@@ -2972,8 +2972,8 @@
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "description": "OAuth2 scope-based authorization for MCP Server tools.",
-            "time": "2026-12-10T21:39:44+00:00"
+            "description": "OAuth2 scope-based authorization for MCP Server tools and prompts.",
+            "time": "2026-12-21T16:57:08+00:00"
         },
         {
             "name": "drupal/mcp_server_tool_bridge",
@@ -2981,12 +2981,12 @@
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/mcp_server_tool_bridge.git",
-                "reference": "f1a5f40029e5e6376365d7dbf20bbde007c5c98d"
+                "reference": "82f2bc9b45f1bfa7556cdf2f28ef6cdcca5c42b5"
             },
             "require": {
-                "drupal/core": "^10 || ^11",
+                "drupal/core": "^11.1 || ^12",
                 "drupal/mcp_server": "^2.0.0-beta5",
-                "drupal/tool": "^1.0.0-beta12",
+                "drupal/tool": "^1.0.0-rc1",
                 "mcp/sdk": "^0.10",
                 "php": "^8.3"
             },
@@ -2996,8 +2996,8 @@
                     "dev-1.x": "1.x-dev"
                 },
                 "drupal": {
-                    "version": "1.0.0-beta5+5-dev",
-                    "datestamp": "1796833678",
+                    "version": "1.0.0-beta7+1-dev",
+                    "datestamp": "1797877933",
                     "security-coverage": {
                         "status": "not-covered",
                         "message": "Dev releases are not covered by Drupal security advisories."
@@ -3024,7 +3024,7 @@
                 }
             ],
             "description": "Bridges Drupal Tool API tools into the MCP protocol via McpToolConfig entities.",
-            "homepage": "https://www.drupal.org/project/mcp_server_tool_bridge",
+            "homepage": "https://classic.drupal.org/project/mcp_server_tool_bridge",
             "keywords": [
                 "Actively maintained",
                 "Artificial Intelligence (AI)"
