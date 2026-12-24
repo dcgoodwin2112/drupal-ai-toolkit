@@ -116,6 +116,12 @@
    "description": "local draft profiles, answer handling and reversible line counts",
    "check": "command",
    "run": "python3 evals/test_drafts.py"
+  },
+  {
+   "id": "R20",
+   "description": "offline fact extraction, source boundaries and paired input checks",
+   "check": "command",
+   "run": "python3 evals/test_source_facts.py"
   }
  ]
 }

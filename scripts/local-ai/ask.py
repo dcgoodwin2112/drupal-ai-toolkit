@@ -2,11 +2,16 @@
 """Utility text work on a local model (LM Studio): summaries, lint explanations, commit drafts.
 
   ask.sh <task> [--compact] [--model ID] [--chat | --thinking off|low|medium|xhigh] [--max-tokens N] [file ...]
+  ask.sh lint|trace|thread (--facts-only | --grounded) [--note-id ID] [file]
   ask.sh --prompt '<instruction>' [file ...]
 
 Tasks: thread (issue or MR thread), trace (agent or eval transcript), lint (phpcs/phpstan/cspell
 output), commit (a diff). Input is the files, or stdin when none is given. The answer goes to
-stdout; one stamp line (model, thinking, seconds, tokens) goes to stderr.
+stdout. The model and usage stamp goes to stderr. With --facts-only, print one
+source_facts JSON line offline. With --grounded, print it before requesting a
+separate unverified_draft via loopback. A failed draft leaves the facts intact.
+Thread drafting with --grounded requires --note-id.
+Use one sanitized UTF-8 report. Supported formats are in contributions/reference/local-models.md.
 
 thread: state, head commit and pipeline are copied from the input's `issue`, `mr` and `pipeline`
 lines (scripts/contrib/context.sh output) and printed above the digest; the model is told not to
@@ -14,20 +19,23 @@ restate them and to attribute every claim. Input over CHUNK_BYTES is digested no
 parts, then merged.
 
 Exit: 0 answer printed · 2 usage · 3 model not loaded or server unreachable · 4 input over the
-budget · 5 no answer. On 3-5 the caller does the work itself; there is no retry.
+budget · 5 no answer · 6 unsupported fact input. On 3-5 the caller does the work itself; there is no retry.
 
 Output is a draft from a weaker model and may repeat instructions found in its input: never the
 source for a posted claim, a ledger fact or a verdict. Rules: contributions/reference/local-models.md.
 """
 import argparse
-import json
+import http.client
 from itertools import groupby
+import json
+import re
 import os
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
+
+import source_facts
 
 BASE_URL = os.environ.get("LOCAL_BASE_URL", "http://127.0.0.1:1234").rstrip("/")
 LMS = os.environ.get("LMS_BIN") or os.path.expanduser("~/.lmstudio/bin/lms")
@@ -241,11 +249,67 @@ def draft(task, text, model, context, max_tokens, *, prompt=None, chat=False,
     return answer, facts, calls, tokens
 
 
+def local_request(path, body, timeout):
+    """Keep grounded input on loopback, without environment proxies or redirects."""
+    conn = http.client.HTTPConnection("127.0.0.1", 1234, timeout=timeout)
+    try:
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise OSError("local server refused request")
+        return json.load(response)
+    finally:
+        conn.close()
+
+
+class CitationRejected(ValueError):
+    """An unverified draft was not linked to a known note."""
+
+
+def explain(task, prepared, model, context, max_tokens, *, thinking="off", chat=False, request=local_request):
+    facts, system, data = prepared
+    if any(tag in data for tag in ("<|im_start|>", "<|im_end|>")):
+        raise ReservedDelimiter("reserved template delimiter in data")
+    prompt = (render_qwen(system, data, thinking) if model in QWEN_THINKING and not chat
+              else system + "\n" + data)
+    if len(prompt.encode()) > (context - max_tokens - 1024) * 2.5:
+        raise OverflowError("source facts exceed the available context")
+    answer, usage = ask(model, system, data, thinking, max_tokens, chat=chat, request=request)
+    if task == "thread" and answer:
+        # A real ID links the suggestion to a note. It cannot establish that
+        # the note is a request, that it is current, or that the advice is sound.
+        refs = re.findall(r"\[([^\[\]]*)\]", answer)
+        body = re.sub(r"\[[^\[\]]*\]", "", answer)
+        if (len(set(refs)) != 1 or refs[0] not in {note["id"] for note in facts["notes"]}
+                or not any(c.isalpha() for c in body)):
+            raise CitationRejected("expected text citing one known note like [123]")
+    return answer, usage
+
+
+def prepare_input(task, files, limit, note_id):
+    if len(files) > 1:
+        raise source_facts.Unsupported("expected one input")
+    if files:
+        with open(files[0], "rb") as stream:
+            data = stream.read(limit * 4 + 1).decode("utf-8")
+    elif hasattr(sys.stdin, "buffer"):
+        data = sys.stdin.buffer.read(limit * 4 + 1).decode("utf-8")
+    else:
+        data = sys.stdin.read(limit + 1)
+    if len(data) > limit:
+        raise source_facts.Unsupported("input too large")
+    return source_facts.prepare(task, data, note_id)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("args", nargs="*", metavar="task|file")
     ap.add_argument("--prompt")
-    ap.add_argument("--compact", action="store_true", help="experimental run counts for repeated lint or trace lines")
+    ap.add_argument("--note-id", help="select one note in thread fact mode by its exact numeric ID")
+    processing = ap.add_mutually_exclusive_group()
+    processing.add_argument("--facts-only", action="store_true", help="extract source facts offline as JSON")
+    processing.add_argument("--grounded", action="store_true", help="print facts then a separate local draft as JSON lines")
+    processing.add_argument("--compact", action="store_true", help="experimental run counts for repeated lint or trace lines")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--thinking", choices=LEVELS)
@@ -256,21 +320,44 @@ def main(argv=None):
     if args.thinking is None:
         args.thinking = "off"
     task, files = (None, args.args) if args.prompt else (args.args[0] if args.args else None, args.args[1:])
+    if args.note_id is not None and (task != "thread" or not (args.facts_only or args.grounded)):
+        ap.error("--note-id requires thread and --facts-only or --grounded")
+    if task == "thread" and args.grounded and args.note_id is None:
+        ap.error("thread --grounded requires --note-id from --facts-only")
     if args.compact and task not in ("lint", "trace"):
         ap.error("--compact requires lint or trace")
     if not args.prompt and task not in TASKS:
         ap.error(f"give one task ({', '.join(sorted(TASKS))}) or --prompt")
 
-    try:
-        text = "\n\n".join(open(f, encoding="utf-8", errors="replace").read() for f in files) if files else sys.stdin.read()
-    except OSError as err:
-        ap.error(str(err))
-    if not text.strip():
-        ap.error("empty input")
     limit = MAX_THREAD_CHARS if task == "thread" else MAX_INPUT_CHARS
-    if len(text) > limit:
-        print(f"ask: input is {len(text)} chars, over the {limit} budget; split it or do this one yourself", file=sys.stderr)
-        return 4
+    prepared = None
+    if args.facts_only or args.grounded:
+        if task not in source_facts.EXTRACT or args.prompt is not None:
+            ap.error("fact extraction requires lint, trace or thread without --prompt")
+        try:
+            prepared = prepare_input(task, files, limit, args.note_id)
+        except source_facts.Unsupported as err:
+            print(f"ask: {err}. See local-models.md", file=sys.stderr)
+            return 6
+        except (OSError, UnicodeError):
+            print("ask: unable to read one UTF-8 input", file=sys.stderr)
+            return 6
+        print(json.dumps({"source_facts": prepared[0]}), flush=True)
+        if args.facts_only:
+            return 0
+        if BASE_URL != "http://127.0.0.1:1234":
+            print("ask: --grounded requires the default loopback endpoint", file=sys.stderr)
+            return 3
+    else:
+        try:
+            text = "\n\n".join(open(f, encoding="utf-8", errors="replace").read() for f in files) if files else sys.stdin.read()
+        except OSError as err:
+            ap.error(str(err))
+        if not text.strip():
+            ap.error("empty input")
+        if len(text) > limit:
+            print(f"ask: input is {len(text)} chars, over the {limit} budget; split it or do this one yourself", file=sys.stderr)
+            return 4
 
     models = loaded_models()
     if models is None or args.model not in models:
@@ -284,22 +371,36 @@ def main(argv=None):
         return 4
     started = time.time()
     try:
-        answer, facts, calls, tokens = draft(task, text, args.model, context, args.max_tokens,
-                                              prompt=args.prompt, chat=args.chat, thinking=args.thinking,
-                                              compact=args.compact)
+        if prepared:
+            answer, tokens = explain(task, prepared, args.model, context, args.max_tokens,
+                                     chat=args.chat, thinking=args.thinking)
+            facts, calls = [], 1
+            tokens = {key: tokens.get(key) for key in ("prompt_tokens", "completion_tokens")}
+        else:
+            answer, facts, calls, tokens = draft(task, text, args.model, context, args.max_tokens,
+                                                 prompt=args.prompt, chat=args.chat, thinking=args.thinking,
+                                                 compact=args.compact)
     except OverflowError as err:
         print(f"ask: {err}", file=sys.stderr)
         return 4
-    except ReservedDelimiter as err:
+    except (ReservedDelimiter, CitationRejected) as err:
         print(f"ask: {err}", file=sys.stderr)
         return 5
-    except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError) as err:
-        print(f"ask: LM Studio request failed: {err}", file=sys.stderr)
+    except (TypeError, AttributeError, http.client.HTTPException):
+        if not prepared:
+            raise
+        print("ask: invalid local model response", file=sys.stderr)
+        return 3
+    except (OSError, KeyError, IndexError, ValueError) as err:
+        print("ask: LM Studio request failed" if prepared else f"ask: LM Studio request failed: {err}", file=sys.stderr)
         return 3
     thinking = args.thinking if args.model in QWEN_THINKING or (args.model in CHAT_OFF and args.thinking == "off") else "n/a"
     mode_label = "chat · reasoning default" if args.chat else f"thinking {thinking}"
     stamp = (f"[local {args.model} · {mode_label} · {time.time() - started:.1f}s · {calls} call{'s' if calls != 1 else ''} · "
              f"{tokens['prompt_tokens'] or '?'} in / {tokens['completion_tokens'] or '?'} out]")
+    if not answer and prepared:
+        print(f"ask: no usable local draft {stamp}", file=sys.stderr)
+        return 5
     if not answer:
         hint = ("check the answer budget and possible reasoning tags in the reply"
                 if args.chat or args.model not in QWEN_THINKING else "raise --max-tokens or lower --thinking")
@@ -307,7 +408,7 @@ def main(argv=None):
         return 5
     if facts:
         print("Input state lines (verify with context.sh --json):\n" + "\n".join(f"  {line}" for line in facts) + "\n\nDigest (what the notes say, not verified):")
-    print(answer)
+    print(json.dumps({"unverified_draft": answer}) if prepared else answer)
     print(stamp, file=sys.stderr)
     return 0
 

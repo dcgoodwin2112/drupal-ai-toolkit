@@ -232,6 +232,39 @@ reminder. Its results measure that complete option. The synthetic logs stress
 identical lines. Logs with varying timestamps, filenames or locations may
 see no reduction. A small benchmark cannot establish safe task routing.
 
+### Source facts and explanations
+
+Run the second synthetic suite to compare ordinary drafts against the
+[offline facts and optional local explanations](../contributions/reference/local-models.md#extract-source-facts-before-drafting).
+
+```bash
+python3 evals/local_drafts.py --facts --plan
+work=$(mktemp -d)
+python3 evals/local_drafts.py --facts --model openai/gpt-oss-20b --output "$work/facts"
+```
+
+This suite has three cases each for lint, traces and threads. It verifies
+source observations against fixed locations, counts, failure markers and
+note records before checking model availability. `facts.json` is the offline
+result for each input. Count each deterministic check once. Two paired trials
+in opposite orders produce 36 model attempts per profile. Thread inputs use
+two representations of the same notes, TSV for the ordinary helper and JSON
+for extraction. Use `grounded` in `measurements.jsonl` to identify the variant.
+The thread variant uses a preselected request ID after validating all notes.
+This measures a targeted follow-up, with no credit for finding the request.
+A missing, mixed, bare or incorrect citation produces `citation_rejected`.
+Check the meaning of the question separately. A mention of an instruction in the
+input can be legitimate when it is quoted rather than followed.
+
+Evaluate ordinary drafts as standalone answers. For the other variant,
+evaluate what the model adds to the supplied observations. For example, a
+useful trace suggestion addresses the first recognized marker without
+claiming the preceding command caused it. Score unsupported claims and
+omissions separately. Give reviewers the relevant goal, case and observations
+while withholding model labels and timings. The goals and output shapes
+differ, so compare usefulness by task and report token counts for the entire
+option. The two success rates measure different tasks.
+
 ## Paired Drupal checks on local models
 
 Run the PHP examples on an installed DDEV site first. The verifier runs only

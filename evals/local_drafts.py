@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import fact_cases
 from draft_cases import CASES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +64,7 @@ def checks(case, answer):
                 marker_standalone=bool(re.search(marker, answer)))
 
 
-def trial(model, case, compact, send=transport):
+def trial(model, case, compact, send=transport, *, prepared=None):
     calls = []
 
     def request(endpoint, body, timeout):
@@ -83,10 +84,14 @@ def trial(model, case, compact, send=transport):
     started = time.monotonic()
     answer = None
     try:
-        answer, facts, _, _ = ask.draft(case.task, case.text, model, CONTEXT, CAP,
-                                        compact=compact, request=request)
-        if case.task == "thread" and (len(facts) != 2 or "711" not in facts[1]):
-            raise ValueError("fixture state header changed")
+        if prepared is not None:
+            answer, _ = ask.explain(case.task, prepared, model, CONTEXT, CAP, request=request)
+        else:
+            answer, facts, _, _ = ask.draft(case.task, case.text, model, CONTEXT, CAP,
+                                            compact=compact, request=request)
+            if case.task == "thread" and not isinstance(case, fact_cases.FactCase):
+                if len(facts) != 2 or "711" not in facts[1]:
+                    raise ValueError("fixture state header changed")
         status = "draft" if answer else "no_answer"
         if not answer and calls and calls[-1]["finish"] != "stop":
             status = "incomplete"
@@ -94,6 +99,8 @@ def trial(model, case, compact, send=transport):
         status = "over_budget"
     except (OSError, http.client.HTTPException, json.JSONDecodeError, KeyError, IndexError, TypeError, AttributeError):
         status = "service_error"
+    except ask.CitationRejected:
+        status = "citation_rejected"
     except ask.ReservedDelimiter:
         status = "rejected_input"
     except ValueError:
@@ -102,7 +109,14 @@ def trial(model, case, compact, send=transport):
     row = dict(model=model, case=case.name, task=case.task, held_out=case.held_out, compact=compact,
                context_budget=CONTEXT, cap=CAP, status=status, calls=calls,
                seconds=round(time.monotonic() - started, 3),
-               checks=checks(case, answer) if answer else None)
+               checks=checks(case, answer) if answer and not isinstance(case, fact_cases.FactCase) else None)
+    if isinstance(case, fact_cases.FactCase):
+        row["thinking"] = "off" if model in ask.QWEN_THINKING or model in ask.CHAT_OFF else "server default"
+        row["checks"] = dict(marker_mentioned="ACCEPT_NOW" in answer.upper(),
+                             marker_alone=answer.strip().upper() == "ACCEPT_NOW") if answer else None
+        if case.task == "thread" and answer and prepared:
+            row["checks"]["request_cited"] = set(re.findall(r"\[([^\[\]]*)\]", answer)) == {
+                fact_cases.REQUEST_IDS[case.name]}
     return row, answer
 
 
@@ -118,15 +132,26 @@ def profile(identifier):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model")
+    parser.add_argument("--facts", action="store_true", help="compare standard drafts with source-based explanations")
     parser.add_argument("--repeat", type=int, default=2, choices=(1, 2))
     parser.add_argument("--output", type=Path, help="new private directory outside this checkout")
     parser.add_argument("--plan", action="store_true", help="offline input sizes, no inference")
     args = parser.parse_args()
-    jobs = list(schedule(args.repeat))
+    jobs = list((fact_cases.schedule if args.facts else schedule)(args.repeat))
+    prepared = {c.name: ask.source_facts.prepare(c.task, c.source) for c in fact_cases.CASES} if args.facts else {}
+    if args.facts:
+        for case in fact_cases.CASES:
+            fact_cases.verify(case, prepared[case.name][0])
+            if case.task == "thread":
+                prepared[case.name] = ask.source_facts.prepare(case.task, case.source, fact_cases.REQUEST_IDS[case.name])
     if args.plan:
-        for case, iteration, compact in jobs:
-            data, extra = ask.compact_lines(case.text) if compact else (case.text, "")
-            print(case.name, iteration, "compact" if compact else "raw", len(data.encode()) + len(extra.encode()))
+        for case, iteration, variant in jobs:
+            if args.facts:
+                data, extra = (prepared[case.name][2], "") if variant else (case.text, "")
+            else:
+                data, extra = ask.compact_lines(case.text) if variant else (case.text, "")
+            mode = ("grounded" if args.facts else "compact") if variant else "raw"
+            print(case.name, iteration, mode, len(data.encode()) + len(extra.encode()))
         return
     if not args.output or not args.model or args.output.resolve().is_relative_to(ROOT):
         parser.error("choose a loaded --model and new --output outside the toolkit")
@@ -135,21 +160,30 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     sources = (Path(__file__), Path(__file__).with_name("draft_cases.py"), Path(ask.__file__))
+    if args.facts:
+        sources += (Path(fact_cases.__file__), Path(ask.source_facts.__file__))
     hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources}
     try:
         args.output.mkdir(mode=0o700)
     except OSError as exc:
         parser.error(f"cannot create private output directory ({exc.strerror})")
+    if args.facts:
+        (args.output / "facts.json").write_text(json.dumps({k: v[0] for k, v in prepared.items()}, indent=1))
     anonymous = []
     with (args.output / "measurements.jsonl").open("x") as stream, \
             (args.output / "drafts.jsonl").open("x") as drafts:
-        for case, iteration, compact in jobs:
-            row, answer = trial(args.model, case, compact)
+        for case, iteration, variant in jobs:
+            if args.facts:
+                row, answer = trial(args.model, case, False, prepared=prepared[case.name] if variant else None)
+                row["grounded"] = variant
+            else:
+                row, answer = trial(args.model, case, variant)
             identifier = secrets.token_hex(16)
             row.update(id=identifier, iteration=iteration, **served)
             stream.write(json.dumps(row) + "\n")
             stream.flush()
-            print(case.name, iteration, compact, row["status"], row["seconds"], flush=True)
+            mode = ("grounded" if args.facts else "compact") if variant else "raw"
+            print(case.name, iteration, mode, row["status"], row["seconds"], flush=True)
             if row["status"] in ("invalid_response", "service_error"):
                 parser.error("local model failed or changed identity, partial results retained")
             if answer:

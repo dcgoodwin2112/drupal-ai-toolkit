@@ -50,6 +50,68 @@ For code-review experiments, [run the paired Drupal checks](../../evals/README.m
 Require evidence for both false positives and missed defects. Manual approval
 and independent verification still apply to short, high-scoring tasks.
 
+## Extract source facts before drafting
+
+Use one sanitized UTF-8 file or stdin. `--facts-only` prints one JSON object
+with a `source_facts` field. It works offline without LM Studio. This example
+reports two occurrences, with `src/Z.php:14` first.
+
+```bash
+printf '%s\n' 'src/Z.php:14 [return.type] String expected' \
+  'src/A.php:2 [return.type] String expected' |
+  scripts/local-ai/ask.sh lint --facts-only
+```
+
+The optional `--grounded` mode prints the same record first, then asks a loaded
+model on `http://127.0.0.1:1234` for a separate `unverified_draft` JSON line.
+It does not use proxies, redirects or alternate endpoints. Read the exit status.
+If drafting fails, keep the first line and check the source yourself.
+An unsupported source exits 6 before any inference. Use one input at a time.
+Neither option works with `--compact`, `--prompt` or commit drafting.
+
+| Task | Required input and observations | Optional model task |
+| --- | --- | --- |
+| `lint` | One `path:line [rule] message` diagnostic per line, or a PHPStan or PHPCS JSON report with file messages and matching totals. Group by rule and preserve the first location in report order. | Explain each rule and suggest a fix from its first example. Counts and file locations stay out of the prompt. |
+| `trace` | A `Task: ...` header, printed `$ command` lines, an explicit failure marker and a final `Outcome: ...` line. Keep line numbers, commands, recognized markers and the outcome. | Suggest a verification step for the first recognized marker. |
+| `thread` | A complete `scripts/contrib/context.sh` JSON export with issue, description, any MR and pipeline rows, and notes. Preserve note IDs, authors, timestamps and quoted text in source order. | Ask one follow-up question with a bracketed note ID. The prompt omits author fields. Verify the cited note is the relevant request. |
+
+```bash
+scripts/local-ai/ask.sh lint --grounded sanitized-report.json
+scripts/local-ai/ask.sh trace --facts-only sanitized-trace.txt
+scripts/local-ai/ask.sh thread --facts-only sanitized-context.json
+scripts/local-ai/ask.sh thread --grounded --note-id 917 sanitized-context.json
+```
+
+For lint JSON use `identifier` for PHPStan and `source` for PHPCS. Missing
+rule IDs, missing line numbers, non-file errors, inconsistent totals and empty
+reports are unsupported. Check the lint tool's exit status and report independently before declaring a clean run.
+
+Use LF or CRLF for text diagnostics and traces. Trace markers are case-sensitive.
+They start a line after an optional `HH:MM:SS ` and optional indentation. Examples
+include `ERROR:`, `PHP Fatal error:`, `[error]`, `FAILURES!`, `DENIED`, `E403`
+and `exit 1`. Check `omitted_lines` for skipped output. An earlier failure might use
+another format. Any program can print a command or marker. The preceding
+printed command establishes order only. Inspect the original trace before
+attributing cause or concluding that a command ran.
+
+For a thread follow-up, choose an ID from the offline output. Thread drafting
+with `--grounded` requires `--note-id`. Selection is optional for `--facts-only`. The helper validates the full record,
+returns only that note with the original total, and restricts drafting to that
+ID. Unknown IDs stop the command. A draft needs text and the selected citation.
+
+Prefer `--facts-only` for traces. Experimental trace suggestions added value
+in 8 of 18 attempts reviewed by both graders. Lint explanations added value
+in 18 of 18. Automatic request selection produced useful questions in 14 of
+18 and sometimes targeted a later claim. These are repeated trials on just
+three synthetic cases per task. Short traces can cost more tokens to explain.
+
+For notes use the `--json` option on `context.sh`. Missing records, duplicate
+IDs and malformed timestamps stop extraction. `mr` notes identify their scope
+without identifying a particular MR. A valid ID does not establish that a
+note contains the latest request. Use the source to check attribution, state,
+consent and the meaning of claims. A note body can still mention people.
+Keep both inputs and outputs private. Extraction does not sanitize them.
+
 ## Delegation boundaries
 
 Use model output for orientation, test ideas and candidate counterexamples.

@@ -2,6 +2,11 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Source facts and optional explanations
+
+- Extract lint counts and first locations, printed failure markers and quoted notes offline.
+- Compare the helper's usual summaries with separate suggestions on nine new synthetic inputs. Check the expected observations before making any model calls.
+
 ## Draft quality and context size
 
 - Compare local drafts on twelve synthetic tasks with blind review, repeated trials and opt-in compression of repeated trace and lint lines.
