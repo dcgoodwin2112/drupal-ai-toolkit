@@ -1,0 +1,113 @@
+{
+ "skill": "ai-contrib-build",
+ "file": ".claude/skills/ai-contrib-build/SKILL.md",
+ "phrases": [
+  "acceptance ledger",
+  "scope fence",
+  "Reverse-mutate",
+  "Checkpoint A",
+  "self-authored"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-contrib-build/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "reviewer roles used exist in REVIEWERS.md",
+   "check": "roles_exist"
+  },
+  {
+   "id": "S05",
+   "description": "required sections in order",
+   "check": "section_order",
+   "headings": [
+    "Approval boundaries",
+    "Size the work",
+    "Stage cycle",
+    "Publish"
+   ]
+  },
+  {
+   "id": "S06",
+   "description": "Stage 0 opens with context.sh",
+   "check": "contains",
+   "file": ".claude/skills/ai-contrib-build/SKILL.md",
+   "text": "scripts/contrib/context.sh"
+  },
+  {
+   "id": "S07",
+   "description": "tooling reference states the project path form",
+   "check": "contains",
+   "file": "contributions/reference/tooling.md",
+   "text": "projects/project%2F<name>"
+  },
+  {
+   "id": "S08",
+   "description": "tooling: Posting section (user posts by hand) and Statement drafted by the skill, edited by the user",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)## Posting.*?made by the user by hand.*?## Statement.*?AI-Generated: Yes \\(.*?edit the sentence before posting"
+  },
+  {
+   "id": "S09",
+   "description": "Checkpoint B bundles the fix-round announcement",
+   "check": "regex",
+   "pattern": "(?s)## Approval boundaries.*?\\| B \\|[^\\n]*announcement"
+  },
+  {
+   "id": "S10",
+   "description": "Publish posts the announcement before the first push",
+   "check": "regex",
+   "pattern": "(?s)## Publish.*?announcement.*?then push"
+  },
+  {
+   "id": "S11",
+   "description": "invariants: Dependencies and provenance with its named checks",
+   "check": "regex",
+   "file": "contributions/reference/invariants.md",
+   "pattern": "(?s)## Dependencies and provenance.*?composer show -a.*?licensing.*?class\\.notFound"
+  },
+  {
+   "id": "S12",
+   "description": "MR-TEXT: AI Compliance box, exactly one",
+   "check": "regex",
+   "file": "contributions/templates/MR-TEXT.md",
+   "pattern": "(?s)AI Compliance.*?exactly one"
+  },
+  {
+   "id": "S13",
+   "description": "commits use the default git identity (unverified committer email shows Unverified on GitLab)",
+   "check": "contains",
+   "file": ".claude/skills/ai-contrib-build/SKILL.md",
+   "text": "default git identity"
+  },
+  {
+   "id": "S14",
+   "description": "the user runs drupalcode pushes from a bash block",
+   "check": "regex",
+   "file": ".claude/skills/ai-contrib-build/SKILL.md",
+   "pattern": "The user runs the push.*?```bash block"
+  },
+  {
+   "id": "S15",
+   "description": "Git identity and human handoff for every destination",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)- Commit identity: the git default only.*?The user runs all drupalcode pushes.*?blocks agent pushes to every destination"
+  }
+ ]
+}

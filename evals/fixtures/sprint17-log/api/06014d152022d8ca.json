@@ -1,0 +1,15 @@
+{
+ "method": "GET",
+ "path": "/api/v4/users",
+ "query": {
+  "username": "example"
+ },
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "username": "example",
+   "id": 70001
+  }
+ ]
+}

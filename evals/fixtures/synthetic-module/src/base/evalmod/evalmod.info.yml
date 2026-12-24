@@ -1,0 +1,5 @@
+name: Eval Module
+type: module
+description: Synthetic module for skill evals (planted defects; not a real Drupal module).
+core_version_requirement: ^10.3 || ^11
+package: Testing

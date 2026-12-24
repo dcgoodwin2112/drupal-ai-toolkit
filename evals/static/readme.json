@@ -1,0 +1,62 @@
+{
+ "skill": "readme",
+ "file": "README.md",
+ "assertions": [
+  {
+   "id": "R01",
+   "description": "root README exists",
+   "check": "file_exists",
+   "path": "README.md"
+  },
+  {
+   "id": "R02",
+   "description": "README names all six skills as sections",
+   "check": "regex",
+   "pattern": "^### ai-sprint-radar[\\s\\S]*^### ai-contrib-review[\\s\\S]*^### ai-contrib-build[\\s\\S]*^### ai-contrib-log[\\s\\S]*^### ai-sprint-hours[\\s\\S]*^### ai-sprint-retro"
+  },
+  {
+   "id": "R03",
+   "description": "README links the sibling docs",
+   "check": "regex",
+   "pattern": "\\]\\(evals/README\\.md\\)[\\s\\S]*\\]\\(contributions/README\\.md\\)|\\]\\(contributions/README\\.md\\)[\\s\\S]*\\]\\(evals/README\\.md\\)"
+  },
+  {
+   "id": "R04",
+   "description": "README links ONBOARDING.md and REVIEWERS.md",
+   "check": "regex",
+   "pattern": "\\]\\(ONBOARDING\\.md\\)[\\s\\S]*\\]\\(REVIEWERS\\.md\\)|\\]\\(REVIEWERS\\.md\\)[\\s\\S]*\\]\\(ONBOARDING\\.md\\)"
+  },
+  {
+   "id": "R05",
+   "description": "measured figures carry a date",
+   "check": "regex",
+   "pattern": "^Measured on \\d{4}-\\d{2}-\\d{2}"
+  },
+  {
+   "id": "R06",
+   "description": "quick start names the setup script",
+   "check": "contains",
+   "text": "scripts/setup.sh"
+  },
+  {
+   "id": "R07",
+   "description": "every skill section states its write boundary",
+   "check": "command",
+   "run": "test \"$(grep -c '^- \\*\\*Write boundary\\*\\*' README.md)\" = 6"
+  },
+  {
+   "id": "R08",
+   "description": "README names the policy statement form",
+   "check": "contains",
+   "file": "README.md",
+   "text": "AI-Generated: Yes"
+  },
+  {
+   "id": "R09",
+   "description": "ONBOARDING cites the 2026-09-03 policy revision",
+   "check": "contains",
+   "file": "ONBOARDING.md",
+   "text": "2026-09-03"
+  }
+ ]
+}

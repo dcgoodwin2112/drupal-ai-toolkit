@@ -1,0 +1,12 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/999001",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": {
+  "id": 999001,
+  "path_with_namespace": "project/evalmod",
+  "default_branch": "1.0.x"
+ }
+}

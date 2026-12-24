@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai/issues/9000001",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 9000001,
+  "title": "Test empty provider responses",
+  "project_id": 3,
+  "author": {
+   "username": "sample_peer",
+   "id": 70002
+  },
+  "references": {
+   "full": "project/ai#9000001"
+  },
+  "assignees": [],
+  "state": "opened",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "state::needsReview"
+  ],
+  "updated_at": "2026-09-01T15:00:00Z",
+  "web_url": "https://git.drupalcode.org/project/ai/-/issues/9000001",
+  "description": "Exercise this change with EchoProvider."
+ }
+}

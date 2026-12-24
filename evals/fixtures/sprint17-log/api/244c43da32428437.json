@@ -1,0 +1,35 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_context/issues/9100002/notes",
+ "query": {
+  "per_page": "100"
+ },
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "id": 8100002,
+   "author": {
+    "username": "example",
+    "id": 70001
+   },
+   "body": "Reviewed cache invalidation.",
+   "created_at": "2026-09-01T15:00:00Z",
+   "system": false,
+   "noteable_type": "Issue",
+   "noteable_iid": 9100002
+  },
+  {
+   "id": 8100003,
+   "author": {
+    "username": "example",
+    "id": 70001
+   },
+   "body": "Verified after changing formats.",
+   "created_at": "2026-09-01T15:00:00Z",
+   "system": false,
+   "noteable_type": "Issue",
+   "noteable_iid": 9100002
+  }
+ ]
+}

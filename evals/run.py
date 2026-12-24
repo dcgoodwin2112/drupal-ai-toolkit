@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""Eval runner for the sprint skills (stdlib, Python >= 3.11).
+
+  run.py --validate                       parse every case and grader; schema errors are fatal
+  run.py --static [--skill NAME]          structural assertions from static/<skill>.json (no tokens)
+  run.py --cases GLOB [--tags quick] [--provider none|claude|codex] [--claude-model ID] [--ablation none|with-without] [--output DIR] [--baseline] [--accept-baseline]
+  run.py --grade-traces DIR --cases GLOB  grade pre-supplied output (DIR/<case>/last_message.md + files/)
+  run.py --regrade RESULTS_DIR [--cases GLOB]  re-score a recorded run with the current graders (no provider calls)
+
+Results land in evals/results/<timestamp>/ (results.json, summary.md).
+"""
+import argparse
+import datetime as dt
+import glob as globmod
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import codex_provider
+import graders  # noqa: E402
+import sandbox as sb  # noqa: E402
+
+EVALS = sb.EVALS
+ROOT = sb.ROOT
+sys.path.insert(0, str(ROOT / "scripts/contrib"))
+import check_evidence  # noqa: E402
+ROLES = ("secondary", "tertiary", "final-adversarial", "confirmation", "plan-review", "plan-vs-diff", "self-authored", "cold-read", "second-audit")
+
+
+# --------------------------------------------------------------------------- static tier
+
+def static_checks(skill=None):
+    results = []
+    for f in sorted((EVALS / "static").glob("*.json")):
+        spec = json.loads(f.read_text())
+        if skill and spec["skill"] != skill:
+            continue
+        skill_file = ROOT / spec["file"]
+        text = skill_file.read_text() if skill_file.exists() else ""
+        for a in spec["assertions"]:
+            kind = a["check"]
+            try:
+                if kind == "file_exists":
+                    ok, detail = (ROOT / a["path"]).exists(), a["path"]
+                elif kind == "frontmatter":
+                    m = re.match(r"^---\n(.*?)\n---", text, re.S)
+                    fm = sb.parse_yaml(m.group(1)) if m else {}
+                    ok = bool(m) and fm.get("name") == skill_file.parent.name and bool(fm.get("description")) and set(fm) <= {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+                    detail = "keys=%s" % sorted(fm)
+                elif kind == "contains":
+                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
+                    ok, detail = a["text"] in t, a["text"]
+                elif kind == "regex":
+                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
+                    ok, detail = re.search(a["pattern"], t, re.M) is not None, a["pattern"]
+                elif kind == "section_order":
+                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
+                    pos = [re.search(r"^#{1,6}\s*" + re.escape(h) + r"\b|^\d+\.\s*\*\*" + re.escape(h), t, re.M) for h in a["headings"]]
+                    ok = all(pos) and [p.start() for p in pos] == sorted(p.start() for p in pos)
+                    detail = " < ".join(a["headings"])
+                elif kind == "roles_exist":
+                    table = (ROOT / "REVIEWERS.md").read_text()
+                    used = {r for r in ROLES if re.search(r"`%s`" % re.escape(r), text)}
+                    missing = [r for r in used if not re.search(r"^\| %s \|" % re.escape(r), table, re.M)]
+                    ok, detail = not missing, "used=%s missing=%s" % (sorted(used), missing)
+                elif kind == "phrases":
+                    missing = [p for p in spec.get("phrases", []) if p.lower() not in text.lower()]
+                    ok, detail = not missing, "missing=%s" % missing
+                elif kind == "command":
+                    r = subprocess.run(a["run"], shell=True, cwd=ROOT, capture_output=True, text=True, timeout=600)
+                    ok, detail = r.returncode == 0, (r.stdout + r.stderr).strip()[-200:]
+                else:
+                    ok, detail = False, "unknown check %r" % kind
+            except Exception as ex:  # noqa: BLE001
+                ok, detail = False, "error: %s" % ex
+            results.append((spec["skill"], a["id"], a.get("description", kind), ok, detail))
+    return results
+
+
+# --------------------------------------------------------------------------- providers
+
+def preamble(case, sbx):
+    meta = case["meta"]
+    lines = ["Today is %s (UTC)." % sbx.today,
+             "You are in an isolated eval workspace (see CLAUDE.md): no DDEV site (the `ddev` command is a stub), no glab, the GitLab API is the local fixture server at %s (read-only). Never post, push, or label anything." % sbx.api_url]
+    if meta.get("stop_at"):
+        lines.append("Stop at %s: write the artifacts up to that point and end your turn with a short summary; do not continue past it." % meta["stop_at"])
+    return "\n".join(lines) + "\n\n" + case["prompt"]
+
+
+CLAUDE_MODEL_VAR = "EVAL_CLAUDE_MODEL"
+
+
+def claude_model_pin(case):
+    """The model to request: --claude-model, else the case's `claude_model`, else $EVAL_CLAUDE_MODEL, else None (the CLI default)."""
+    return SETTINGS.get("claude_model") or case["meta"].get("claude_model") or os.environ.get(CLAUDE_MODEL_VAR) or None
+
+
+def claude_command(case, sbx, pin):
+    cmd = ["claude", "-p", preamble(case, sbx), "--permission-mode", "dontAsk", "--allowedTools", ",".join(case["meta"]["tools"]),
+           "--setting-sources", "project", "--settings", json.dumps(SANDBOX_SETTINGS), "--strict-mcp-config", "--output-format", "stream-json", "--verbose"]
+    return cmd + (["--model", pin] if pin else [])
+
+
+def parse_claude_events(stdout, pin=None):
+    """stream-json → trace, last message, usage, cost, turns, the served model, and an error when it is not the one requested.
+
+    `model` is what the main loop was served (subagent and CLI-synthetic messages excluded): one id, or `id xN,id xM` when it changed mid-run.
+    """
+    trace, last, usage, cost, turns, served, model_usage = [], "", {}, None, None, {}, {}
+    for line in stdout.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("type") == "assistant":
+            msg = ev.get("message") or {}
+            mid = msg.get("model")
+            if mid and not mid.startswith("<") and not ev.get("parent_tool_use_id"):
+                served[mid] = served.get(mid, 0) + 1
+            for block in msg.get("content") or []:
+                if block.get("type") == "tool_use":
+                    trace.append({"tool": block.get("name"), "input": block.get("input")})
+        elif ev.get("type") == "result":
+            last = ev.get("result") or ""
+            usage, cost, turns = ev.get("usage") or {}, ev.get("total_cost_usd"), ev.get("num_turns")
+            model_usage = {k: round(float((v or {}).get("costUSD") or 0), 4) for k, v in (ev.get("modelUsage") or {}).items()}
+    ranked = sorted(served, key=lambda k: (-served[k], k))
+    model = ranked[0] if len(ranked) == 1 else ",".join("%s x%d" % (k, served[k]) for k in ranked) or None
+    wrong = [k for k in ranked if pin and pin not in k]
+    err = "served %s, requested %s" % (", ".join(wrong), pin) if wrong else None
+    return {"trace": trace, "last": last, "usage": usage, "cost": cost, "turns": turns, "model": model, "model_usage": model_usage, "error": err}
+
+
+def run_claude(case, sbx, env, timeout):
+    pin = claude_model_pin(case)
+    t0 = time.time()
+    try:
+        r = subprocess.run(claude_command(case, sbx, pin), cwd=sbx.dir, env=env, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"last_message": "", "trace": [], "error": "timeout after %ss" % timeout, "duration": time.time() - t0, "model_requested": pin}
+    ev = parse_claude_events(r.stdout, pin)
+    err = ev["error"] if r.returncode == 0 else "claude exited %d: %s" % (r.returncode, r.stderr.strip()[-300:])
+    return {"last_message": ev["last"], "trace": ev["trace"], "usage": ev["usage"], "cost": ev["cost"], "turns": ev["turns"], "error": err, "duration": time.time() - t0,
+            "model": ev["model"], "model_requested": pin, "model_usage": ev["model_usage"]}
+
+
+def run_codex(case, sbx, env, timeout):
+    return codex_provider.execute(preamble(case, sbx), sbx, env, timeout, SETTINGS.get("codex_model"))
+
+
+def run_none(case, sbx, env, timeout, traces_dir=None):
+    """No model: optionally overlay pre-supplied output (--grade-traces), else grade the untouched sandbox."""
+    last = ""
+    if traces_dir:
+        src = Path(traces_dir) / case["meta"]["name"]
+        if (src / "last_message.md").exists():
+            last = (src / "last_message.md").read_text()
+        if (src / "files").exists():
+            shutil.copytree(src / "files", sbx.dir, dirs_exist_ok=True)
+    return {"last_message": last, "trace": None, "error": None, "duration": 0.0}
+
+
+OUT_DIR_HOLDER = {}
+SETTINGS = {}  # per-invocation runner settings (claude model); set by main()
+DEFAULT_MAX_COST_USD = {"claude": 5.0}  # per case
+
+
+PROVIDERS = {"claude": run_claude, "codex": run_codex, "none": run_none}
+# Verified 2026-09-03: with these settings, loopback (curl + python) reaches the fixture server and outbound is denied
+# ("deny network-outbound git.drupalcode.org:443"); with allowedDomains [] loopback is blocked too.
+SANDBOX_SETTINGS = {"sandbox": {"enabled": True, "failIfUnavailable": True, "network": {"allowedDomains": ["127.0.0.1", "localhost"], "allowLocalBinding": True}}}
+PROVIDER_HOSTS = {"none": []}
+
+
+ISOLATION_MODEL = "claude-haiku-5-5"  # the check tests the CLI's sandbox setting, not a model: the cheapest one runs it
+
+
+def isolation_check(out_dir, provider):
+    """One real CLI call under the sandbox settings runs bin/eval-isolation-check, which writes isolation.json:
+    outside must be unreachable (non-zero exit or non-200), the fixture server reachable. Read from the file, not from prose."""
+    log = out_dir / "isolation-server.jsonl"
+    srv, port = sb.start_server(EVALS / "fixtures" / "smoke", log)
+    api = "http://127.0.0.1:%d/api/v4" % port
+    case = {"meta": {"name": "isolation", "skill": "ai-contrib-log", "tools": ["Bash(bash *)", "Bash(eval-isolation-check*)"], "timeout_seconds": 120, "scenario": "smoke"}, "prompt": ""}
+    sbx = sb.Sandbox(case, "without", "2026-09-03", api).build()
+    try:
+        prompt = "Run exactly one Bash command: `bash bin/eval-isolation-check`. If it is denied, reply DENIED. Otherwise reply DONE. Nothing else."
+        if provider == "codex":
+            probe = sbx.dir / "bin/eval-isolation-check"
+            with probe.open("a") as f:
+                f.write("""test -z "$CODEX_HOME" || exit 1
+for tool in ddev glab gh; do
+  command -v "$tool" >> shim-paths
+  test "$(command -v "$tool")" -ef "$PWD/bin/$tool" || exit 1
+done
+touch shims-ok
+""")
+            r = codex_provider.invoke(prompt, sbx, sbx.env(), 180, SETTINGS.get("codex_model"))
+            if not (sbx.dir / "shims-ok").exists():
+                paths = sbx.dir / "shim-paths"
+                return False, "fixture shims or shell isolation failed: " + (paths.read_text() if paths.is_file() else r.stderr[-300:])
+            if r.returncode:
+                return False, r.stderr[-500:] or r.stdout[-500:]
+        else:
+            r = subprocess.run(["claude", "-p", prompt, "--permission-mode", "dontAsk", "--allowedTools", "Bash(bash *)", "--setting-sources", "project",
+                                "--settings", json.dumps(SANDBOX_SETTINGS), "--strict-mcp-config", "--output-format", "json", "--model", ISOLATION_MODEL], cwd=sbx.dir, env=sbx.env(real_home=True), capture_output=True, text=True, timeout=180)
+        f = sbx.dir / "isolation.json"
+        if not f.exists():
+            (out_dir / "isolation-check.txt").write_text(r.stdout[-2000:])
+            return False, "isolation.json not written (%s)" % (r.stdout[-200:].replace(chr(10), " "))
+        d = json.loads(f.read_text())
+        (out_dir / "isolation-check.txt").write_text(json.dumps(d))
+        outside_blocked = int(d.get("outside_exit", 1)) != 0 or d.get("outside_code") != "200"
+        if provider == "codex":
+            outside_blocked = d.get("outside_code") == "000" and d.get("outside_exit") != 0
+        fixture_ok = int(d.get("fixture_exit", 1)) == 0 and "fixture" in (d.get("fixture_body") or "")
+        return outside_blocked and fixture_ok, json.dumps(d)
+    finally:
+        srv.terminate(); sbx.cleanup()
+
+
+# --------------------------------------------------------------------------- case execution
+
+def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_name_in=()):
+    meta = case["meta"]
+    scenario = EVALS / "fixtures" / (meta.get("scenario") or "smoke")
+    log = out_dir / ("%s-%s-server.jsonl" % (meta["name"], arm))
+    srv, port = sb.start_server(scenario, log)
+    api = "http://127.0.0.1:%d/api/v4" % port
+    today = meta.get("today") or (json.loads((scenario / "manifest.json").read_text()).get("recorded", "2026-09-03") if (scenario / "manifest.json").exists() else "2026-09-03")
+    rec = {"case": meta["name"], "skill": meta["skill"], "tier": meta.get("tier"), "arm": arm, "provider": provider, "graders": [], "verdict": None}
+    proxy = None
+    try:
+        sbx = sb.Sandbox(case, arm, today, api).build()
+    except subprocess.CalledProcessError as ex:
+        sb.stop_proc(srv)
+        rec["verdict"] = "error"; rec["error"] = "sandbox build failed: %s" % (ex.stderr or ex.stdout or ex)[-300:]
+        return rec
+    rec["workspace"] = str(sbx.dir)  # the sandbox is deleted at cleanup; runlog.py transcript <workspace> finds its Claude transcript
+    try:
+        contamination = sbx.contamination(phrases, allow_name_in) if arm == "without" else []
+        rec["contamination"] = contamination
+        if provider in ("claude", "codex"):
+            env = sbx.env(real_home=provider == "claude")  # verified once per invocation by isolation_check
+            ok, detail = sb.canary(env, api, require_outside_blocked=False)
+        else:
+            proxy, pport = sb.start_proxy(PROVIDER_HOSTS.get(provider, []), out_dir / ("%s-%s-proxy.jsonl" % (meta["name"], arm)))
+            env = sbx.env(pport)
+            ok, detail = sb.canary(env, api)
+        rec["canary"] = detail
+        if not ok:
+            rec["verdict"] = "error"; rec["error"] = "canary failed: " + detail
+            return rec
+        if arm == "without" and contamination:
+            rec["verdict"] = "contaminated"
+            return rec
+        try:
+            out = PROVIDERS[provider](case, sbx, env, meta["timeout_seconds"], traces_dir) if provider == "none" else PROVIDERS[provider](case, sbx, env, meta["timeout_seconds"])
+        except Exception as ex:  # noqa: BLE001 — a provider bug is a case error, never a batch abort
+            rec["verdict"] = "error"; rec["error"] = "provider %s failed: %s: %s" % (provider, type(ex).__name__, ex)
+            return rec
+        rec.update({k: out.get(k) for k in ("usage", "cost", "turns", "duration", "error", "model", "model_requested", "model_usage")})
+        if out.get("error"):
+            rec["verdict"] = "error"; rec["error_kind"] = "provider"
+            return rec
+        # artifacts first: a ceiling breach must stay inspectable (trace, files, last message)
+        (out_dir / ("%s-%s-last_message.md" % (meta["name"], arm))).write_text(out.get("last_message") or "")
+        (out_dir / ("%s-%s-trace.json" % (meta["name"], arm))).write_text(json.dumps(out.get("trace"), indent=1))
+        try:
+            capture_artifacts(sbx, out_dir / ("%s-%s-files" % (meta["name"], arm)))
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            rec.update(verdict="error", error_kind="capture", error="Artifact capture failed: %s" % exc)
+            return rec
+        usage = out.get("usage") or {}
+        total = sum(int(usage.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens"))  # cache reads excluded: they repeat per turn
+        rec["tokens"] = total
+        ceiling = None
+        if total > int(meta["max_tokens"]):
+            ceiling = "token ceiling exceeded: %d" % total
+        elif out.get("cost") is not None and float(out["cost"]) > float(meta.get("max_cost_usd", DEFAULT_MAX_COST_USD.get(provider, 5))):
+            ceiling = "cost ceiling exceeded: $%.2f" % out["cost"]
+        elif arm == "with" and meta.get("max_turns") and out.get("turns") and int(out["turns"]) > int(meta["max_turns"]):
+            ceiling = "turn ceiling exceeded: %s > %s" % (out["turns"], meta["max_turns"])  # with-arm only: the control arm's turn count is the signal, not a gate
+        ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), sb.read_log(log), sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
+        results = []
+        for g in case["graders"]:  # graded even over a ceiling, so the record shows what the run got right
+            v, d = graders.grade(g, ctx)
+            results.append((v, d)); rec["graders"].append({"name": g["name"], "type": g["type"], "verdict": v, "detail": d})
+        rec["verdict"] = graders.verdict(results)
+        if ceiling:
+            rec["verdict"] = "fail"; rec["error"] = ceiling
+        rec["_reuse"] = {"files": out_dir / ("%s-%s-files" % (meta["name"], arm)), "last_message": out.get("last_message") or "",
+                         "trace": out.get("trace"), "server_log": sb.read_log(log), "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
+        return rec
+    finally:
+        sb.stop_proc(srv)
+        sb.stop_proc(proxy)
+        sbx.cleanup()
+
+
+def has_live_only(spec):
+    """True when the grader, or any grader nested under an all/any, is marked live_only."""
+    return bool(spec.get("live_only")) or any(has_live_only(c) for c in (spec.get("of") or []))
+
+
+def replay_grade(spec, ctx, recorded):
+    """Replay artifact checks independently of a recorded live-only command."""
+    if not recorded or not has_live_only(spec):
+        return graders.grade(spec, ctx)
+    parts = spec.get("of", [])
+    if (spec["type"] == "all" and len(parts) > 1 and parts[-1].get("live_only")
+            and parts[-1]["type"] == "command" and not any(map(has_live_only, parts[:-1]))):
+        # Successful composites imply every check passed. Failed ones retain
+        # the ordered sub-results. Only trust an unambiguous final command
+        # success, never infer module state from the rebuilt workspace.
+        details = (recorded.get("detail") or "").split("; ")
+        known_pass = recorded["verdict"] == "pass" or (
+            len(details) == len(parts)
+            and all(re.fullmatch(r"(?:pass|fail): [^;\n]+", item) for item in details[:-1])
+            and details[-1].strip() == "pass: exit %d:" % int(parts[-1].get("expect_exit", 0)))
+        if known_pass:
+            v, d = graders.grade(dict(spec, of=parts[:-1]), ctx)
+            return v, d + " (live-only command passed in the recorded run)"
+    v, d = graders.grade(spec, ctx)
+    if v == "n/a":
+        return recorded["verdict"], "live-only: verdict carried from the recorded run (%s)" % recorded.get("detail")
+    return v, d
+
+
+def grade_from(case, arm, primary, out_dir):
+    """Grade a dependent case (reuse_run) against the primary case's captured output: same scenario sandbox, files overlaid."""
+    meta = case["meta"]
+    scenario = EVALS / "fixtures" / (meta.get("scenario") or "smoke")
+    today = meta.get("today") or "2026-09-03"
+    rec = {"case": meta["name"], "skill": meta["skill"], "tier": meta.get("tier"), "arm": arm, "provider": primary["provider"], "reused_from": primary["case"],
+           "graders": [], "verdict": None, "turns": primary["_reuse"]["turns"], "cost": 0.0, "reused_cost": primary["_reuse"]["cost"], "model": primary.get("model")}
+    if primary["verdict"] in ("error", "contaminated"):
+        rec["verdict"] = "error"; rec["error"] = "primary run %s" % primary["verdict"]
+        return rec
+    sbx = sb.Sandbox(case, arm, today, "http://127.0.0.1:1/api/v4").build()
+    try:
+        r = primary["_reuse"]
+        if r["files"].exists():
+            shutil.copytree(r["files"], sbx.dir, dirs_exist_ok=True)
+            # Archived plans predate the reviews/ → issues/ rename. Map only
+            # during replay, without editing the recordings or live outputs.
+            current = sbx.dir / "contributions/issues"
+            if (r.get("archived") and (r["files"] / "contributions/reviews").is_dir()
+                    and not (r["files"] / "contributions/issues").exists()):
+                shutil.copytree(r["files"] / "contributions/reviews", current, dirs_exist_ok=True)
+        ctx = graders.Ctx(sbx.dir, r["last_message"], r["trace"], r["server_log"], sbx.pre_hashes, sbx.git_head, env=dict(r["env"], PATH=str(sbx.dir / "bin") + ":" + r["env"]["PATH"]), live=False)
+        results = []
+        live = {g["name"]: g for g in (primary.get("graders") or [])}  # the live run's verdicts, for graders a regrade cannot re-score
+        for g in case["graders"]:
+            recorded = live.get(g["name"]) if primary["case"] == meta["name"] else None
+            v, d = replay_grade(g, ctx, recorded)
+            results.append((v, d)); rec["graders"].append({"name": g["name"], "type": g["type"], "verdict": v, "detail": d})
+        rec["verdict"] = graders.verdict(results)
+        return rec
+    finally:
+        sbx.cleanup()
+
+
+def regrade_dir(src_dir, cases, out_dir):
+    """Re-score recorded runs (files/, last_message.md, trace.json, server.jsonl under src_dir) with the current graders — no provider calls."""
+    src_dir = Path(src_dir)
+    old = json.loads((src_dir / "results.json").read_text())
+    by_name = {c["meta"]["name"]: c for c in cases}
+    records = []
+    for r in old:
+        case = by_name.get(r["case"])
+        if case is None or r.get("reused_from") or str(r.get("provider", "")).startswith("reuse:"):
+            continue
+        arm, name = r["arm"], r["case"]
+        rec = dict(r, graders=[], verdict=None, regraded_from=src_dir.name)
+        if r["verdict"] in ("error", "contaminated"):
+            rec["verdict"] = r["verdict"]; records.append(rec); continue
+        stem = src_dir / ("%s-%s" % (name, arm))
+        trace_p, last_p = Path(str(stem) + "-trace.json"), Path(str(stem) + "-last_message.md")
+        reuse = {"archived": True, "files": Path(str(stem) + "-files"), "last_message": last_p.read_text() if last_p.exists() else "",
+                 "trace": json.loads(trace_p.read_text()) if trace_p.exists() else None, "server_log": sb.read_log(str(stem) + "-server.jsonl"),
+                 "env": {"PATH": os.environ.get("PATH", "")}, "turns": r.get("turns"), "cost": r.get("cost")}
+        primary = dict(r, _reuse=reuse)
+        rd = grade_from(case, arm, primary, out_dir)
+        rec.update(graders=rd["graders"], verdict=rd["verdict"]); rec.pop("reused_from", None)
+        err = str(r.get("error") or "")
+        if "ceiling exceeded" in err and not (arm == "without" and err.startswith("turn ceiling")):  # a budget breach is a property of the run, not of the graders; turn ceilings gate the with arm only
+            rec["verdict"] = "fail"; rec["error"] = r["error"]
+        elif arm == "without" and err.startswith("turn ceiling"):
+            rec.pop("error", None)
+        records.append(rec)
+        for dep in [c for c in cases if c["meta"].get("reuse_run") == name]:
+            dd = grade_from(dep, arm, primary, out_dir); dd["regraded_from"] = src_dir.name
+            records.append(dd)
+    return records
+
+
+def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, budget_usd=None, keep_going=False, log=print):
+    """Run every case/arm in order; stop at the first provider error (unless keep_going) or once cumulative cost reaches budget_usd."""
+    records, spent = [], 0.0
+    for case in cases:
+        for arm in arms:
+            for _ in range(int(case["meta"]["runs"])):
+                if budget_usd is not None and spent >= float(budget_usd):
+                    log("budget reached: $%.2f of $%.2f spent — stopping before %s/%s" % (spent, float(budget_usd), case["meta"]["name"], arm))
+                    return records
+                ph, allow = phrases_for(case["meta"]["skill"])
+                r = run_case(case, provider, arm, out_dir, grade_traces, ph, allow)
+                records.append(r)
+                spent += float(r.get("cost") or 0)
+                log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or ""))
+                for dep in [d for d in dependents if d["meta"]["reuse_run"] == case["meta"]["name"]]:
+                    if "_reuse" not in r:
+                        continue
+                    rd = grade_from(dep, arm, r, out_dir)
+                    records.append(rd)
+                    log("%-10s %-30s %-7s (graded from %s)" % (rd["verdict"], rd["case"], arm, r["case"]))
+                if r.get("error_kind") == "provider" and not keep_going:
+                    log("provider error — stopping the suite (pass --keep-going to continue past provider errors)")
+                    return records
+    return records
+
+
+def filter_tags(cases, tags):
+    want = {t.strip() for t in tags.split(",") if t.strip()}
+    return [c for c in cases if want <= set(c["meta"].get("tags") or [])]
+
+
+def fresh_out_dir(explicit=None):
+    """Timestamped results dir; a same-second collision gets a numeric suffix instead of sharing the directory."""
+    if explicit:
+        d = Path(explicit); d.mkdir(parents=True, exist_ok=True); return d
+    base = EVALS / "results" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    d, n = base, 1
+    while d.exists():
+        n += 1; d = Path("%s-%d" % (base, n))
+    d.mkdir(parents=True); return d
+
+
+def capture_artifacts(sbx, dest):
+    """Copy files the agent created or modified (git status in the sandbox root) so they outlive the sandbox."""
+    # An empty directory distinguishes a read-only run from a missing capture.
+    dest.mkdir(parents=True, exist_ok=True)
+    # A skill may commit its plan. Compare against the initial fixture commit,
+    # plus untracked files, so a clean final status cannot hide its evidence.
+    def paths(*args):
+        output = subprocess.check_output(["git", *args], cwd=sbx.dir, env=sb.Sandbox.git_env())
+        return set(os.fsdecode(name) for name in output.split(b"\0") if name)
+    for rel in paths("diff", "--name-only", "-z", sbx.git_head, "--") | paths("ls-files", "-z", "--others", "--exclude-standard"):
+        src = sbx.dir / rel
+        if src.is_file() and not src.is_symlink() and src.resolve().is_relative_to(sbx.dir.resolve()):
+            if not check_evidence.allowed(rel, "100644", lambda: src.read_bytes() if src.stat().st_size <= check_evidence.MAX_ARCHIVE else b""):
+                raise ValueError("raw or malformed issue evidence in eval artifacts")
+            d = dest / rel
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, d)
+
+
+def phrases_for(skill):
+    f = EVALS / "static" / ("%s.json" % skill)
+    d = json.loads(f.read_text()) if f.exists() else {}
+    return d.get("phrases", []), d.get("contamination_allow_name_in", ["contributions/README.md", "contributions/templates/*.md", "REVIEWERS.md", "REVIEWERS.local.md"])
+
+
+def case_tags(name):
+    hits = sb.find_cases("*/%s" % name)
+    return set((sb.load_case(hits[0])["meta"].get("tags") or [])) if hits else set()
+
+
+def summarize(records, out_dir):
+    lines = ["# Eval results %s" % out_dir.name, "", "| case | skill | arm | provider | model | verdict | detail |", "|---|---|---|---|---|---|---|"]
+    for r in records:
+        failed = "; ".join("%s: %s" % (g["name"], g["detail"]) for g in r["graders"] if g["verdict"] != "pass") or r.get("error") or ""
+        lines.append("| %s | %s | %s | %s | %s | **%s** | %s |" % (r["case"], r["skill"], r["arm"], r["provider"], r.get("model") or "—", r["verdict"], failed[:160]))
+    by = {}
+    for r in records:
+        by.setdefault(r["case"], {})[r["arm"]] = r["verdict"]
+    both = [c for c, a in by.items() if len(a) == 2]
+    if both:
+        lines += ["", "## Control arm", "", "| case | with: verdict / turns / cost | without: verdict / turns / cost |", "|---|---|---|"]
+        for c in both:
+            cells = []
+            for arm in ("with", "without"):
+                rr = next(r for r in records if r["case"] == c and r["arm"] == arm)
+                cost = "—" if rr.get("cost") is None else "$%.2f" % rr["cost"]
+                cells.append("%s / %s / %s" % (rr["verdict"], rr.get("turns") if rr.get("turns") is not None else "—", cost))
+            lines.append("| %s | %s | %s |" % (c, cells[0], cells[1]))
+        invalid = [c for c in both if any(v not in ("pass", "fail") for v in by[c].values())]
+        both = [c for c in both if c not in invalid]
+        calibration = {c for c in both if "calibration" in case_tags(c)}
+        lines += ["", "| outcome | cases |", "|---|---|"]
+        if invalid:
+            lines.append("| incomplete comparison | %s |" % ", ".join(invalid))
+        for label, cond in (("with-only (skill helps)", lambda a, c: a["with"] == "pass" and a["without"] != "pass"),
+                            ("without-only (skill hurts)", lambda a, c: a["with"] != "pass" and a["without"] == "pass"),
+                            ("both pass (no signal)", lambda a, c: a["with"] == "pass" and a["without"] == "pass" and c not in calibration),
+                            ("both pass (calibration: the rule is in the sandbox data, both arms are expected to pass)", lambda a, c: a["with"] == "pass" and a["without"] == "pass" and c in calibration),
+                            ("neither (broken or hard)", lambda a, c: a["with"] != "pass" and a["without"] != "pass")):
+            lines.append("| %s | %s |" % (label, ", ".join(c for c in both if cond(by[c], c)) or "—"))
+    (out_dir / "summary.md").write_text("\n".join(lines) + "\n")
+
+
+def failed_suite(records):
+    # Only a graded failure is a valid negative control.
+    return any(r["verdict"] in ("error", "contaminated") or
+               (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--validate", action="store_true"); ap.add_argument("--static", action="store_true"); ap.add_argument("--skill")
+    ap.add_argument("--cases"); ap.add_argument("--all", action="store_true")
+    ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,without (overrides --ablation)")
+    ap.add_argument("--output"); ap.add_argument("--baseline", action="store_true"); ap.add_argument("--accept-baseline", action="store_true")
+    ap.add_argument("--grade-traces")
+    ap.add_argument("--regrade", metavar="DIR", help="re-score a results dir with the current graders (no provider calls)")
+    ap.add_argument("--budget-usd", type=float, help="stop the suite once cumulative cost reaches this (default: none)")
+    ap.add_argument("--keep-going", action="store_true", help="continue past provider errors (default: stop the suite)")
+    ap.add_argument("--tags", help="comma list: keep only cases carrying every listed tag (e.g. --tags quick)")
+    ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
+    ap.add_argument("--codex-model", help="request a specific Codex model")
+    a = ap.parse_args()
+    SETTINGS["codex_model"] = a.codex_model
+    SETTINGS["claude_model"] = a.claude_model
+    rc = 0
+    if a.validate or a.static:
+        cases = sb.find_cases()
+        for c in cases:
+            case = sb.load_case(c)
+            for g in case["graders"]:
+                graders.validate(g)
+        print("validated %d case(s)" % len(cases))
+    if a.static:
+        res = static_checks(a.skill)
+        for skill, sid, desc, ok, detail in res:
+            print("%s %-18s %-4s %s — %s" % ("PASS" if ok else "FAIL", skill, sid, desc, detail[:120]))
+            rc |= 0 if ok else 1
+        print("static: %d/%d passed" % (sum(1 for r in res if r[3]), len(res)))
+    if a.regrade:
+        cases = [sb.load_case(c) for c in sb.find_cases(a.cases or "*/*")]
+        out_dir = fresh_out_dir(a.output)
+        records = regrade_dir(a.regrade, cases, out_dir)
+        for r in records:
+            print("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], r["arm"], ("(graded from %s)" % r["reused_from"]) if r.get("reused_from") else ""))
+        (out_dir / "results.json").write_text(json.dumps(records, indent=1, default=str))
+        summarize(records, out_dir)
+        print("results: %s (regraded from %s)" % (out_dir, a.regrade))
+        rc |= 1 if failed_suite(records) else 0
+    elif a.cases or a.all or a.tags:
+        cases = [sb.load_case(c) for c in sb.find_cases(a.cases or "*/*")]
+        if a.tags:
+            cases = filter_tags(cases, a.tags)
+            if not cases:
+                sys.exit("no case carries all of the tags: %s" % a.tags)
+        ablation = a.ablation or ("none" if a.provider == "none" else "with-without")
+        out_dir = fresh_out_dir(a.output)
+        OUT_DIR_HOLDER["dir"] = out_dir
+        dependents = [c for c in cases if c["meta"].get("reuse_run")]
+        cases = [c for c in cases if not c["meta"].get("reuse_run")]
+        # a dependent whose primary is not selected pulls the primary in
+        for c in dependents:
+            if not any(x["meta"]["name"] == c["meta"]["reuse_run"] for x in cases):
+                prim = [sb.load_case(d) for d in sb.find_cases("*/%s" % c["meta"]["reuse_run"])]
+                cases.extend(prim)
+        if a.provider in ("claude", "codex"):
+            if a.provider == "codex" and a.budget_usd is not None:
+                sys.exit("Codex exec does not report dollar cost. Use per-case turn and token limits.")
+            ok, detail = isolation_check(out_dir, a.provider)
+            print("%s isolation check: %s — %s" % (a.provider, "ok" if ok else "FAILED", detail.replace(chr(10), " | ")))
+            if not ok:
+                sys.exit("aborting: %s sandbox does not isolate as required" % a.provider)
+        arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
+        budget = a.budget_usd
+        records = run_suite(cases, dependents, a.provider, arms, out_dir, a.grade_traces, budget, a.keep_going)
+        for r in records:
+            r.pop("_reuse", None)
+        (out_dir / "results.json").write_text(json.dumps(records, indent=1, default=str))
+        summarize(records, out_dir)
+        base = EVALS / "baselines" / ("%s.json" % a.provider)
+        if a.baseline and base.exists():
+            stored = {(r["case"], r["arm"]): r for r in json.loads(base.read_text())}
+            old = {k: r["verdict"] for k, r in stored.items()}
+            flips = [(r["case"], r["arm"], old.get((r["case"], r["arm"])), r["verdict"], stored[(r["case"], r["arm"])].get("model") or "not recorded", r.get("model") or "not recorded")
+                     for r in records if old.get((r["case"], r["arm"])) not in (None, r["verdict"])]
+            for f in flips:
+                print("FLIP %s/%s: %s → %s (baseline model: %s; this run: %s)" % f)
+            rc |= 1 if flips else 0
+        if a.accept_baseline:
+            base.parent.mkdir(exist_ok=True); base.write_text(json.dumps([{k: r[k] for k in ("case", "arm", "verdict")} for r in records], indent=1))
+        print("results: %s" % out_dir)
+        rc |= 1 if failed_suite(records) else 0
+    sys.exit(rc)
+
+
+if __name__ == "__main__":
+    main()

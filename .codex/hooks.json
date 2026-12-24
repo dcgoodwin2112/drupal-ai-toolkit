@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|exec_command|shell|shell_command)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && test -x \"$root/scripts/contrib/push-gate.sh\" || exit 2; exec \"$root/scripts/contrib/push-gate.sh\"",
+            "timeout": 10,
+            "statusMessage": "Checking the contribution push gate"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/contrib/codex_runlog.py\" --hook",
+            "timeout": 20,
+            "statusMessage": "Recording Codex contribution activity"
+          },
+          {
+            "type": "command",
+            "command": "result=$(CONTRIB_HOOK_CLIENT=codex \"$(git rev-parse --show-toplevel)/scripts/contrib/harvest.sh\" --hook 2>/dev/null); if test -n \"$result\"; then printf '%s\\n' \"$result\"; else echo '{}'; fi",
+            "timeout": 20,
+            "statusMessage": "Checking for unlogged contributions"
+          }
+        ]
+      }
+    ]
+  }
+}

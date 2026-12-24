@@ -1,0 +1,40 @@
+name: Dependency audits
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Validate Composer metadata
+        run: composer --no-plugins --no-scripts --no-interaction validate --no-check-publish
+      - name: Audit locked PHP dependencies including development tools
+        run: composer --no-plugins --no-scripts --no-interaction audit --locked
+
+  editors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test scripts/editors/test.mjs
+      - name: Check and audit all four build locks including development tools
+        run: node scripts/editors/manage.mjs audit

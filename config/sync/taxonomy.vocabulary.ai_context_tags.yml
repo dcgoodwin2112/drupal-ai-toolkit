@@ -1,0 +1,14 @@
+uuid: d0b9b5c7-b4c2-4f7c-9964-fc547d8b2efc
+langcode: en
+status: true
+dependencies:
+  enforced:
+    module:
+      - ai_context
+_core:
+  default_config_hash: zSLA4ggDf3PoYLfqXzGmsekSjOMLvB9wbGVC8D5l8yk
+name: 'AI Context Tags'
+vid: ai_context_tags
+description: 'Tags to categorize AI Context items.'
+weight: 0
+new_revision: false

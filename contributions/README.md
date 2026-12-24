@@ -1,0 +1,153 @@
+# Contributions
+
+Per-sprint activity ledgers for Drupal AI Initiative work, plus the off-sprint and own-project work done in the same weeks. Primary source for weekly hour reporting (the Sprint h column only, see Tracks); also feeds `history.md` (generated) and, through it, the `ai-sprint-radar` expertise profile.
+
+## Record storage
+
+Run helpers from the toolkit checkout. `python3 scripts/contrib/data_dir.py` prints the absolute records root, called `DATA` below. Scripts read `CONTRIB_DATA_DIR` first, then the ignored single-line file `.contrib-data-dir` in the toolkit root. Relative paths start at the toolkit. An invalid explicit path stops the command. There is no sibling search. With neither setting the root is the ignored `.contrib-data/` here. Stop hooks stay idle until a records workspace exists.
+
+For local files alone, run `DATA=$(python3 scripts/contrib/data_dir.py --init)`. No Git repository, account or prior ledger is required. For versioned records use a **separate private repository** outside the toolkit. To start a new one, choose an unused path and run these commands from the toolkit, stopping on any error.
+
+```bash
+DATA="$PWD/../my-contributions"
+mkdir -m 700 "$DATA"
+git -C "$DATA" init -b main
+mkdir "$DATA/contributions" "$DATA/profile"
+cp scripts/contrib/data.gitignore "$DATA/.gitignore"
+cp contributions/templates/expertise.example.md "$DATA/profile/expertise.md"
+```
+
+For an existing private clone, skip creation and set `DATA` to the checkout root. Ensure it has a `contributions/` directory, creating it if empty. Connect the checkout and install its standalone evidence hook once per machine.
+
+```bash
+printf '%s\n' "$DATA" > .contrib-data-dir
+TOOLKIT=$PWD
+DATA=$(python3 scripts/contrib/data_dir.py)
+(cd "$DATA" && python3 "$TOOLKIT/scripts/contrib/check_evidence.py" --install)
+python3 scripts/contrib/codex_push_gate.py --install
+```
+
+Set `CONTRIB_USER` or fill in the GitLab username in `$DATA/profile/expertise.md` for personal harvests, note filtering and refresh. Use `$DATA/profile/own-projects.txt` for additional project names, one per line. An absent profile uses generic scoring. Keep approved personal retro changes alongside the private profile. The radar writes `$DATA/SPRINT-NN-TODO.md`. Create the first ledger using the schema below and the actual sprint dates. Hours and retros require a ledger. For a report without network requests, run `scripts/contrib/hours.sh --offline`. It groups entries by UTC ledger date. Public lookup and context commands can run without one.
+
+Check changes with `git -C "$DATA" status --short` only when `$DATA/.git` exists. Commit reviewed records there separately. Keep raw captures, run logs, caches and live API recordings ignored and back them up securely. See [evidence collection](reference/evidence.md). Removing a file from a new commit leaves its previous history intact. Never publish the original checkout or the records repository as a clean toolkit export.
+
+## Files
+
+The table describes `$DATA/contributions/` except for the shared toolkit directories marked below.
+
+| File | Owner | Purpose |
+|---|---|---|
+| `2026-sprint-NN.md` | agent + human (generated blocks: script) | one ledger per sprint; every item worked on in that sprint, with dated activity |
+| `pre-initiative.md` | agent + human | contributions to ecosystem projects before joining the initiative (Aug 2026); facts only, no hours |
+| `history.md` | `scripts/contrib/refresh.sh` | GENERATED aggregates: domains, projects, roles, hours, maintainers — never edit |
+| `issues/<iid>/` | human | working docs per issue (the folder was named `reviews/` until 2026-12-01; archived plans, research notes and captured evidence keep that name) — review (plan, claim ledger, manual-test report) and/or build (IMPL-PLAN, MR-TEXT), drafts, posted texts, scripts, and [sanitized evidence summaries](reference/evidence.md) only. Raw captures stay in ignored `evidence/local/` |
+| `runs/<year>-sprint-NN/` | `scripts/contrib/runlog.py` (Stop hook) | GENERATED, gitignored, per machine: one JSON per live skill run — turns, tool-call counts, budget breach, interruptions, served model(s), effort, fallbacks, subagents, nominal API cost — and `items/<iid>-<session>.json` per review item worked in a session, skill run or not; no commands or prompt text. `runlog.sh --sprint NN [--by-item | --by-model | --drivers]` summarizes for the retro; the Stop hook warns once when a review item ran below `high` effort, changed model or fell back |
+| Toolkit `contributions/reference/` | human | shared by the review and build skills: `tooling.md` (drupalcode mechanics, CI parity, AI Compliance box and statement), `invariants.md` (checklists by MR type), `local-models.md` (LM Studio models, roster seats, delegation boundaries) |
+| Toolkit `contributions/templates/` | human | review and build scaffolding |
+
+Skill evals (regression suite for the five sprint skills, synthetic sprint fixtures): `evals/README.md`.
+
+Sprint dates: dev sprints are label-only (`2026SprintNN`); no milestones exist. Two weeks, Monday start, but not always: Sprint 19 ran four weeks (2026-09-21 → 2026-10-18). Record the window in each ledger header; the header is authoritative. A new sprint starts the day after the previous header's end. `contrib.py` and `runlog.py` count 14-day sprints from the newest header, and fall back to `SPRINT1_START` (2026-01-12) only when no header precedes the date.
+
+Dates everywhere are the **UTC day** of the GitLab event (what the events feed reports); evening US work often lands on the next UTC day.
+
+## Ledger schema
+
+```markdown
+# 2026Sprint17 — 2026-08-24 → 2026-09-06
+
+Window from the label cadence (README). Contributor: <user>.
+
+<!-- generated:weekly refreshed=YYYY-MM-DD -->
+| Week of | Items | Posts | Pushes | Sprint h | Off-sprint h | Other h |
+|---|---|---|---|---|---|---|
+<!-- /generated -->
+
+## Items
+
+### [project #iid](https://git.drupalcode.org/project/<project>/-/issues/<iid>) — title
+<!-- generated:facts refreshed=YYYY-MM-DD -->
+- outcome: <merged|fixed|postponed|closed|rtbc|needsReview|needsWork|active>
+- issue: <state> [<closed date>] · state::<x> · category::<x> · priority::<x> [· milestone <x>] · author <user>
+- mr: !<iid> <state> [<merged date> by <user>] → <target>   (or: none)
+- labels: <sprint labels> · <lane>
+- our notes: <n> (<posts> posts, rest drupalbot commands)
+<!-- /generated -->
+- role: <roles>
+- domains: `<slug>`, `<slug>`
+- track: <sprint|initiative|other>
+- credit: [ ] attributed
+- continued-from: — · continues-in: —
+
+#### Activity
+- YYYY-MM-DD · 2.5h · What was done. Notes 123, 456. Push `branch` ×2. Opened !12.
+- learned: one line, only when there is one.
+
+## Sprint notes
+```
+
+Rules:
+
+- **One entry per item per sprint.** Only that sprint's activity lines. Link across sprints with `continued-from` / `continues-in` (`2026-sprint-16.md#<anchor>`).
+- **Generated blocks** (`<!-- generated:… -->` … `<!-- /generated -->`) are rewritten by `refresh.sh` (default: every sprint ledger + the pre-initiative MR list + `history.md`); everything else is never touched by scripts. A new entry may use the empty one-liner `<!-- generated:facts --><!-- /generated -->`; refresh expands it.
+- **Activity line** = `- <date> · <hours>h · <text>` — parsed for the weekly table. Hours: `2.5h`, `~2.5h` (estimate), `?h` (not yet filled; refresh lists these). Evidence at the end of the line, exact forms: `Notes 123, 456.` (or `Note 123.`), `Push \`branch\` ×2.`, `Opened #9100001.` / `Opened !71001.`. Only `Opened !N` counts an MR as recorded — a bare `!N` in prose does not. Posts in the weekly table = note ids + Opened refs.
+- **Outcome** (generated): `merged` if the MR merged; else `fixed` / `postponed` from the state label; else `closed` if the issue is closed; else `rtbc` / `needsReview` / `needsWork` from the state label; else `active`. Terminal = merged, fixed, postponed, closed — the radar's "In flight" and the retro's carry-over use this line.
+- **Heading anchor** is derived from the `[project #iid]` link; keep that exact form.
+- **Hours** are self-reported. `ai-contrib-log` asks once per new activity line.
+- **Track** decides which column an item's hours land in; see Tracks below. Set once when the entry is created and kept for that sprint's entry; `refresh.sh` prints `track check:` when the live labels disagree and never rewrites the line.
+
+## Tracks
+
+Only hours on items labelled for the current sprint or an earlier one are added to the sprint total and reported to the initiative (decided 2026-09-22). The other tracks are kept so every hour is logged in one place.
+
+| Track | When | Weekly column | Reported |
+|---|---|---|---|
+| `sprint` | the issue carries a `2026SprintNN` label with NN ≤ this ledger's sprint (carry-overs count) | Sprint h | yes |
+| `initiative` | ecosystem work with no such label: an unlabelled issue, a later sprint's label only, a review someone asked for in Slack | Off-sprint h | no |
+| `other` | our own projects outside the initiative (below) | Other h | no |
+
+- `harvest.sh` suggests a track per item from its labels at harvest time (`track` in `--json`); `ai-contrib-log` writes it and the user confirms it with the hours.
+- The recorded track wins over later label changes: a retag after the sprint does not move hours already reported. `refresh.sh` flags the disagreement so a retag during the sprint can be picked up by hand.
+- An entry without a `track:` line predates the field (Sprints 17 and 18) and counts as `sprint`, so totals already reported stay unchanged.
+- `history.md` splits hours per week the same way; its per-project hours and the domain evidence count every track.
+
+Own projects outside the initiative (track `other`) come from the private project list above.
+
+## Vocabularies
+
+Tracks: `sprint`, `initiative`, `other`.
+
+Roles: `review`, `manual-test`, `author-mr` (our MR), `author-issue`, `design-comment`, `push-fix` (commits on someone else's MR), `triage`, `tooling`, `meeting` (attended an initiative call; log every sprint's review and planning calls on the ai_initiative meeting issue, track `sprint`, domains `—`).
+
+Outcomes (generated; mapping above): `merged`, `fixed`, `postponed`, `closed`, `rtbc`, `needsReview`, `needsWork`, `active`.
+
+Domains (dotted slugs; add here first, then use):
+
+```
+mcp.transport  mcp.auth  mcp.tools  mcp.sdk
+tool.api
+ai.tools  ai.providers  ai.streaming  ai.prompts  ai.agents  ai.evals
+ai_context.ccc  ai_context.migration  ai_context.config-import
+drupal.config  drupal.kernel-tests  drupal.di  drupal.update-path  drupal.ckeditor  drupal.performance  drupal.cache  drupal.escaping  drupal.multilingual  drupal.access  drupal.content-moderation  drupal.database  drupal.revisions
+testing.mutation  testing.manual  testing.e2e-browser  testing.bats  testing.adversarial  testing.harness
+accessibility.wcag
+tooling.installer  tooling.ci  tooling.agent-skills
+```
+
+## Scope (what gets harvested)
+
+An event is in scope when either holds:
+
+1. Project is in the ecosystem allowlist: `ai`, `ai_*`, `mcp_server`, `mcp_server_*`, `tool`, `tool_belt`, `agent_access`, `canvas`, `one_line_installer`, `ai_initiative`, `ai_best_practices`.
+   Own projects extend this list and are harvested and logged as track `other` (see Tracks).
+2. The issue carries a `2026Sprint*` or `ai::*` label.
+
+Out-of-scope activity is listed by `harvest.sh` as skipped and never logged. Projects that match rule 2 but not rule 1 are proposed for the allowlist at retro.
+
+## Evidence sources
+
+- `users/<id>/events` (public): comments, opens, pushes, joins — timestamps and note ids. Comments and lifecycle events on an MR are mapped to its issue by the fork-branch prefix or `Issue #N` in the MR title; unmappable ones are reported under the MR.
+- Issue / MR endpoints (public): state, labels, `closed_at`, `merged_at`, `merged_by`, target branch.
+- Note bodies: need `glab` auth (anonymous returns 401). With auth, `harvest` flags an extra note on an already-logged day (drupalbot `/do:` commands excluded); without it, a logged item-day counts as fully logged.
+- Tooling: `python3` ≥ 3.11, `curl`-free (urllib), `glab` optional. Tests: `python3 scripts/contrib/test_contrib.py`.
+- drupal.org issue credit is not queryable mid-migration — the `credit:` checkbox is manual (drupalbot's "Attribute your contribution" link on each issue).

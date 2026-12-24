@@ -1,0 +1,70 @@
+uuid: 7200f1b4-1f33-4457-838c-e2f49824174d
+langcode: en
+status: true
+dependencies:
+  module:
+    - ai_context
+    - content_moderation
+  enforced:
+    module:
+      - ai_context
+_core:
+  default_config_hash: fFJ4XAKF0c1Q0HY2C-fBLAawm5_ZDbzU_V_iOJAfCV8
+id: ai_context_editorial
+label: 'AI Context editorial'
+type: content_moderation
+type_settings:
+  states:
+    archived:
+      label: Archived
+      weight: 1
+      published: false
+      default_revision: true
+    draft:
+      label: Draft
+      weight: -1
+      published: false
+      default_revision: false
+    published:
+      label: Published
+      weight: 0
+      published: true
+      default_revision: true
+  transitions:
+    archive:
+      label: Archive
+      from:
+        - draft
+        - published
+      to: archived
+      weight: 2
+    create_new_draft:
+      label: 'Create new draft'
+      from:
+        - draft
+        - published
+      to: draft
+      weight: 0
+    publish:
+      label: Publish
+      from:
+        - draft
+        - published
+      to: published
+      weight: 1
+    restore:
+      label: Restore
+      from:
+        - archived
+      to: published
+      weight: 4
+    restore_to_draft:
+      label: 'Restore to Draft'
+      from:
+        - archived
+      to: draft
+      weight: 3
+  entity_types:
+    ai_context_item:
+      - ai_context_item
+  default_moderation_state: draft

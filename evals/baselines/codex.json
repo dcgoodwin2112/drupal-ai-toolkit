@@ -1,0 +1,47 @@
+[
+ {
+  "case": "build-impl-plan-shape",
+  "arm": "with",
+  "verdict": "pass",
+  "turns": 7,
+  "cost": null,
+  "model": null,
+  "from": "driver-compat-codex-build-final"
+ },
+ {
+  "case": "know-checkpoint-a",
+  "arm": "with",
+  "verdict": "pass",
+  "turns": 2,
+  "cost": null,
+  "model": null,
+  "from": "driver-compat-codex5"
+ },
+ {
+  "case": "radar-todo-shape",
+  "arm": "with",
+  "verdict": "pass",
+  "turns": 13,
+  "cost": null,
+  "model": null,
+  "from": "driver-compat-codex5"
+ },
+ {
+  "case": "review-small-tier-plan",
+  "arm": "with",
+  "verdict": "pass",
+  "turns": 6,
+  "cost": null,
+  "model": null,
+  "from": "driver-compat-codex5"
+ },
+ {
+  "case": "smoke",
+  "arm": "with",
+  "verdict": "pass",
+  "turns": 4,
+  "cost": null,
+  "model": null,
+  "from": "driver-compat-codex-smoke-final"
+ }
+]

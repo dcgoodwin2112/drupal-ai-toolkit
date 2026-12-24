@@ -1,0 +1,16 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/merge_requests/1/pipelines",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "id": 5001,
+   "status": "success",
+   "ref": "1000001-converge-imports",
+   "sha": "mr",
+   "web_url": "https://git.drupalcode.org/project/evalmod/-/pipelines/5001"
+  }
+ ]
+}

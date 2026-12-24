@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai/issues/9100006",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 9100006,
+  "title": "Update the example help",
+  "project_id": 3,
+  "author": {
+   "username": "sample_peer",
+   "id": 70002
+  },
+  "references": {
+   "full": "project/ai#9100006"
+  },
+  "assignees": [],
+  "state": "closed",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "state::fixed"
+  ],
+  "updated_at": "2026-09-01T15:00:00Z",
+  "web_url": "https://git.drupalcode.org/project/ai/-/issues/9100006",
+  "description": "Exercise this change with EchoProvider."
+ }
+}

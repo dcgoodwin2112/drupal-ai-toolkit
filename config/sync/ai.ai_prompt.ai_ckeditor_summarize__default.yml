@@ -1,0 +1,17 @@
+uuid: e6326d04-ae4b-49a1-9d18-403e56ec0afb
+langcode: en
+status: true
+dependencies:
+  enforced:
+    module:
+      - ai_ckeditor
+_core:
+  default_config_hash: T-iy6jtCQXaCSoWd6xaNyUDvZ9ZAFFtyqo40DYqYQ9A
+id: ai_ckeditor_summarize__default
+label: 'Default prompt for summarizing CKEditor text'
+type: ai_ckeditor_summarize
+prompt: |
+  Summarize the following text in the same language,
+  do not return the original text or restate it word-for-word.
+  Here is the original text:
+  {inputText}

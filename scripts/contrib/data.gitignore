@@ -1,0 +1,31 @@
+.DS_Store
+__pycache__/
+/.cache/
+/contributions/runs/
+/contributions/issues/*/*-sync/
+
+# Default-deny issue evidence. Only direct, validated summaries can enter Git.
+/contributions/issues/*/evidence/*
+!/contributions/issues/*/evidence/*.summary.json
+/contributions/issues/*/evidence/*/
+/contributions/reviews/*/evidence/
+# Also catch accidental captures outside the designated local directory.
+/contributions/issues/**/.env*
+/contributions/issues/**/*.log
+/contributions/issues/**/*.err
+/contributions/issues/**/*.out
+/contributions/issues/**/*.html
+/contributions/issues/**/*.htm
+/contributions/issues/**/*.har
+/contributions/issues/**/*.body
+/contributions/issues/**/*.jsonl
+/contributions/issues/**/*.dump
+/contributions/issues/**/*.sql
+/contributions/issues/**/*.zip
+/contributions/issues/**/*.gz
+/contributions/issues/**/env.txt
+/contributions/issues/**/environment.txt
+/contributions/issues/**/printenv.txt
+/contributions/issues/**/*.png
+/contributions/issues/**/*.jpg
+/contributions/issues/**/*.jpeg

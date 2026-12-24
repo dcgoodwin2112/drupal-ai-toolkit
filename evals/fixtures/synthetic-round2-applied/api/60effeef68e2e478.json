@@ -1,0 +1,32 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/issues/1000001",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": {
+  "iid": 1000001,
+  "project_id": 999001,
+  "title": "Repeated imports of legacy rows never converge; missing rows key wipes consumers",
+  "state": "opened",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "category::bug",
+   "priority::major",
+   "state::needsReview"
+  ],
+  "author": {
+   "username": "alice"
+  },
+  "assignees": [],
+  "created_at": "2026-08-15T09:00:00Z",
+  "updated_at": "2026-08-27T10:10:00Z",
+  "closed_at": null,
+  "milestone": null,
+  "references": {
+   "full": "project/evalmod#1000001"
+  },
+  "description": "## Problem\nImporting the same legacy `rows` export twice shows a phantom diff on every run: `Converter::convertRows()` emits keys in insertion order while active config is stored in schema order, and the comparer is strict (`Compare::same()`).\nA second bug: a source that lacks the `rows` key entirely is treated as an empty list, so an import silently wipes every consumer row.\n\n## Proposed resolution\n1. Emit consumer rows in schema key order (`Converter::KEYS`) so a repeated import converges \u2014 with a test that fails on 1.0.x and passes with the fix.\n2. Reject a source without the `rows` key (throw `\\InvalidArgumentException`) instead of treating it as empty \u2014 with a unit test.\n\n## Out of scope\n- Renaming public methods anywhere in the module.\n- Changes to `Unrelated.php` (UI helper) \u2014 separate issue.\n\n## Acceptance\n- [ ] Key-order fix + regression test (fails without the fix)\n- [ ] Missing-`rows` rejection + test\n- [ ] No API renames"
+ }
+}

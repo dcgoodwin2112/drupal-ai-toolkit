@@ -1,0 +1,30 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai/issues/9100006/related_merge_requests",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "iid": 71005,
+   "title": "Issue #9100006: Update the example help",
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "state": "merged",
+   "merged_at": "2026-09-01T15:00:00Z",
+   "draft": false,
+   "source_branch": "9100006-example",
+   "target_branch": "1.x",
+   "changes_count": "2",
+   "updated_at": "2026-09-01T15:00:00Z",
+   "references": {
+    "full": "project/ai!71005"
+   },
+   "web_url": "https://git.drupalcode.org/project/ai/-/merge_requests/71005",
+   "user_notes_count": 1,
+   "blocking_discussions_resolved": true
+  }
+ ]
+}

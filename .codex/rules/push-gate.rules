@@ -1,0 +1,14 @@
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "forbidden",
+    justification = "Hand all pushes to the user.",
+    match = ["git push origin main", "git push", "git push fork HEAD:issue"],
+    not_match = ["git status", "git fetch origin", "git commit -m test"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "--no-verify"],
+    decision = "forbidden",
+    justification = "Keep the Git destination check enabled.",
+    match = ["git push --no-verify origin main"],
+)

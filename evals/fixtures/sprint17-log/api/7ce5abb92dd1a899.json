@@ -1,0 +1,19 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_agents/issues/9100001/notes/8100001",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "id": 8100001,
+  "author": {
+   "username": "example",
+   "id": 70001
+  },
+  "body": "The sorting change is ready for review.",
+  "created_at": "2026-09-01T15:00:00Z",
+  "system": false,
+  "noteable_type": "Issue",
+  "noteable_iid": 9100001
+ }
+}

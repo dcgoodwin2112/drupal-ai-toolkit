@@ -1,0 +1,44 @@
+consumers:
+  -
+    consumer_id: 'agent:content_type_agent_triage'
+    type: agent
+    push_enabled: true
+    always_include: {  }
+    never_include: {  }
+    max_global_items: 3
+    max_tokens: 1500
+    selection_mode: broad
+    scope_subscriptions:
+      use_case:
+        - working_with_text
+    settings:
+      loop_aware: true
+  -
+    consumer_id: 'agent:field_agent_triage'
+    type: agent
+    push_enabled: false
+  -
+    consumer_id: 'agent:taxonomy_agent_config'
+    type: agent
+    push_enabled: true
+    max_global_items: 2
+    selection_mode: broad
+  -
+    consumer_id: 'test_consumer:completion'
+    type: test_consumer
+    push_enabled: true
+    always_include: {  }
+    never_include: {  }
+    selection_mode: minimal
+    scope_subscriptions: {  }
+    settings: {  }
+  -
+    consumer_id: 'ckeditor:ai_ckeditor_completion'
+    type: ckeditor
+    push_enabled: true
+    always_include:
+      - '1'
+    never_include: {  }
+    selection_mode: minimal
+    scope_subscriptions: {  }
+    settings: {  }

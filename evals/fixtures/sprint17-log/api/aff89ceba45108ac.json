@@ -1,0 +1,30 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_context/issues/9100005/related_merge_requests",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "iid": 71004,
+   "title": "Issue #9100005: Remove obsolete example",
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "state": "merged",
+   "merged_at": "2026-09-01T15:00:00Z",
+   "draft": false,
+   "source_branch": "9100005-example",
+   "target_branch": "1.x",
+   "changes_count": "2",
+   "updated_at": "2026-09-01T15:00:00Z",
+   "references": {
+    "full": "project/ai_context!71004"
+   },
+   "web_url": "https://git.drupalcode.org/project/ai_context/-/merge_requests/71004",
+   "user_notes_count": 1,
+   "blocking_discussions_resolved": true
+  }
+ ]
+}

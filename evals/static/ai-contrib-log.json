@@ -1,0 +1,55 @@
+{
+ "skill": "ai-contrib-log",
+ "file": ".claude/skills/ai-contrib-log/SKILL.md",
+ "phrases": [
+  "one activity line per item-day",
+  "Never invent hours",
+  "in **one** prompt listing every"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-contrib-log/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "reviewer roles used exist in REVIEWERS.md",
+   "check": "roles_exist"
+  },
+  {
+   "id": "S05",
+   "description": "required sections in order",
+   "check": "section_order",
+   "headings": [
+    "Procedure",
+    "New sprint file template",
+    "Rules"
+   ]
+  },
+  {
+   "id": "S06",
+   "description": "note bodies via notes.sh (fixture-aware), not raw glab",
+   "check": "regex",
+   "pattern": "scripts/contrib/notes\\.sh"
+  },
+  {
+   "id": "S08",
+   "description": "README documents the runs/ records",
+   "check": "regex",
+   "file": "contributions/README.md",
+   "pattern": "runs/<year>-sprint-NN"
+  }
+ ]
+}

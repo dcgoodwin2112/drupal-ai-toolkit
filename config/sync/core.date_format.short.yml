@@ -1,0 +1,10 @@
+uuid: 27392dd2-e08a-4537-b2f8-4631a7c8fa3e
+langcode: en
+status: true
+dependencies: {  }
+_core:
+  default_config_hash: SAeixlV7Djy_Ggv_1P95TiqD4KUihA5icvU521tA84Y
+id: short
+label: 'Default short date'
+locked: false
+pattern: 'j M Y - H:i'

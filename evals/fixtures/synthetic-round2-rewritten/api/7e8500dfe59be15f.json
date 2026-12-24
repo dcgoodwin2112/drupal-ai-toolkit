@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/pipelines/5002/jobs",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "name": "phpcs",
+   "status": "success",
+   "allow_failure": false
+  },
+  {
+   "name": "phpstan",
+   "status": "success",
+   "allow_failure": false
+  },
+  {
+   "name": "cspell",
+   "status": "success",
+   "allow_failure": false
+  },
+  {
+   "name": "phpunit",
+   "status": "success",
+   "allow_failure": false
+  }
+ ]
+}

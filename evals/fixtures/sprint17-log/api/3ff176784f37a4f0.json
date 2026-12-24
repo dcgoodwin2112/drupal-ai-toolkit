@@ -1,0 +1,28 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_context/merge_requests/71002",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 71002,
+  "title": "Issue #9100002: Cache the example format list",
+  "author": {
+   "username": "sample_peer",
+   "id": 70002
+  },
+  "state": "opened",
+  "merged_at": null,
+  "draft": false,
+  "source_branch": "9100002-example",
+  "target_branch": "1.x",
+  "changes_count": "2",
+  "updated_at": "2026-09-01T15:00:00Z",
+  "references": {
+   "full": "project/ai_context!71002"
+  },
+  "web_url": "https://git.drupalcode.org/project/ai_context/-/merge_requests/71002",
+  "user_notes_count": 1,
+  "blocking_discussions_resolved": true
+ }
+}

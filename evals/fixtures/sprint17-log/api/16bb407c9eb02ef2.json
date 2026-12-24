@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_context/issues/9100004",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 9100004,
+  "title": "Reset the sample counter",
+  "project_id": 2,
+  "author": {
+   "username": "sample_peer",
+   "id": 70002
+  },
+  "references": {
+   "full": "project/ai_context#9100004"
+  },
+  "assignees": [],
+  "state": "opened",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "state::rtbc"
+  ],
+  "updated_at": "2026-09-01T15:00:00Z",
+  "web_url": "https://git.drupalcode.org/project/ai_context/-/issues/9100004",
+  "description": "Exercise this change with EchoProvider."
+ }
+}

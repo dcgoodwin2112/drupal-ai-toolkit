@@ -1,0 +1,105 @@
+{
+ "skill": "ai-sprint-retro",
+ "file": ".claude/skills/ai-sprint-retro/SKILL.md",
+ "phrases": [
+  "approval",
+  "Ecosystem drift",
+  "changelog.md",
+  "carried",
+  "Skill review"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-sprint-retro/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "reviewer roles used exist in REVIEWERS.md",
+   "check": "roles_exist"
+  },
+  {
+   "id": "S05",
+   "description": "required sections in order",
+   "check": "section_order",
+   "headings": [
+    "Procedure",
+    "Rules"
+   ]
+  },
+  {
+   "id": "S05b",
+   "description": "skill review proposes in 3b (before approval) and executes in 7 (after step 6)",
+   "check": "regex",
+   "pattern": "### 3b\\. Skill review \\(proposals[\\s\\S]*### Call budget[\\s\\S]*### 6\\. Open the next sprint[\\s\\S]*### 7\\. Skill changes \\(on approval\\)[\\s\\S]*## Rules"
+  },
+  {
+   "id": "S06",
+   "description": "step 3b collects through runlog.sh --sprint",
+   "check": "regex",
+   "pattern": "runlog\\.sh --sprint <NN>"
+  },
+  {
+   "id": "S07",
+   "description": "clean-tree precondition names all five scopes",
+   "check": "regex",
+   "pattern": "Scopes: `\\.claude/skills evals contributions/reference contributions/templates scripts/contrib`[\\s\\S]*git status --porcelain --untracked-files=all",
+   "file": ".claude/skills/ai-sprint-retro/reference/apply-changes.md"
+  },
+  {
+   "id": "S08",
+   "description": "quick gate, baseline merge via baseline.py, never --accept-baseline",
+   "check": "regex",
+   "pattern": "--tags quick[\\s\\S]*evals/baseline\\.py claude[\\s\\S]*never `run\\.py --accept-baseline`",
+   "file": ".claude/skills/ai-sprint-retro/reference/apply-changes.md"
+  },
+  {
+   "id": "S09",
+   "description": "changelog and caps stated (\u2264 3 hypotheses, \u2264 $8, \u2264 15 calls, \u2264 35 total)",
+   "check": "regex",
+   "pattern": "evals/changelog\\.md[\\s\\S]*\u2264 3 hypotheses, \u2264 \\$8 nominal, \u2264 15 tool calls"
+  },
+  {
+   "id": "S10",
+   "description": "retro total budget stated",
+   "check": "contains",
+   "text": "\u2264 35 tool calls for the whole retro"
+  },
+  {
+   "id": "S11",
+   "description": "runlog.py exists",
+   "check": "file_exists",
+   "path": "scripts/contrib/runlog.py"
+  },
+  {
+   "id": "S12",
+   "description": "runlog.sh exists",
+   "check": "file_exists",
+   "path": "scripts/contrib/runlog.sh"
+  },
+  {
+   "id": "S13",
+   "description": "evals/changelog.md exists",
+   "check": "file_exists",
+   "path": "evals/changelog.md"
+  },
+  {
+   "id": "S14",
+   "description": "runlog tests pass",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_runlog.py"
+  }
+ ]
+}

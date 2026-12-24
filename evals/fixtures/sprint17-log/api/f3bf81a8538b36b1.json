@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_context/issues/9100005",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 9100005,
+  "title": "Remove obsolete example",
+  "project_id": 2,
+  "author": {
+   "username": "sample_peer",
+   "id": 70002
+  },
+  "references": {
+   "full": "project/ai_context#9100005"
+  },
+  "assignees": [],
+  "state": "closed",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "state::fixed"
+  ],
+  "updated_at": "2026-09-01T15:00:00Z",
+  "web_url": "https://git.drupalcode.org/project/ai_context/-/issues/9100005",
+  "description": "Exercise this change with EchoProvider."
+ }
+}

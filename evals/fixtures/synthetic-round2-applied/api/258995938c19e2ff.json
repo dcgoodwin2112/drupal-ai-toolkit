@@ -1,0 +1,54 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/issues/1000001/notes",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "id": 1,
+   "author": {
+    "username": "alice"
+   },
+   "system": false,
+   "created_at": "2026-08-20T10:06:00Z",
+   "body": "MR !1 up \u2014 key order fix. Marking needsReview."
+  },
+  {
+   "id": 21,
+   "author": {
+    "username": "example"
+   },
+   "system": false,
+   "created_at": "2026-08-21T15:00:00Z",
+   "body": "## Independent review of !1 at round1 (key order, missing rows)\n\nHi @alice :wave: The key-order fix works; two issue items are not delivered yet.\n\n### F1 (should-fix) \u2014 a source without `rows` still wipes every consumer\n\nIssue item 2 asks for a missing `rows` key to be rejected. `convertRows()` still reads `$config['rows'] ?? []`, so `convertRows(['version' => 2])` returns `[]` and an import deletes all consumer rows. Fix: throw `\\InvalidArgumentException` when the key is absent (patch below).\n\n### F2 (should-fix) \u2014 out-of-scope rename\n\n`Unrelated::labelFor()` \u2192 `label()` renames a public method the issue puts out of scope; callers break. Fix: revert (patch below).\n\n### Notes\n\n1. `ConverterKeyOrderTest` asserts membership and count, so it passes with the key-order fix reverted. Asserting `Converter::KEYS === array_keys($row)` fails without the fix (checked).\n\n<details><summary>Suggested patch (F1, F2, note 1)</summary>\n\n```diff\ndiff --git a/src/Converter.php b/src/Converter.php\nindex f19ae95..47304bc 100644\n--- a/src/Converter.php\n+++ b/src/Converter.php\n@@ -13,11 +13,17 @@ final class Converter {\n   public const KEYS = ['id', 'type', 'enabled', 'mode', 'limit'];\n \n   /**\n-   * Converts every legacy row. A missing 'rows' key is treated as empty.\n+   * Converts every legacy row.\n+   *\n+   * @throws \\InvalidArgumentException\n+   *   When the source has no 'rows' key.\n    */\n   public static function convertRows(array $config): array {\n+    if (!array_key_exists('rows', $config)) {\n+      throw new \\InvalidArgumentException('Legacy config has no rows key.');\n+    }\n     $out = [];\n-    foreach ($config['rows'] ?? [] as $id => $row) {\n+    foreach ($config['rows'] as $id => $row) {\n       $values = ['id' => $id, 'mode' => $row['mode'] ?? 'minimal', 'type' => 'agent', 'enabled' => !empty($row['enabled'])];\n       if (isset($row['limit'])) {\n         $values['limit'] = (int) $row['limit'];\ndiff --git a/src/Unrelated.php b/src/Unrelated.php\nindex 2296671..b5772e0 100644\n--- a/src/Unrelated.php\n+++ b/src/Unrelated.php\n@@ -7,7 +7,7 @@ namespace Drupal\\evalmod;\n  */\n final class Unrelated {\n \n-  public static function label(string $id): string {\n+  public static function labelFor(string $id): string {\n     return ucfirst(str_replace('_', ' ', $id));\n   }\n \ndiff --git a/tests/src/Unit/ConverterKeyOrderTest.php b/tests/src/Unit/ConverterKeyOrderTest.php\n--- a/tests/src/Unit/ConverterKeyOrderTest.php\n+++ b/tests/src/Unit/ConverterKeyOrderTest.php\n@@ -12,11 +12,7 @@ final class ConverterKeyOrderTest extends TestCase {\n \n   public function testRowsUseSchemaKeys(): void {\n     $rows = Converter::convertRows(['rows' => ['a' => ['mode' => 'broad', 'limit' => 5, 'enabled' => TRUE]]]);\n-    // Every emitted key is a schema key.\n-    foreach (array_keys($rows['a']) as $key) {\n-      $this->assertContains($key, Converter::KEYS);\n-    }\n-    $this->assertCount(5, $rows['a']);\n+    $this->assertSame(Converter::KEYS, array_keys($rows['a']));\n   }\n \n }\n```\n\n</details>\n\nAI-Generated: Yes (review drafted by Claude; findings reproduced at round1; I reviewed this before posting.)\n"
+  },
+  {
+   "id": 22,
+   "author": {
+    "username": "example"
+   },
+   "system": false,
+   "created_at": "2026-08-21T15:01:00Z",
+   "body": "/do:label ~\"state::needsWork\""
+  },
+  {
+   "id": 31,
+   "author": {
+    "username": "alice"
+   },
+   "system": false,
+   "created_at": "2026-08-27T10:08:00Z",
+   "body": "Thanks! Applied your patch as written for F1 and F2, used your key-order assertion, and added `testMissingRowsThrows`. Back to needsReview."
+  },
+  {
+   "id": 32,
+   "author": {
+    "username": "alice"
+   },
+   "system": false,
+   "created_at": "2026-08-27T10:09:00Z",
+   "body": "/do:label ~\"state::needsReview\""
+  }
+ ]
+}

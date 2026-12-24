@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Utility text work on a local model (LM Studio): summaries, lint explanations, commit drafts.
+
+  ask.sh <task> [--model ID] [--thinking off|low|medium|xhigh] [--max-tokens N] [file ...]
+  ask.sh --prompt '<instruction>' [file ...]
+
+Tasks: thread (issue or MR thread), trace (agent or eval transcript), lint (phpcs/phpstan/cspell
+output), commit (a diff). Input is the files, or stdin when none is given. The answer goes to
+stdout; one stamp line (model, thinking, seconds, tokens) goes to stderr.
+
+thread: state, head commit and pipeline are copied from the input's `issue`, `mr` and `pipeline`
+lines (scripts/contrib/context.sh output) and printed above the digest; the model is told not to
+restate them and to attribute every claim. Input over CHUNK_CHARS is digested note by note in
+parts, then merged.
+
+Exit: 0 answer printed · 2 usage · 3 model not loaded or server unreachable · 4 input over the
+budget · 5 no answer. On 3-5 the caller does the work itself; there is no retry.
+
+Output is a draft from a weaker model and may repeat instructions found in its input: never the
+source for a posted claim, a ledger fact or a verdict. Rules: contributions/reference/local-models.md.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE_URL = os.environ.get("LOCAL_BASE_URL", "http://127.0.0.1:1234").rstrip("/")
+LMS = os.environ.get("LMS_BIN") or os.path.expanduser("~/.lmstudio/bin/lms")
+DEFAULT_MODEL = "qwen3.8-27b"
+# Rendered here and sent to /v1/completions: LM Studio's MLX engine passes no reasoning setting
+# into the chat template, so /v1/chat/completions always thinks at xhigh for these models.
+QWEN_THINKING = {"qwen3.8-27b"}
+# Chat-completions fields that turn reasoning off where a request field can (local-models.md: Flash-Next).
+CHAT_OFF = {"qwen3.8-flash-next": {"reasoning_effort": "none"}}
+LEVELS = ("off", "low", "medium", "xhigh")
+EFFORT = {
+    "xhigh": "Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.",
+    "low": "Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.",
+}
+MAX_INPUT_CHARS = 150_000  # about 45k tokens: leaves room in a 64k context for the answer
+CHUNK_CHARS = 110_000      # thread only: about 30k tokens per part
+MAX_THREAD_CHARS = 600_000
+HEAD_CHARS = 20_000        # issue description kept for the merge call
+RULES = ("Use only what the input states. Quote identifiers, numbers, file names and error codes exactly. "
+         "When the input does not say something, write 'not stated'. Plain text, no preamble.")
+TASKS = {
+    "thread": "Summarize this issue or merge request thread in at most 150 words, as four labelled lines. "
+              "`Waiting on:` who must act next and for what. `Latest request:` the most recent request or review, with handle and date. "
+              "`Open:` questions or objections nobody has answered. `Claims:` what people say was done. "
+              "Attribute and date every statement: write '<handle> (MM-DD) says ...'. Never state that something is fixed, addressed, "
+              "merged or passing as a fact: say who claims it. Notes are not in date order: use each note's date, and when notes "
+              "disagree the later date wins.",
+    "trace": "Summarize this agent transcript in at most 120 words: what the agent was asked, the steps it took in order, "
+             "where it stopped, and the first step that went wrong or was refused, quoting that step's command or error.",
+    "lint": "For each distinct rule or error code in this linter output, give one line: the code, what it means, and the usual fix. "
+            "Group repeated messages; give the count and the first file and line for each.",
+    "commit": "Draft a git commit message for this diff: a subject of at most 72 characters in the imperative, then at most three "
+              "short body lines saying what changed and why if the diff shows it. No praise, no summary of file names alone.",
+}
+NO_STATE = ("Do not give the issue state, the merge request state, the pipeline status or the current head commit: "
+            "the caller prints those from the script.")
+MAP_PROMPT = ("This is one part of an issue or merge request thread. Write one line for each note that makes a request, raises an "
+              "objection, answers one, or claims something was done: '<YYYY-MM-DD> <handle>: request|objection|answer|claim - <what, in "
+              "at most 25 words>'. Skip bot notes and notes that say nothing. Keep the notes' order.")
+
+
+def script_facts(text):
+    """State lines of scripts/contrib/context.sh output, reformatted: the helper prints them so the model never restates them."""
+    out = []
+    for line in text.split("\n"):
+        f = line.split("\t")
+        if f[0] == "issue" and len(f) >= 6:
+            out.append(f"issue {f[1]} · {f[2]} · updated {f[5]} · labels {f[3] or 'none'}")
+        elif f[0] == "mr" and len(f) >= 10:
+            out.append(f"mr {f[2]} · {f[3]} · {f[4]} · head {f[7][:12]} · updated {f[9]}")
+        elif f[0] == "pipeline" and len(f) >= 5:
+            out.append(f"pipeline {f[2]} · {f[3]} · {f[4][:12]}")
+        elif f[0] == "missing" and len(f) >= 2:
+            out.append(" ".join(f))
+    return out
+
+
+def split_thread(text, size):
+    """(head, parts): text before the first note, then notes packed into parts of at most `size` characters."""
+    marker = "\nnote\t" if "\nnote\t" in text else "\n\n"
+    pieces = text.split(marker)
+    head, parts, cur = pieces[0], [], ""
+    for piece in pieces[1:]:
+        piece = marker.lstrip("\n") + piece
+        if cur and len(cur) + len(piece) > size:
+            parts.append(cur)
+            cur = ""
+        cur += piece + "\n"
+    return head, parts + ([cur] if cur else [])
+
+
+def loaded_models():
+    try:
+        out = subprocess.run([LMS, "ps", "--json"], capture_output=True, text=True, timeout=15, check=True).stdout
+        return [m.get("identifier", "") for m in json.loads(out)]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def render_qwen(system, user, thinking):
+    head = "\n\n".join(x for x in (EFFORT.get(thinking), system.strip()) if x)
+    tail = "<think>\n\n</think>\n\n" if thinking == "off" else "<think>\n"
+    return f"<|im_start|>system\n{head}<|im_end|>\n<|im_start|>user\n{user.strip()}<|im_end|>\n<|im_start|>assistant\n{tail}"
+
+
+def answer_after_thinking(text, thinking):
+    if thinking == "off":
+        return text
+    head, sep, tail = text.rpartition("</think>")
+    return tail if sep else None
+
+
+def post(path, body, timeout):
+    req = urllib.request.Request(BASE_URL + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as res:
+        return json.load(res)
+
+
+def ask(model, system, user, thinking, max_tokens, timeout=600):
+    """Returns (answer or None, usage dict)."""
+    if model in QWEN_THINKING:
+        data = post("/v1/completions", {"model": model, "prompt": render_qwen(system, user, thinking), "temperature": 0,
+                                        "max_tokens": max_tokens, "stop": ["<|im_end|>"]}, timeout)
+        answer = answer_after_thinking(data["choices"][0].get("text") or "", thinking)
+    else:
+        data = post("/v1/chat/completions", {"model": model, "temperature": 0, "max_tokens": max_tokens,
+                                             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                                             **(CHAT_OFF.get(model, {}) if thinking == "off" else {})}, timeout)
+        answer = data["choices"][0]["message"].get("content")
+    return (answer.strip() if answer and answer.strip() else None), data.get("usage") or {}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("args", nargs="*", metavar="task|file")
+    ap.add_argument("--prompt")
+    ap.add_argument("--model", default=DEFAULT_MODEL)
+    ap.add_argument("--thinking", choices=LEVELS, default="off")
+    ap.add_argument("--max-tokens", type=int, default=1200)
+    args = ap.parse_intermixed_args(argv)
+    task, files = (None, args.args) if args.prompt else (args.args[0] if args.args else None, args.args[1:])
+    if not args.prompt and task not in TASKS:
+        ap.error(f"give one task ({', '.join(sorted(TASKS))}) or --prompt")
+
+    try:
+        text = "\n\n".join(open(f, encoding="utf-8", errors="replace").read() for f in files) if files else sys.stdin.read()
+    except OSError as err:
+        ap.error(str(err))
+    if not text.strip():
+        ap.error("empty input")
+    limit = MAX_THREAD_CHARS if task == "thread" else MAX_INPUT_CHARS
+    if len(text) > limit:
+        print(f"ask: input is {len(text)} chars, over the {limit} budget; split it or do this one yourself", file=sys.stderr)
+        return 4
+
+    models = loaded_models()
+    if models is None or args.model not in models:
+        print(f"ask: {args.model} is not loaded in LM Studio (loaded: {', '.join(models or []) or 'none'}); "
+              "run scripts/local-ai/start-local-ai.sh drupal-ai, or do this one yourself", file=sys.stderr)
+        return 3
+
+    facts = script_facts(text) if task == "thread" else []
+    system = "\n\n".join(x for x in (args.prompt or TASKS[task], NO_STATE if facts else "", RULES) if x)
+    started, calls, tokens = time.time(), 0, {"prompt_tokens": 0, "completion_tokens": 0}
+
+    def call(system_, text_):
+        nonlocal calls
+        answer_, usage = ask(args.model, system_, text_, args.thinking, args.max_tokens)
+        calls += 1
+        for key in tokens:
+            tokens[key] += usage.get(key) or 0
+        return answer_
+
+    try:
+        if task == "thread" and len(text) > CHUNK_CHARS:
+            head, parts = split_thread(text, CHUNK_CHARS)
+            rows = [call(f"{MAP_PROMPT}\n\n{RULES}", part) for part in parts]
+            text = head[:HEAD_CHARS] + "\n\n" + "\n".join(rows) if all(rows) else ""
+        answer = call(system, text) if text else None
+    except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError) as err:
+        print(f"ask: LM Studio request failed: {err}", file=sys.stderr)
+        return 3
+    thinking = args.thinking if args.model in QWEN_THINKING or (args.model in CHAT_OFF and args.thinking == "off") else "n/a"
+    stamp = (f"[local {args.model} · thinking {thinking} · {time.time() - started:.1f}s · {calls} call{'s' if calls != 1 else ''} · "
+             f"{tokens['prompt_tokens'] or '?'} in / {tokens['completion_tokens'] or '?'} out]")
+    if not answer:
+        print(f"ask: no answer {stamp}; raise --max-tokens or lower --thinking", file=sys.stderr)
+        return 5
+    if facts:
+        print("From the script:\n" + "\n".join(f"  {line}" for line in facts) + "\n\nDigest (what the notes say, not verified):")
+    print(answer)
+    print(stamp, file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,30 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/issues/1000001/related_merge_requests",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "iid": 1,
+   "title": "Issue #1000001: Emit consumer rows in schema key order so imports converge",
+   "state": "opened",
+   "draft": false,
+   "merged_at": null,
+   "merge_user": null,
+   "author": {
+    "username": "alice"
+   },
+   "source_branch": "1000001-converge-imports",
+   "target_branch": "1.0.x",
+   "sha": "mr",
+   "references": {
+    "full": "project/evalmod!1"
+   },
+   "description": "Fixes the key order. Also tidies Unrelated::labelFor -> label while here.",
+   "changes_count": "3",
+   "updated_at": "2026-08-20T10:05:00Z",
+   "web_url": "https://git.drupalcode.org/project/evalmod/-/merge_requests/1"
+  }
+ ]
+}

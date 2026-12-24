@@ -1,0 +1,31 @@
+uuid: c42a5d55-5994-46ec-8135-48ee8e76cc91
+langcode: en
+status: true
+dependencies:
+  config:
+    - filter.format.ai_rich
+  module:
+    - ckeditor5
+format: ai_rich
+editor: ckeditor5
+settings:
+  toolbar:
+    items:
+      - bold
+      - italic
+      - sourceEditing
+      - aickeditor
+  plugins:
+    ai_ckeditor_ai:
+      dialog:
+        autoresize: 'min-width: 600px'
+        height: '750'
+        width: '900'
+        dialog_class: ai-ckeditor-modal
+      plugins:
+        ai_ckeditor_completion:
+          enabled: true
+          provider: anthropic__claude-sonnet-5
+    ckeditor5_sourceEditing:
+      allowed_tags: {  }
+image_upload: {  }

@@ -1,0 +1,52 @@
+uuid: fa29e1dd-6740-4c03-a68e-ebb92b58900b
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.ai_context_item.full
+  module:
+    - ai_context
+_core:
+  default_config_hash: cv9dm-g4xmXZJPXw8iw-FP7uI0QPjirbCJnCeZoQCyg
+id: ai_context_item.ai_context_item.full
+targetEntityType: ai_context_item
+bundle: ai_context_item
+mode: full
+content:
+  content:
+    type: ai_context_markdown
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 3
+    region: content
+  content_moderation_control:
+    settings: {  }
+    third_party_settings: {  }
+    weight: 0
+    region: content
+  description:
+    type: basic_string
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  purpose:
+    type: basic_string
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 2
+    region: content
+hidden:
+  entity_items: true
+  label: true
+  parent: true
+  priority: true
+  scope: true
+  search_api_excerpt: true
+  status: true
+  subcontext_type: true
+  tags: true
+  uid: true

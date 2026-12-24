@@ -1,0 +1,10 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/2",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "path_with_namespace": "project/ai_context"
+ }
+}

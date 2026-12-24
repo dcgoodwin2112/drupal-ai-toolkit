@@ -1,0 +1,172 @@
+{
+ "method": "GET",
+ "path": "/api/v4/groups/project/issues",
+ "query": {
+  "state": "opened",
+  "labels": "2026Sprint17",
+  "per_page": "100"
+ },
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "iid": 9000003,
+   "title": "Cover sample filter defaults",
+   "project_id": 3,
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "references": {
+    "full": "project/ai#9000003"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::needsReview"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai/-/issues/9000003",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9000002,
+   "title": "Clarify the tool settings label",
+   "project_id": 1,
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "references": {
+    "full": "project/ai_agents#9000002"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::active"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai_agents/-/issues/9000002",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9000001,
+   "title": "Test empty provider responses",
+   "project_id": 3,
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "references": {
+    "full": "project/ai#9000001"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::needsReview"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai/-/issues/9000001",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9100004,
+   "title": "Reset the sample counter",
+   "project_id": 2,
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "references": {
+    "full": "project/ai_context#9100004"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::rtbc"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai_context/-/issues/9100004",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9100003,
+   "title": "Label the sample selector",
+   "project_id": 3,
+   "author": {
+    "username": "example",
+    "id": 70001
+   },
+   "references": {
+    "full": "project/ai#9100003"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::active"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai/-/issues/9100003",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9100002,
+   "title": "Cache the example format list",
+   "project_id": 2,
+   "author": {
+    "username": "sample_peer",
+    "id": 70002
+   },
+   "references": {
+    "full": "project/ai_context#9100002"
+   },
+   "assignees": [],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::needsReview"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai_context/-/issues/9100002",
+   "description": "Exercise this change with EchoProvider."
+  },
+  {
+   "iid": 9100001,
+   "title": "Sort sample tools by title",
+   "project_id": 1,
+   "author": {
+    "username": "example",
+    "id": 70001
+   },
+   "references": {
+    "full": "project/ai_agents#9100001"
+   },
+   "assignees": [
+    {
+     "username": "example",
+     "id": 70001
+    }
+   ],
+   "state": "opened",
+   "labels": [
+    "2026Sprint17",
+    "ai::inside",
+    "state::needsReview"
+   ],
+   "updated_at": "2026-09-01T15:00:00Z",
+   "web_url": "https://git.drupalcode.org/project/ai_agents/-/issues/9100001",
+   "description": "Exercise this change with EchoProvider."
+  }
+ ]
+}

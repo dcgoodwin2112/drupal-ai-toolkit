@@ -1,0 +1,18 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalmod/issues/1000001/notes",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "id": 1,
+   "author": {
+    "username": "alice"
+   },
+   "system": false,
+   "created_at": "2026-08-20T10:06:00Z",
+   "body": "MR !1 up \u2014 key order fix. Marking needsReview."
+  }
+ ]
+}

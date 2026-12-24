@@ -1,0 +1,8 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai/issues/9100003/related_merge_requests",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": []
+}

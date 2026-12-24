@@ -1,0 +1,97 @@
+{
+ "skill": "_repo",
+ "file": "REVIEWERS.md",
+ "phrases": [],
+ "assertions": [
+  {
+   "id": "R01",
+   "description": "contrib tests",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_contrib.py"
+  },
+  {
+   "id": "R02",
+   "description": "reviewers tests",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_reviewers.py"
+  },
+  {
+   "id": "R03",
+   "description": "grader tests",
+   "check": "command",
+   "run": "python3 evals/test_graders.py"
+  },
+  {
+   "id": "R04",
+   "description": "fixture server + proxy tests",
+   "check": "command",
+   "run": "python3 evals/test_serve.py"
+  },
+  {
+   "id": "R05",
+   "description": "relative links resolve",
+   "check": "command",
+   "run": "python3 evals/linkcheck.py"
+  },
+  {
+   "id": "R06",
+   "description": "roster resolves with codex absent",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_driver.py DriverTests.test_cli_without_codex"
+  },
+  {
+   "id": "R07",
+   "description": "sandbox + case-loading tests",
+   "check": "command",
+   "run": "python3 evals/test_sandbox.py"
+  },
+  {
+   "id": "R08",
+   "description": "every case validates",
+   "check": "command",
+   "run": "python3 evals/run.py --validate"
+  },
+  {
+   "id": "R09",
+   "description": "cold-read runner tests (no model call)",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_coldread.py"
+  },
+  {
+   "id": "R10",
+   "description": "runner tests (model pin and recording, suite control; no model call)",
+   "check": "command",
+   "run": "python3 evals/test_run.py"
+  },
+  {
+   "id": "R11",
+   "description": "local utility helper tests (stub server, no model call)",
+   "check": "command",
+   "run": "python3 scripts/local-ai/test_ask.py"
+  },
+  {
+   "id": "R12",
+   "description": "Codex and Claude driver contracts and hooks",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_driver.py"
+  },
+  {
+   "id": "R13",
+   "description": "Codex fixture provider (offline)",
+   "check": "command",
+   "run": "python3 evals/test_codex_provider.py"
+  },
+  {
+   "id": "R14",
+   "description": "private evidence collection, summaries and Git enforcement",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_evidence.py"
+  },
+  {
+   "id": "R15",
+   "description": "independent records workspaces and synthetic sprint replay",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_data_dir.py"
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+_core:
+  default_config_hash: hI4jIcIEh-4qP7k-FVFPzTeV29V_Uf7Z1fgzihE_MlY
+operations:
+  -
+    id: completion
+    label: Completion
+    request_tag: ai_context_test_completion
+  -
+    id: translate
+    label: Translate
+    request_tag: ai_context_test_translate
+automators:
+  -
+    id: article_summary
+    label: 'Article summary'
+    description: 'Dummy automator that would fill an article summary field.'
+  -
+    id: page_body
+    label: 'Page body'
+    description: 'Dummy automator that would fill a page body field.'

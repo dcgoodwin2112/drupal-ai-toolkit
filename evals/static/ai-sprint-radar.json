@@ -1,0 +1,84 @@
+{
+ "skill": "ai-sprint-radar",
+ "file": ".claude/skills/ai-sprint-radar/SKILL.md",
+ "phrases": [
+  "label-scoped",
+  "rollover imminent",
+  "delta look pending",
+  "reviews are the initiative's standing priority"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-sprint-radar/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "reviewer roles used exist in REVIEWERS.md",
+   "check": "roles_exist"
+  },
+  {
+   "id": "S05",
+   "description": "required sections in order",
+   "check": "section_order",
+   "headings": [
+    "Procedure",
+    "Edge cases"
+   ]
+  },
+  {
+   "id": "S06",
+   "description": "report lists Review MRs before Pick up",
+   "check": "section_order",
+   "headings": [
+    "Review MRs",
+    "Pick up"
+   ]
+  },
+  {
+   "id": "S07",
+   "description": "TODO template orders Review MRs before Pick up",
+   "check": "regex",
+   "pattern": "`## In flight`, `## Review MRs`, `## Pick up`"
+  },
+  {
+   "id": "S08",
+   "description": "queries write the API base URL literally (<API>), never $DRUPALCODE_API in a command",
+   "check": "contains",
+   "file": ".claude/skills/ai-sprint-radar/reference/queries.md",
+   "text": "`<API>` below is the API base URL **written literally**"
+  },
+  {
+   "id": "S09",
+   "description": "targeted lookups are batched through lookup.sh",
+   "check": "contains",
+   "file": ".claude/skills/ai-sprint-radar/SKILL.md",
+   "text": "scripts/contrib/lookup.sh"
+  },
+  {
+   "id": "S10",
+   "description": "sprint detection goes through sprint.sh",
+   "check": "contains",
+   "file": ".claude/skills/ai-sprint-radar/SKILL.md",
+   "text": "scripts/contrib/sprint.sh"
+  },
+  {
+   "id": "S11",
+   "description": "reply pending is label-based (state::needsWork on authored items)",
+   "check": "regex",
+   "pattern": "reply pending.*?state::needsWork"
+  }
+ ]
+}

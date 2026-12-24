@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# One-call review/build context. Honors DRUPALCODE_API and CONTRIB_GLAB=0 (evals); notes need glab auth on live drupalcode (--no-notes otherwise).
+#   context.sh <project>#<iid> [--mr <iid>] [--no-notes] [--json]
+# Lines: issue <ref> <state> <labels> <assignees> <updated> <title> <url>
+#        description <ref> <<< … >>>
+#        mr <ref> <mr-ref> <state> DRAFT|ready <source> <target> <head-sha> <author> <updated> <changes> <title> <url>
+#        pipeline <mr-ref> <id> <status> <sha> <url>
+#        note issue|mr <id> <author> <created> <<< … >>>
+#        missing <what> <status>
+exec python3 "$(dirname "$0")/contrib.py" context "$@"

@@ -1,0 +1,168 @@
+{
+  "name": "drupal/recommended-project",
+  "description": "Project template for Drupal projects with a relocated document root",
+  "type": "project",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://www.drupal.org/project/drupal",
+  "support": {
+    "docs": "https://www.drupal.org/docs/user_guide/en/index.html",
+    "chat": "https://www.drupal.org/node/314178"
+  },
+  "repositories": [
+    {
+      "comment": "Listed before packages.drupal.org: drupal.org packaging mistranslates mcp_server_oauth's simple_oauth_21:simple_oauth_client_registration info.yml dependency into a nonexistent drupal/simple_oauth_client_registration package, so read the module's own composer.json from git instead.",
+      "type": "vcs",
+      "url": "https://git.drupalcode.org/project/mcp_server_oauth.git"
+    },
+    {
+      "type": "composer",
+      "url": "https://packages.drupal.org/8"
+    }
+  ],
+  "require": {
+    "composer/installers": "^2.3",
+    "drupal/ai": "1.5.x-dev",
+    "drupal/ai_agents": "1.4.x-dev",
+    "drupal/ai_ckeditor": "1.5.x-dev",
+    "drupal/ai_context": "1.0.x-dev",
+    "drupal/ai_integration_eca": "1.0.x-dev",
+    "drupal/ai_image_alt_text": "1.x-dev",
+    "drupal/ai_validations": "1.4.x-dev",
+    "drupal/ai_provider_anthropic": "^1.2",
+    "drupal/ai_provider_lmstudio": "^1.1",
+    "drupal/core-composer-scaffold": "^11.4",
+    "drupal/core-recipe-unpack": "^11.4",
+    "drupal/core-project-message": "^11.4",
+    "drupal/core-recommended": "^11.4",
+    "drupal/eca": "^3",
+    "drupal/key": "^1.20",
+    "drupal/mcp_server": "2.x-dev",
+    "drupal/mcp_server_oauth": "1.x-dev",
+    "drupal/mcp_server_tool_bridge": "1.x-dev",
+    "drupal/tool": "1.0.x-dev",
+    "drupal/tool_belt": "1.0.x-dev",
+    "drush/drush": "^13.7"
+  },
+  "require-dev": {
+    "drupal/ai_agents_debugger": "^1.0@beta",
+    "drupal/ai_file_to_text": "^1.0",
+    "drupal/ai_best_practices": "1.0.x-dev",
+    "drupal/coder": "^8.3",
+    "drupal/core-dev": "^11.4",
+    "drupal/diff": "^2.0",
+    "drupal/document_loader": "^2.0.3",
+    "drupal/dynamic_entity_reference": "^3.2",
+    "drupal/gin": "^5.0",
+    "drupal/pathauto": "^1.13",
+    "drupal/scheduler": "^2.3",
+    "drupal/scheduler_content_moderation_integration": "^3.0",
+    "drupal/token": "^1.15"
+  },
+  "conflict": {
+    "drupal/drupal": "*"
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "config": {
+    "preferred-install": {
+      "drupal/ai": "source",
+      "drupal/ai_agents": "source",
+      "drupal/ai_ckeditor": "source",
+      "drupal/ai_context": "source",
+      "drupal/ai_integration_eca": "source",
+      "drupal/ai_image_alt_text": "source",
+      "drupal/ai_validations": "source",
+      "drupal/mcp_server": "source",
+      "drupal/mcp_server_oauth": "source",
+      "drupal/mcp_server_tool_bridge": "source",
+      "drupal/tool": "source",
+      "drupal/tool_belt": "source",
+      "*": "dist"
+    },
+    "allow-plugins": {
+      "composer/installers": true,
+      "drupal/ai_best_practices": true,
+      "drupal/core-composer-scaffold": true,
+      "drupal/core-recipe-unpack": true,
+      "drupal/core-project-message": true,
+      "phpstan/extension-installer": true,
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "php-http/discovery": true,
+      "php-tuf/composer-integration": true,
+      "symfony/runtime": true,
+      "tbachert/spi": false
+    },
+    "sort-packages": true
+  },
+  "extra": {
+    "drupal-scaffold": {
+      "locations": {
+        "web-root": "web/"
+      }
+    },
+    "installer-paths": {
+      "web/core": [
+        "type:drupal-core"
+      ],
+      "web/libraries/{$name}": [
+        "type:drupal-library"
+      ],
+      "web/modules/contrib/{$name}": [
+        "type:drupal-module"
+      ],
+      "web/profiles/contrib/{$name}": [
+        "type:drupal-profile"
+      ],
+      "web/themes/contrib/{$name}": [
+        "type:drupal-theme"
+      ],
+      "drush/Commands/contrib/{$name}": [
+        "type:drupal-drush"
+      ],
+      "web/modules/custom/{$name}": [
+        "type:drupal-custom-module"
+      ],
+      "web/profiles/custom/{$name}": [
+        "type:drupal-custom-profile"
+      ],
+      "web/themes/custom/{$name}": [
+        "type:drupal-custom-theme"
+      ],
+      "recipes/{$name}": [
+        "type:drupal-recipe"
+      ]
+    },
+    "drupal-core-project-message": {
+      "include-keys": [
+        "homepage",
+        "support"
+      ],
+      "post-create-project-cmd-message": [
+        "<bg=blue;fg=white>                                                         </>",
+        "<bg=blue;fg=white>  Congratulations, you’ve installed the Drupal codebase  </>",
+        "<bg=blue;fg=white>  from the drupal/recommended-project template!          </>",
+        "<bg=blue;fg=white>                                                         </>",
+        "",
+        "<bg=yellow;fg=black>Next steps</>:",
+        "  * Install the site: https://www.drupal.org/docs/installing-drupal",
+        "  * Read the user guide: https://www.drupal.org/docs/user_guide/en/index.html",
+        "  * Get support: https://www.drupal.org/support",
+        "  * Get involved with the Drupal community:",
+        "      https://www.drupal.org/getting-involved",
+        "  * Remove the plugin that prints this message:",
+        "      composer remove drupal/core-project-message"
+      ]
+    }
+  },
+  "scripts": {
+    "drupal-ai": "Drupal\\AiBestPractices\\Console\\AiBestPracticesApplication::runFromComposer",
+    "test": "phpunit -c web/core",
+    "cs": "phpcs --standard=Drupal,DrupalPractice --extensions=php,module,inc,install,theme,yml",
+    "stan": "bash scripts/ci/stan.sh",
+    "spell": "bash scripts/ci/spell.sh"
+  },
+  "scripts-descriptions": {
+    "test": "Run PHPUnit with core config, e.g. `ddev composer test -- web/modules/contrib/ai/tests/src/Unit`",
+    "cs": "Drupal coding standards, e.g. `ddev composer cs -- web/modules/contrib/mcp_server/src`"
+  }
+}

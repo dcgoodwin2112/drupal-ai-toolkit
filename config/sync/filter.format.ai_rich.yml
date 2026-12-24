@@ -1,0 +1,8 @@
+uuid: bb9509a4-4895-4b05-9e56-006e2cdb9ebf
+langcode: en
+status: true
+dependencies: {  }
+name: 'AI Rich'
+format: ai_rich
+weight: -10
+filters: {  }

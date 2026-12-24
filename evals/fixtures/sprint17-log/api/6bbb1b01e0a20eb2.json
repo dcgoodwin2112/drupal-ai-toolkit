@@ -1,0 +1,28 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai_agents/merge_requests/71001",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 71001,
+  "title": "Issue #9100001: Sort sample tools by title",
+  "author": {
+   "username": "example",
+   "id": 70001
+  },
+  "state": "opened",
+  "merged_at": null,
+  "draft": false,
+  "source_branch": "9100001-example",
+  "target_branch": "1.x",
+  "changes_count": "2",
+  "updated_at": "2026-09-01T15:00:00Z",
+  "references": {
+   "full": "project/ai_agents!71001"
+  },
+  "web_url": "https://git.drupalcode.org/project/ai_agents/-/merge_requests/71001",
+  "user_notes_count": 1,
+  "blocking_discussions_resolved": true
+ }
+}

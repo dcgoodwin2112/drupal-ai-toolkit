@@ -1,0 +1,38 @@
+{
+ "skill": "ai-sprint-hours",
+ "file": ".claude/skills/ai-sprint-hours/SKILL.md",
+ "phrases": [
+  "Print the script's output unchanged",
+  "Call budget: 1 tool call"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-sprint-hours/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "the script the skill runs exists",
+   "check": "file_exists",
+   "path": "scripts/contrib/hours.sh"
+  },
+  {
+   "id": "S05",
+   "description": "Copilot adapter exists",
+   "check": "file_exists",
+   "path": ".github/prompts/ai-sprint-hours.prompt.md"
+  }
+ ]
+}

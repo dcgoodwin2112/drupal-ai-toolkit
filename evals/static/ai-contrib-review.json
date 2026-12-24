@@ -1,0 +1,150 @@
+{
+ "skill": "ai-contrib-review",
+ "file": ".claude/skills/ai-contrib-review/SKILL.md",
+ "phrases": [
+  "execution finds bugs",
+  "repro or drop",
+  "Findings bar",
+  "Not covered",
+  "delta look pending"
+ ],
+ "assertions": [
+  {
+   "id": "S01",
+   "description": "skill file exists",
+   "check": "file_exists",
+   "path": ".claude/skills/ai-contrib-review/SKILL.md"
+  },
+  {
+   "id": "S02",
+   "description": "frontmatter valid (name = dir, description, allowed keys only)",
+   "check": "frontmatter"
+  },
+  {
+   "id": "S03",
+   "description": "distinctive phrases present (also the contamination list)",
+   "check": "phrases"
+  },
+  {
+   "id": "S04",
+   "description": "reviewer roles used exist in REVIEWERS.md",
+   "check": "roles_exist"
+  },
+  {
+   "id": "S05",
+   "description": "required sections in order",
+   "check": "section_order",
+   "headings": [
+    "Setup",
+    "Size the review",
+    "Phases",
+    "Findings bar",
+    "Delta re-review"
+   ]
+  },
+  {
+   "id": "S06",
+   "description": "Phase 0 opens with context.sh",
+   "check": "contains",
+   "file": ".claude/skills/ai-contrib-review/SKILL.md",
+   "text": "scripts/contrib/context.sh"
+  },
+  {
+   "id": "S07",
+   "description": "tooling reference states the project path form",
+   "check": "contains",
+   "file": "contributions/reference/tooling.md",
+   "text": "projects/project%2F<name>"
+  },
+  {
+   "id": "S08",
+   "description": "Report step: statement drafted from the fact checklist; user edits and posts by hand",
+   "check": "regex",
+   "pattern": "(?s)\\*\\*Report\\.\\*\\*.*?drafts it from the fact checklist.*?posts everything by hand"
+  },
+  {
+   "id": "S09",
+   "description": "tooling no longer points maintainers at this repository's working docs",
+   "check": "command",
+   "run": "! grep -q 'linked working docs' contributions/reference/tooling.md"
+  },
+  {
+   "id": "S10",
+   "description": "review comment length ceiling stated",
+   "check": "contains",
+   "text": "≤ 500 words"
+  },
+  {
+   "id": "S11",
+   "description": "REVIEWERS: one attempt per candidate, then the next (no retry on timeout)",
+   "check": "regex",
+   "file": "REVIEWERS.md",
+   "pattern": "(?s)Rules: one attempt per candidate.*?goes to the next candidate without retry"
+  },
+  {
+   "id": "S12",
+   "description": "invariants: Seeded scope fixtures section with the seed-check script",
+   "check": "regex",
+   "file": "contributions/reference/invariants.md",
+   "pattern": "(?s)## Seeded scope fixtures.*?seed-check\\.php.*?moderation_state"
+  },
+  {
+   "id": "S13",
+   "description": "Call budget states per-phase caps and tier totals",
+   "check": "regex",
+   "pattern": "(?s)## Call budget.*?Phase 2 ≤ 20.*?Tier totals per review.*?small ≤ 50, medium ≤ 95, full ≤ 140 calls"
+  },
+  {
+   "id": "S14",
+   "description": "Setup starts the cold read from the runner and keeps it out of the plan",
+   "check": "regex",
+   "pattern": "(?s)\\*\\*Cold read\\*\\*.*?scripts/contrib/coldread\\.sh run.*?no plan, ledger, issue text or hypothesis"
+  },
+  {
+   "id": "S15",
+   "description": "Phase 1 triages cold-read candidates as zero-weight claims and records the ledger line",
+   "check": "regex",
+   "pattern": "(?s)\\*\\*Cold-read triage\\*\\*.*?zero weight.*?Ignore its severity labels.*?# Cold read"
+  },
+  {
+   "id": "S16",
+   "description": "ledger template has the cold-read line",
+   "check": "contains",
+   "file": "contributions/templates/LEDGER.md",
+   "text": "# Cold read (<date>)"
+  },
+  {
+   "id": "S17",
+   "description": "Phase 6 runs final-adversarial, then second-audit on Full tier, then confirmation",
+   "check": "regex",
+   "pattern": "(?s)\\*\\*Report\\.\\*\\*.*?`final-adversarial` role.*?Full tier, or on request: the `second-audit` role.*?`confirmation` role verifies every correction"
+  },
+  {
+   "id": "S18",
+   "description": "roster step passes the driver to the resolver",
+   "check": "contains",
+   "file": ".claude/skills/ai-contrib-review/SKILL.md",
+   "text": "--driver <fable|opus>"
+  },
+  {
+   "id": "S19",
+   "description": "Setup prints and records the driver line and never switches the model",
+   "check": "regex",
+   "pattern": "(?s)\\*\\*Driver line\\.\\*\\*.*?Driver: <id this session reports> · default for this tier: <id>.*?never switch the model"
+  },
+  {
+   "id": "S20",
+   "description": "roster has the driver default section",
+   "check": "contains",
+   "file": "REVIEWERS.md",
+   "text": "## Driver"
+  },
+  {
+   "id": "S21",
+   "description": "plan template carries the driver line",
+   "check": "contains",
+   "file": "contributions/templates/PLAN.md",
+   "text": "Driver: <id this session reports> · default for this tier: <id>"
+  }
+ ]
+}

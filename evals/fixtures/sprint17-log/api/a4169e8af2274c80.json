@@ -1,0 +1,79 @@
+{
+ "method": "GET",
+ "path": "/api/v4/users/70001/events",
+ "query": {
+  "after": "2026-08-30",
+  "per_page": "100"
+ },
+ "headers": {},
+ "status": 200,
+ "body": [
+  {
+   "project_id": 3,
+   "created_at": "2026-09-01T15:00:00Z",
+   "action_name": "opened",
+   "target_type": "Issue",
+   "target_iid": 9100003,
+   "target_title": "Label the sample selector"
+  },
+  {
+   "project_id": 2,
+   "created_at": "2026-09-01T15:00:00Z",
+   "action_name": "commented on",
+   "note": {
+    "id": 8100003,
+    "author": {
+     "username": "example",
+     "id": 70001
+    },
+    "body": "Verified after changing formats.",
+    "created_at": "2026-09-01T15:00:00Z",
+    "system": false,
+    "noteable_type": "Issue",
+    "noteable_iid": 9100002
+   }
+  },
+  {
+   "project_id": 2,
+   "created_at": "2026-09-01T15:00:00Z",
+   "action_name": "commented on",
+   "note": {
+    "id": 8100002,
+    "author": {
+     "username": "example",
+     "id": 70001
+    },
+    "body": "Reviewed cache invalidation.",
+    "created_at": "2026-09-01T15:00:00Z",
+    "system": false,
+    "noteable_type": "Issue",
+    "noteable_iid": 9100002
+   }
+  },
+  {
+   "project_id": 1,
+   "created_at": "2026-09-01T15:00:00Z",
+   "action_name": "opened",
+   "target_type": "MergeRequest",
+   "target_iid": 71001,
+   "target_title": "Sort sample tools by title"
+  },
+  {
+   "project_id": 1,
+   "created_at": "2026-09-01T15:00:00Z",
+   "action_name": "commented on",
+   "note": {
+    "id": 8100001,
+    "author": {
+     "username": "example",
+     "id": 70001
+    },
+    "body": "The sorting change is ready for review.",
+    "created_at": "2026-09-01T15:00:00Z",
+    "system": false,
+    "noteable_type": "Issue",
+    "noteable_iid": 9100001
+   }
+  }
+ ]
+}

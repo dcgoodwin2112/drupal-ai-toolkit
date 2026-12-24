@@ -1,0 +1,29 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fai/issues/9100003",
+ "query": {},
+ "headers": {},
+ "status": 200,
+ "body": {
+  "iid": 9100003,
+  "title": "Label the sample selector",
+  "project_id": 3,
+  "author": {
+   "username": "example",
+   "id": 70001
+  },
+  "references": {
+   "full": "project/ai#9100003"
+  },
+  "assignees": [],
+  "state": "opened",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "state::active"
+  ],
+  "updated_at": "2026-09-01T15:00:00Z",
+  "web_url": "https://git.drupalcode.org/project/ai/-/issues/9100003",
+  "description": "Exercise this change with EchoProvider."
+ }
+}

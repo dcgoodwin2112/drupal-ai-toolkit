@@ -1,0 +1,7 @@
+#!/bin/sh
+# Allow manual pushes from a separate terminal.
+if [ "${1:-}" != --check-url ] && [ -z "${CODEX_THREAD_ID:-}${CODEX_SESSION_ID:-}${CODEX_TOOL_CALL_ID:-}" ]; then
+    exit 0
+fi
+echo 'push-gate (Git): Hand all pushes to the user.' >&2
+exit 2

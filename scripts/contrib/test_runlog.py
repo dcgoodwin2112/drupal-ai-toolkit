@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Offline tests for runlog.py segmentation, counting and output. Run: python3 scripts/contrib/test_runlog.py"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import runlog  # noqa: E402
+
+SID = "11111111-2222-3333-4444-555555555555"
+_n = [0]
+
+
+def _uuid():
+    _n[0] += 1
+    return "u%04d" % _n[0]
+
+
+def _ts(i):
+    return "2026-09-08T10:%02d:00.000Z" % i
+
+
+def human(text, i=0):
+    return {"type": "user", "message": {"role": "user", "content": text}, "uuid": _uuid(), "timestamp": _ts(i), "sessionId": SID, "isSidechain": False}
+
+
+def meta(text="Base directory for this skill: x", i=0):
+    return dict(human(text, i), isMeta=True)
+
+
+def load(skill, i=0):
+    """The meta record Claude Code inserts on every skill invocation (verified 2026-09-04)."""
+    return meta("Base directory for this skill: /Users/x/Sites/repo/.claude/skills/" + skill, i)
+
+
+def compaction(i=0):
+    return dict(human("summary", i), isCompactSummary=True)
+
+
+def asst(content, req, skill=None, stop="tool_use", i=0, sidechain=False, msg_id=None):
+    return {"type": "assistant", "requestId": req, "attributionSkill": skill, "uuid": _uuid(), "timestamp": _ts(i), "sessionId": SID, "isSidechain": sidechain,
+            "message": {"id": msg_id or "msg_" + req, "role": "assistant", "content": content, "stop_reason": stop,
+                        "usage": {"input_tokens": 1, "output_tokens": 10, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 5}}}
+
+
+def tool(name, inp=None, req="r1", skill=None, i=0, sidechain=False):
+    return asst([{"type": "tool_use", "id": "t" + _uuid(), "name": name, "input": inp or {"command": "ls"}}], req, skill, i=i, sidechain=sidechain)
+
+
+def result(i=0):
+    return {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}]}, "uuid": _uuid(), "timestamp": _ts(i), "sessionId": SID, "isSidechain": False}
+
+
+def text(req, skill=None, stop="end_turn", i=0):
+    return asst([{"type": "text", "text": "done"}], req, skill, stop=stop, i=i)
+
+
+def skill_run(skill, n=3, req_prefix="r", start=1, stop="end_turn", invoke=True):
+    """n Bash calls attributed to the skill, then a final text; one requestId per call. invoke=False continues an invocation."""
+    recs = [load(skill, i=start)] if invoke else []
+    for k in range(n):
+        recs += [tool("Bash", req="%s%d" % (req_prefix, k), skill=skill, i=start + k), result(i=start + k)]
+    recs.append(text(req_prefix + "end", skill, stop=stop, i=start + n))
+    return recs
+
+
+def write(tmp, recs, name="s.jsonl", trailing=""):
+    p = Path(tmp) / name
+    p.write_text("".join(json.dumps(r) + "\n" for r in recs) + trailing)
+    return p
+
+
+def newest_path(out):
+    return sorted(f.relative_to(out) for f in out.rglob("*.json"))[0]
+
+
+class SegmentationTests(unittest.TestCase):
+    def runs_of(self, recs):
+        return [(r["skill"], r["interruptions"], r["truncated"], len([o for o in r["records"] if o.get("type") == "assistant"])) for r in runlog.runs(recs)]
+
+    def test_two_invocations_of_one_skill_are_two_runs(self):
+        recs = [human("radar")] + skill_run("ai-sprint-radar", start=1) + [human("unrelated", 10), text("x", i=10), human("radar again", 20)] + skill_run("ai-sprint-radar", req_prefix="q", start=20)
+        self.assertEqual([r[0] for r in self.runs_of(recs)], ["ai-sprint-radar", "ai-sprint-radar"])
+        self.assertEqual(len(runlog.runs(recs)), 2)
+
+    def test_two_skills_in_separate_segments(self):
+        recs = [human("a")] + skill_run("ai-contrib-log") + [human("b", 10)] + skill_run("ai-sprint-radar", req_prefix="q", start=10)
+        self.assertEqual([r[0] for r in self.runs_of(recs)], ["ai-contrib-log", "ai-sprint-radar"])
+        self.assertEqual([r[1] for r in self.runs_of(recs)], [0, 0])
+
+    def test_second_skill_marker_inside_one_segment_splits_without_interruption(self):
+        recs = [human("a")] + skill_run("ai-contrib-log", stop="tool_use") + skill_run("ai-sprint-radar", req_prefix="q", start=5)
+        out = self.runs_of(recs)
+        self.assertEqual([r[0] for r in out], ["ai-contrib-log", "ai-sprint-radar"])
+        self.assertEqual([r[1] for r in out], [0, 0])
+
+    def test_interruption_keeps_one_run(self):
+        recs = [human("a")] + skill_run("ai-contrib-review", stop="tool_use") + [human("no, use the roster", 5)] + skill_run("ai-contrib-review", req_prefix="q", start=5, invoke=False)
+        out = self.runs_of(recs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][1], 1)
+        self.assertIsNone(out[0][2])
+
+    def test_pause_for_input_then_continue_is_one_run(self):
+        # the log skill ends its turn to ask for hours; the answer continues the same invocation (no new load marker)
+        recs = [human("log it")] + skill_run("ai-contrib-log", stop="end_turn") + [human("2h", 5)] + skill_run("ai-contrib-log", req_prefix="q", start=5, invoke=False)
+        out = self.runs_of(recs)
+        self.assertEqual([(r[0], r[1]) for r in out], [("ai-contrib-log", 1)])
+
+    def test_two_completed_adjacent_invocations_are_two_runs(self):
+        recs = [human("log it")] + skill_run("ai-contrib-log") + [human("log again", 5)] + skill_run("ai-contrib-log", req_prefix="q", start=5)
+        out = self.runs_of(recs)
+        self.assertEqual([(r[0], r[1]) for r in out], [("ai-contrib-log", 0), ("ai-contrib-log", 0)])
+        recs = [human("log it")] + skill_run("ai-contrib-log", stop="tool_use") + skill_run("ai-contrib-log", req_prefix="q", start=5)  # re-invoked inside one segment
+        self.assertEqual(len(self.runs_of(recs)), 2)
+
+    def test_unattributed_segment_between_two_attributed_ones_ends_the_first(self):
+        recs = [human("a")] + skill_run("ai-contrib-log") + [human("chat", 5), text("c", i=5), human("b", 10)] + skill_run("ai-contrib-log", req_prefix="q", start=10)
+        self.assertEqual(len(self.runs_of(recs)), 2)
+
+    def test_skill_tool_use_fallback_when_attribution_is_absent(self):
+        recs = [human("a"), tool("Skill", {"skill": "ai-contrib-build"}, req="r0"), result(), tool("Bash", req="r1"), result(), tool("Bash", req="r2"), result(), text("r3")]
+        out = self.runs_of(recs)
+        self.assertEqual(out[0][0], "ai-contrib-build")
+
+    def test_skill_tool_then_its_load_marker_is_one_invocation(self):
+        # real shape (session 67e9d105, 2026-09-03): Skill tool use → tool result → meta load marker → the work
+        recs = [human("a"), tool("Skill", {"skill": "ai-contrib-log"}, req="r0"), result(), load("ai-contrib-log")] + skill_run("ai-contrib-log", invoke=False)
+        out = self.runs_of(recs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][3], 5)  # Skill + 3 Bash + final text
+
+    def test_reading_the_skill_file_is_a_load_marker(self):
+        # headless eval sessions load the skill with Read (no meta marker, no attribution): the baselined retro run had exactly this shape
+        recs = [human("a"), tool("Read", {"file_path": "/tmp/ws/.claude/skills/ai-sprint-retro/SKILL.md"}, req="r0"), result(),
+                tool("Bash", req="r1"), result(), tool("Bash", req="r2"), result(), text("r3")]
+        self.assertEqual(self.runs_of(recs)[0][0], "ai-sprint-retro")
+        recs = [human("a"), tool("Bash", {"command": "cat .claude/skills/ai-contrib-log/SKILL.md"}, req="r0"), result(), tool("Bash", req="r1"), result(), tool("Bash", req="r2"), result(), text("r3")]
+        self.assertEqual(self.runs_of(recs)[0][0], "ai-contrib-log")
+        recs = [human("a"), tool("Read", {"file_path": "/tmp/ws/.claude/skills/update-config/SKILL.md"}, req="r0"), result(), tool("Bash", req="r1"), result(), text("r3")]
+        self.assertEqual(self.runs_of(recs), [])  # untracked skill
+
+    def test_a_marker_inside_a_sidechain_does_not_split_a_paused_run(self):
+        recs = [human("a")] + skill_run("ai-contrib-log", stop="end_turn") + [human("2h", 5), dict(load("ai-contrib-log", 5), isSidechain=True)] + skill_run("ai-contrib-log", req_prefix="q", start=5, invoke=False)
+        self.assertEqual([(r[0], r[1]) for r in self.runs_of(recs)], [("ai-contrib-log", 1)])
+
+    def test_load_marker_without_attribution_still_opens_a_run(self):
+        recs = [human("a"), load("ai-sprint-retro"), tool("Bash", req="r1"), result(), tool("Bash", req="r2"), result(), tool("Bash", req="r3"), result(), text("r4")]
+        self.assertEqual(self.runs_of(recs)[0][0], "ai-sprint-retro")
+
+    def test_compaction_truncates(self):
+        recs = [human("a")] + skill_run("ai-sprint-radar", stop="tool_use") + [compaction(5), text("z", i=6)]
+        out = self.runs_of(recs)
+        self.assertEqual(out[0][2], "compaction")
+
+    def test_eof_without_final_message_is_truncated(self):
+        recs = [human("a")] + skill_run("ai-sprint-radar", stop="tool_use")
+        self.assertEqual(self.runs_of(recs)[0][2], "eof")
+        recs = [human("a")] + skill_run("ai-sprint-radar")
+        self.assertIsNone(self.runs_of(recs)[0][2])
+
+    def test_sidechain_records_are_counted_not_segmented(self):
+        recs = [human("a")] + skill_run("ai-sprint-radar", stop="tool_use") + [tool("Bash", req="side", skill="ai-contrib-log", sidechain=True)] + [text("end", "ai-sprint-radar")]
+        out = runlog.runs(recs)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(runlog.build_record(out[0], SID)["subagent_records"], 1)
+
+
+class RecordTests(unittest.TestCase):
+    def test_counts_turns_as_messages_minus_one_and_files_under_repo_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / "contributions").mkdir(); (root / "docs").mkdir()
+            inside, outside = str(root / "docs" / "a.md"), str(Path(tmp).parent / "elsewhere.md")
+            recs = [human("a"), tool("Bash", req="r1", skill="ai-contrib-log"), result(),
+                    asst([{"type": "tool_use", "id": "t1", "name": "Write", "input": {"file_path": inside}}], "r2", "ai-contrib-log"), result(),
+                    asst([{"type": "tool_use", "id": "t2", "name": "Edit", "input": {"file_path": outside}}], "r2", "ai-contrib-log"), result(),
+                    text("r3", "ai-contrib-log")]
+            run = runlog.runs(recs)[0]
+            rec = runlog.build_record(run, SID, root)
+            self.assertEqual(rec["turns"], 3)  # 3 tool-call records + 1 text record − 1 = num_turns; request ids are not the unit
+            self.assertEqual(rec["tool_calls"], {"Bash": 1, "Edit": 1, "Write": 1})
+            self.assertEqual(rec["files_written"], ["docs/a.md"])
+            self.assertEqual(rec["tokens"]["output"], 30)  # usage counted once per message id
+            self.assertEqual(rec["budget"]["observed"], 3)
+
+    def test_budget_breach_and_declared_from_skill_file(self):
+        self.assertEqual(runlog.declared_budget("ai-contrib-log"), 12)
+        self.assertEqual(runlog.declared_budget("ai-sprint-retro"), 35)  # the whole-retro total comes first in its budget text
+        for per_phase_only in ("ai-contrib-review", "ai-contrib-build", "ai-sprint-radar", "no-such-skill"):
+            self.assertIsNone(runlog.declared_budget(per_phase_only), per_phase_only)
+        recs = [human("a")] + skill_run("ai-contrib-log", n=13)
+        rec = runlog.build_record(runlog.runs(recs)[0], SID)
+        self.assertTrue(rec["budget"]["breach"])
+        rec = runlog.build_record(runlog.runs([human("a")] + skill_run("ai-contrib-review", n=40))[0], SID)
+        self.assertEqual(rec["budget"], {"declared": None, "observed": 40, "breach": False})
+
+    def test_sprint_dir_from_header_then_formula(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / "contributions").mkdir()
+            (root / "contributions" / "2026-sprint-17.md").write_text("# 2026Sprint17 — 2026-08-24 → 2026-09-06\n")
+            import datetime as dt
+            self.assertEqual(runlog.sprint_dir(dt.date(2026, 9, 1), root), "2026-sprint-17")
+            self.assertEqual(runlog.sprint_dir(dt.date(2026, 9, 8), root), "2026-sprint-18")
+            self.assertEqual(runlog.sprint_dir(dt.date(2025, 9, 8), root), "unknown-sprint")
+            # A four-week sprint shifts every later window; count from the newest header, not the January anchor.
+            (root / "contributions" / "2026-sprint-19.md").write_text("# 2026Sprint19 — 2026-09-21 → 2026-10-18\n")
+            self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 1), root), "2026-sprint-20")
+            self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 2), root), "2026-sprint-21")
+            self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 16), root), "2026-sprint-22")
+
+    def test_encoding_matches_claude_project_dir(self):
+        self.assertEqual(runlog.encode_path("/Users/sample/Sites/toolkit"), "-Users-sample-Sites-toolkit")
+        self.assertEqual(runlog.encode_path("/private/var/T/eval-x_y.z"), "-private-var-T-eval-x-y-z")
+        self.assertTrue(str(runlog.transcript_dir("/a/b")).endswith("/.claude/projects/-a-b"))
+
+
+class ExtractTests(unittest.TestCase):
+    def test_extract_is_idempotent_and_atomic_while_the_file_grows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            recs = [human("a")] + skill_run("ai-sprint-radar", stop="tool_use")
+            p = write(tmp, recs, trailing='{"type": "assistant", "partial')
+            first = runlog.extract(p, out)
+            self.assertEqual(len(first), 1)
+            self.assertEqual(json.loads(first[0].read_text())["truncated"], "eof")
+            self.assertTrue(first[0].parent.name.endswith("sprint-18"))
+            write(tmp, recs + [text("end", "ai-sprint-radar", i=9)])
+            second = runlog.extract(p, out)
+            self.assertEqual(first, second)
+            self.assertIsNone(json.loads(second[0].read_text())["truncated"])
+            self.assertEqual([f.name for f in out.rglob("*.json") if f.is_file()], [first[0].name])  # no temp file left
+            self.assertEqual([f.name for f in out.rglob("*.tmp")], [])
+
+    def test_an_older_snapshot_never_overwrites_a_newer_record_and_concurrent_writers_agree(self):
+        import shutil
+        import threading
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            recs = [human("a")] + skill_run("ai-sprint-radar", stop="tool_use")
+            old = write(tmp, recs, name="old.jsonl")
+            new = write(tmp, recs + [text("end", "ai-sprint-radar", i=9)], name="new.jsonl")
+            newest = json.loads(runlog.extract(new, out)[0].read_text())
+            self.assertIsNone(newest["truncated"])
+            self.assertEqual(runlog.extract(old, out), [])  # the hook fired on an earlier snapshot after scan already saw the complete run: nothing written
+            self.assertEqual(json.loads(runlog.extract(new, out)[0].read_text()), newest)
+            self.assertIsNone(json.loads((out / newest_path(out)).read_text())["truncated"])
+            shutil.rmtree(out)
+            errors = []
+
+            def worker(p):
+                try:
+                    runlog.extract(p, out)
+                except Exception as ex:  # noqa: BLE001
+                    errors.append(ex)
+            threads = [threading.Thread(target=worker, args=(p,)) for p in (new, old, new, old)]
+            [t.start() for t in threads]; [t.join() for t in threads]
+            self.assertEqual(errors, [])
+            files = [f for f in out.rglob("*.json")]
+            self.assertEqual(len(files), 1)
+            self.assertIsNone(json.loads(files[0].read_text())["truncated"])
+
+    def test_short_runs_are_dropped_and_records_hold_no_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            p = write(tmp, [human("secret prompt")] + skill_run("ai-contrib-log", n=2))
+            self.assertEqual(runlog.extract(p, out), [])
+            p = write(tmp, [human("secret prompt")] + skill_run("ai-contrib-log", n=3), name="t.jsonl")
+            rec = json.loads(runlog.extract(p, out)[0].read_text())
+            self.assertEqual(set(rec), {"run_id", "skill", "started", "ended", "truncated", "turns", "tool_calls", "subagent_records", "files_written", "items_touched", "tokens", "interruptions", "budget",
+                                        "model", "models", "model_switches", "fallbacks", "first_fallback", "effort", "tokens_by_model", "subagents", "cost_usd_nominal"})
+            self.assertEqual((rec["model"], rec["models"], rec["effort"], rec["subagents"], rec["cost_usd_nominal"]), (None, {}, {}, [], None))  # a transcript without the model fields degrades to empty, cost unknown
+            self.assertNotIn(SID, json.dumps(rec)); self.assertNotIn("secret", json.dumps(rec))
+
+    def test_summarize_rows_and_baseline_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            self.assertIn("0 run records", runlog.summarize(18, out))
+            write(tmp, [human("a")] + skill_run("ai-sprint-radar", n=4))
+            runlog.extract(Path(tmp) / "s.jsonl", out)
+            s = runlog.summarize(18, out)
+            self.assertIn("records\t1\tin_progress\t0", s)
+            self.assertRegex(s, r"ai-sprint-radar\t1\t4\t\d")  # 4 tool calls + the final message − 1 = 4 turns (num_turns); eval median from baselines/claude.json
+            write(tmp, [human("b")] + skill_run("ai-contrib-log", n=6, stop="tool_use"), name="live.jsonl")  # a run still writing
+            runlog.extract(Path(tmp) / "live.jsonl", out)
+            s = runlog.summarize(18, out)
+            self.assertIn("records\t2\tin_progress\t1", s)
+            self.assertNotRegex(s, r"(?m)^ai-contrib-log\t")  # listed as a row, excluded from the per-skill medians
+            self.assertRegex(s, r"(?m)\tai-contrib-log\t.*\teof\t-\t-\t0$")
+
+    def test_hook_swallows_errors(self):
+        import io
+        sys.stdin = io.StringIO('{"transcript_path": "/nonexistent"}')
+        self.assertEqual(runlog.hook_main(), 0)
+        sys.stdin = io.StringIO("not json")
+        self.assertEqual(runlog.hook_main(), 0)
+        sys.stdin = sys.__stdin__
+
+
+class ByItemTests(unittest.TestCase):
+    def _rec(self, run_id, skill, files, turns, calls, started, ended, tin=100, tout=10):
+        return {"run_id": run_id, "skill": skill, "started": started, "ended": ended, "truncated": None, "turns": turns,
+                "tool_calls": {"Bash": calls}, "subagent_records": 0, "files_written": files,
+                "tokens": {"input": tin, "output": tout, "cache_read": 5, "cache_write": 1}, "interruptions": 0,
+                "budget": {"declared": None, "observed": calls, "breach": False}}
+
+    def test_runs_joined_by_review_dir_and_unattributed_listed(self):
+        recs = [
+            self._rec("a", "ai-contrib-review", ["contributions/issues/9100007/PLAN.md"], 50, 39, "2026-09-08T17:45:00.000Z", "2026-09-08T19:15:00.000Z"),
+            self._rec("b", "ai-contrib-review", ["contributions/issues/9100007/LEDGER.md", "contributions/issues/9100007/scripts/seed.php"], 22, 20, "2026-09-09T03:45:00.000Z", "2026-09-09T04:15:00.000Z"),
+            self._rec("c", "ai-contrib-log", ["contributions/2026-sprint-18.md"], 8, 7, "2026-09-09T04:20:00.000Z", "2026-09-09T04:30:00.000Z"),
+            self._rec("d", "ai-contrib-review", ["contributions/issues/9100008/GOAL.md"], 4, 3, "2026-09-07T10:00:00.000Z", "2026-09-07T10:10:00.000Z"),
+        ]
+        s = runlog.by_item(recs)
+        self.assertIn("item\truns\tskills\tturns\ttool_calls", s)
+        self.assertRegex(s, r"(?m)^9100007\t2\tai-contrib-review\t72\t59\t200\t20\t10\t10\.5\t2026-09-08T17:45\t2026-09-09T04:15\t-\t0\t-$")  # records older than the model fields: no model, no cost
+        self.assertRegex(s, r"(?m)^9100008\t1\t")
+        self.assertRegex(s, r"(?m)^\(unattributed\)\t1\tai-contrib-log\t8\t7\t")
+        self.assertLess(s.index("9100008"), s.index("9100007"))  # ordered by first run
+        recs[2]["items_touched"] = {"9100007": 4, "9100008": 1}  # a log run that mostly edited this review dir, read another once
+        self.assertRegex(runlog.by_item(recs), r"(?m)^9100007\t3\tai-contrib-log,ai-contrib-review\t80\t66\t")
+        self.assertRegex(runlog.by_item(recs), r"(?m)^9100008\t1\t")  # the passing mention did not add a run there
+        self.assertEqual(runlog.dominant_items({"items_touched": {"7": 2, "9": 2}}), ["7", "9"])  # ties share
+        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/issues/5/x.md"]}), ["5"])
+        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/reviews/5/x.md"]}), ["5"])
+
+    def test_summarize_by_item_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"; d = out / "2026-sprint-18"; d.mkdir(parents=True)
+            (d / "a.json").write_text(json.dumps(self._rec("a", "ai-contrib-review", ["contributions/issues/1/PLAN.md"], 3, 3, "2026-09-08T10:00:00.000Z", "2026-09-08T10:30:00.000Z")))
+            s = runlog.summarize(18, out, items=True)
+            self.assertRegex(s, r"(?m)^1\t1\tai-contrib-review\t3\t3\t")
+            self.assertIn("0 run records", runlog.summarize(19, out, items=True))
+
+
+def with_model(recs, model, effort="high", requested=None):
+    """Stamp assistant records the way Claude Code does: served model on the message, effort and requested model beside it."""
+    for o in recs:
+        if o.get("type") == "assistant":
+            o["message"]["model"] = model; o["effort"] = effort
+            if requested:
+                o["requestedModel"] = requested
+    return recs
+
+
+class ModelTests(unittest.TestCase):
+    def record(self, recs, tmp, subagents=None):
+        p = write(tmp, recs)
+        for name, (meta_json, sub_recs) in (subagents or {}).items():
+            d = Path(tmp) / "s" / "subagents"; d.mkdir(parents=True, exist_ok=True)
+            (d / (name + ".jsonl")).write_text("".join(json.dumps(r) + "\n" for r in sub_recs))
+            (d / (name + ".meta.json")).write_text(json.dumps(meta_json))
+        return json.loads(runlog.extract(p, Path(tmp) / "runs")[0].read_text())
+
+    def test_single_model_run_records_model_effort_tokens_and_cost(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = self.record([human("go")] + with_model(skill_run("ai-contrib-review", n=3), "claude-opus-5-5"), tmp)
+            self.assertEqual((rec["model"], rec["models"], rec["effort"]), ("claude-opus-5-5", {"claude-opus-5-5": 4}, {"high": 4}))
+            self.assertEqual((rec["model_switches"], rec["fallbacks"], rec["first_fallback"]), (0, 0, None))
+            self.assertEqual(rec["tokens_by_model"], {"claude-opus-5-5": {"input": 4, "output": 40, "cache_read": 400, "cache_write": 20}})
+            self.assertEqual(rec["tokens_by_model"]["claude-opus-5-5"], rec["tokens"])
+            # 4 in x $4 + 40 out x $20 + 400 cache read x $0.20 + 20 cache write x $5, per MTok
+            self.assertEqual(rec["cost_usd_nominal"], round((4 * 4 + 40 * 20 + 400 * 0.20 + 20 * 5) / 1e6, 2))
+
+    def test_one_reply_split_over_content_block_records_counts_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = skill_run("ai-contrib-review", n=3)
+            dup = json.loads(json.dumps(run[1])); dup["uuid"] = "dup"  # a second record of the same message id
+            rec = self.record([human("go")] + with_model(run[:2] + [dup] + run[2:], "claude-fable-5-2", "medium"), tmp)
+            self.assertEqual((rec["models"], rec["effort"]), ({"claude-fable-5-2": 4}, {"medium": 4}))
+
+    def test_model_change_and_mixed_effort_are_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = with_model(skill_run("ai-contrib-review", n=3, stop="tool_use"), "claude-fable-5-2", "medium")
+            b = with_model(skill_run("ai-contrib-review", n=2, req_prefix="q", start=5, invoke=False), "claude-opus-5-5")
+            rec = self.record([human("go")] + a + b, tmp)
+            self.assertEqual((rec["model"], rec["model_switches"]), ("claude-fable-5-2", 1))
+            self.assertEqual(rec["models"], {"claude-fable-5-2": 4, "claude-opus-5-5": 3})
+            self.assertEqual(rec["effort"], {"medium": 4, "high": 3})
+            self.assertEqual(runlog.effort_label(rec), "medium+high")
+            self.assertEqual(len(runlog.drift(rec)), 2)  # the model change and the effort below high
+            self.assertEqual(runlog.drift(dict(rec, skill="ai-contrib-log")), [])  # only review and build runs warn
+
+    def test_requested_model_mismatch_is_a_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = with_model(skill_run("ai-contrib-review", n=3), "claude-fable-5-2", requested="claude-fable-5-2")
+            run[3]["message"]["model"] = "claude-opus-4-8"  # second tool call served by the fallback model
+            rec = self.record([human("go")] + run, tmp)
+            self.assertEqual(rec["fallbacks"], 1)
+            self.assertEqual((rec["first_fallback"]["requested"], rec["first_fallback"]["served"]), ("claude-fable-5-2", "claude-opus-4-8"))
+            self.assertIsNone(rec["cost_usd_nominal"])  # no price for claude-opus-4-8: unknown, not zero
+            self.assertIn("served by claude-opus-4-8 instead of claude-fable-5-2", runlog.drift(rec)[0])
+
+    def test_subagents_attach_by_spawning_tool_use_then_by_time_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = with_model(skill_run("ai-contrib-review", n=3), "claude-fable-5-2")
+            spawn_id = run[1]["message"]["content"][0]["id"]
+            sub = lambda i: with_model([tool("Read", req="s%d" % i, i=i, sidechain=True), asst([{"type": "text", "text": "x"}], "s%de" % i, i=i, sidechain=True)], "claude-opus-5-5")
+            rec = self.record([human("go")] + run, tmp, {
+                "agent-a1": ({"agentType": "general-purpose", "toolUseId": spawn_id, "model": "opus"}, sub(50)),   # spawned by this run, outside its window
+                "agent-a2": ({"agentType": "Explore", "toolUseId": "toolu_nested"}, sub(2)),                         # spawned by a subagent, inside the window
+                "agent-a3": ({"agentType": "general-purpose", "toolUseId": "toolu_other"}, sub(40)),                 # another run's subagent
+            })
+            self.assertEqual([(a["agent_type"], a["model"], a["replies"]) for a in rec["subagents"]], [("general-purpose", "claude-opus-5-5", 2), ("Explore", "claude-opus-5-5", 2)])
+            self.assertEqual(rec["subagents"][0]["tokens"], {"input": 2, "output": 20, "cache_read": 200, "cache_write": 10})
+            self.assertNotIn("tool_use_id", rec["subagents"][0])
+            self.assertEqual(rec["subagent_records"], 0)  # the old in-transcript count stays as it was
+
+    def test_item_records_follow_the_review_dir_without_a_skill_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rd = lambda iid, req, i: tool("Read", {"file_path": "/x/contributions/issues/%s/LEDGER.md" % iid}, req=req, i=i)
+            spawn = tool("Agent", {"prompt": "audit"}, req="a3", i=3)
+            recs = [human("review 111")] + with_model([rd("111", "a1", 1), tool("Bash", req="a2", i=2), spawn], "claude-fable-5-2", "medium") \
+                + with_model([tool("Bash", req="x1", skill="ai-sprint-radar", i=4)], "claude-fable-5-2", "medium") \
+                + with_model([tool("Bash", req="x2", i=5)], "claude-fable-5-2", "medium") \
+                + with_model([rd("222", "b1", 6), tool("Bash", req="b2", i=7)], "claude-opus-5-5")
+            sub_recs = with_model([tool("Read", req="s1", i=3, sidechain=True)], "claude-opus-5-5")
+            p = write(tmp, recs)
+            d = Path(tmp) / "s" / "subagents"; d.mkdir(parents=True)
+            (d / "agent-a1.jsonl").write_text(json.dumps(sub_recs[0]) + "\n")
+            (d / "agent-a1.meta.json").write_text(json.dumps({"agentType": "general-purpose", "toolUseId": spawn["message"]["content"][0]["id"]}))
+            out = Path(tmp) / "runs"
+            self.assertEqual([json.loads(f.read_text())["skill"] for f in runlog.extract(p, out)], ["ai-sprint-radar"])  # no review skill run in this session
+            recs_out = {r["item"]: r for r in (json.loads(f.read_text()) for f in out.rglob("items/*.json"))}
+            self.assertEqual(sorted(recs_out), ["111", "222"])
+            self.assertEqual((recs_out["111"]["models"], recs_out["111"]["effort"]), ({"claude-fable-5-2": 3}, {"medium": 3}))  # the radar reply and the one after it are left out
+            self.assertEqual([a["model"] for a in recs_out["111"]["subagents"]], ["claude-opus-5-5"])
+            self.assertEqual((recs_out["222"]["model"], recs_out["222"]["subagents"]), ("claude-opus-5-5", []))
+            self.assertNotIn(SID, json.dumps(recs_out))
+            s = runlog.drivers(18, out)
+            self.assertRegex(s, r"(?m)^111\tclaude-fable-5-2\tclaude-fable-5-2 x3\tmedium\t1\t30\t300\tclaude-opus-5-5 x1\t0\t")
+            self.assertRegex(s, r"(?m)^222\tclaude-opus-5-5\t")
+            self.assertIn("0 item records", runlog.drivers(19, out))
+            self.assertIn("records\t1\t", runlog.summarize(18, out))  # item records never enter the run summaries
+
+    def test_by_model_table_and_summary_columns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            write(tmp, [human("a")] + with_model(skill_run("ai-contrib-review", n=4), "claude-fable-5-2", "medium"), name="a.jsonl")
+            write(tmp, [human("b")] + with_model(skill_run("ai-contrib-review", n=6), "claude-opus-5-5"), name="b.jsonl")
+            for n in ("a.jsonl", "b.jsonl"):
+                runlog.extract(Path(tmp) / n, out)
+            s = runlog.summarize(18, out, models=True)
+            self.assertRegex(s, r"(?m)^ai-contrib-review\tclaude-fable-5-2\tmedium\t1\t4\t50\t500\t0\t0\t0\t0\.00$")
+            self.assertRegex(s, r"(?m)^ai-contrib-review\tclaude-opus-5-5\thigh\t1\t6\t")
+            self.assertRegex(runlog.summarize(18, out), r"(?m)\tclaude-fable-5-2\tmedium\t0$")
+            self.assertRegex(runlog.summarize(18, out, items=False), r"model\teffort\tfallbacks")
+
+    def test_hook_warns_once_per_run_and_reason(self):
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs"
+            p = write(tmp, [human("go")] + with_model(skill_run("ai-contrib-review", n=3), "claude-fable-5-2", "medium"))
+            def fire():
+                sys.stdin, sys.stdout, buf = io.StringIO(json.dumps({"transcript_path": str(p)})), io.StringIO(), None
+                try:
+                    runlog.hook_main(out); buf = sys.stdout.getvalue()
+                finally:
+                    sys.stdin, sys.stdout = sys.__stdin__, sys.__stdout__
+                return buf
+            first = fire()
+            self.assertIn("effort medium, not high", json.loads(first)["systemMessage"])
+            self.assertEqual(fire(), "")  # the same run and reason does not warn on the next Stop
+            quiet = write(tmp, [human("go")] + with_model(skill_run("ai-contrib-review", n=3, req_prefix="q"), "claude-fable-5-2"), name="q.jsonl")
+            p = quiet
+            self.assertEqual(fire(), "")  # high effort, one model: nothing to say
+
+
+if __name__ == "__main__":
+    unittest.main()

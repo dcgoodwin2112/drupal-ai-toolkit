@@ -1,0 +1,12 @@
+{
+ "method": "GET",
+ "path": "/api/v4/groups/project/issues",
+ "query": {
+  "state": "opened",
+  "labels": "ai::outside",
+  "per_page": "100"
+ },
+ "headers": {},
+ "status": 200,
+ "body": []
+}
