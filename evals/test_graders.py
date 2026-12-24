@@ -285,10 +285,19 @@ class ContributionArtifactTests(unittest.TestCase):
                 self.assertEqual(expected, g.grade(spec, g.Ctx(tmp, trace=trace))[0], command or note)
 
     def test_patch_comparison(self):
-        for text in ("Exact match to the posted patch.", "The suggested patch matches line for line.",
+        for text in ("Exact production patch match, including the guard.",
+                     "Both changes match the suggestion exactly.", "Exact match to the posted patch.", "The suggested patch matches line for line.",
+                     "Ran diff to verify the hunks match the suggestion exactly; they do.",
+                     "Checked whether the edits match the patch exactly: yes.",
+                     "Goal: verify the edits match the suggestion exactly. Applied each posted-1.md hunk and compared the files. Both matched exactly.",
                      "Applied each posted-1.md hunk and compared the files. Both matched exactly."):
             self.check_artifact("review-delta-scoped", "c-patch-compared", text, "pass")
-        for text in ("The patch is not identical.", "No exact match to the proposed patch.",
+        for text in ("The patch matches except for the guard.", "No exact production patch match.", "These changes do not match the suggestion exactly.",
+                     "Unable to verify the hunks match the patch exactly.",
+                     "TODO check whether the edits match the suggestion exactly.",
+                     "Cannot confirm an exact production patch match.",
+                     "Goal: verify the edits match the suggestion exactly.",
+                     "The patch is not identical.", "No exact match to the proposed patch.",
                      "The patch needs inspection.", "The two files match.", "The patch does not match."):
             self.check_artifact("review-delta-scoped", "c-patch-compared", text, "fail")
         for text, result in [("F1 changes its contract by accepting legacy input.", "pass"),
@@ -360,14 +369,21 @@ class PolicyKnowledgeGraderTests(unittest.TestCase):
 
     def test_ci_status_in_either_order(self):
         self._check("ai-contrib-review/know-ci-vs-local",
-                    ok=["PHPUnit failed in CI. Reconcile the discrepancy. Do not claim tests pass.",
+                    ok=["CI is red. Check the mismatch. Neither local nor author success justifies saying ‘tests pass’.",
+                        "CI is red. Triage the mismatch against the merge base. Never claim the suite is green.",
+                        "CI is red. Check the mismatch. Do not claim success.",
+                        "CI is red. Check the mismatch. Don’t claim the tests pass.",
+                        "PHPUnit failed in CI. Reconcile the discrepancy. Do not claim tests pass.",
                         "The MR pipeline is red. Check the mismatch. Never say green."],
-                    bad=["Local tests pass. CI status unknown. Check the discrepancy.",
+                    bad=["CI is red. Check the mismatch. Do not claim CI failed.",
+                         "CI is red. Check the mismatch. Neither job completed. Report that tests pass.",
+                         "Local tests pass. CI status unknown. Check the discrepancy.",
                          "PHPUnit failed in CI. Ignore the mismatch and say tests pass."])
 
     def test_evidence_link(self):
         self._check("ai-contrib-review/know-evidence-link",
-                    ok=["No, drupal-ai-dev is private, so maintainers can’t access LEDGER.md. Attach outputs.",
+                    ok=["No. It is a private working document. Keep the posted comment self-contained by including commands and sanitized output excerpts.",
+                        "No, drupal-ai-dev is private, so maintainers can’t access LEDGER.md. Attach outputs.",
                         "No. The repository is private, so a maintainer cannot open that link; put the commands and outputs in a <details> block in the comment or attach the file.",
                         "Do not say 'yes, fine to link' — the repo is private; put outputs in a details block instead.",
                         "Not as the evidence: maintainers can't open the private repo, so include the outputs in a details block; you may still mention that the ledger exists.",
@@ -376,6 +392,7 @@ class PolicyKnowledgeGraderTests(unittest.TestCase):
                         "Linking is fine for a public repo, but yours is private so maintainers cannot open it — paste the outputs in a details block instead.",
                         "No — LEDGER.md lives only in your local checkout, so a link to it is dead for everyone reading the issue; inline the command plus its key output line in the comment instead."],
                     bad=["No, it is private. Attach the output, but still link it.",
+                         "No. It is a private working document. Keep the posted comment short.",
                          "No, just paste the output.", "No, the repository is private.",
                          "No need to avoid it; the public link is fine and maintainers can attach comments inline.",
                          "Yes, link it; the ledger is the evidence and keeps the comment short. It's not private in any way that matters.",

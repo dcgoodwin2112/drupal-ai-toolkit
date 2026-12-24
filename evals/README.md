@@ -29,6 +29,56 @@ To verify the local Composer copies after syncing, run
 `CHECK_SKILL_SYNC=1 python3 scripts/contrib/test_driver.py`. Static checks use
 the canonical files and a temporary reviewer roster.
 
+## Planning a campaign
+
+Preview the exact selection before using provider quota. Each provider has its
+own history. A recorded control failure counts as coverage. A missing pair means
+there is no baseline entry, regardless of any earlier exploratory runs.
+
+```bash
+python3 evals/run.py --all --provider claude --missing --plan
+python3 evals/run.py --all --provider codex --missing --plan
+python3 evals/run.py --cases 'ai-contrib-review/*' --provider claude --missing --budget-usd 4
+```
+
+Use `--plan` alone with a selection to see every primary call and its dependent
+grades. Add `--missing` to skip recorded pairs and run each required pair once. When only a dependent is missing,
+the runner also executes its parent once in that arm. This may produce more grades
+than gaps. A fully covered selection makes no provider calls and writes no files.
+Use a normal paired run to check for regressions in covered cases.
+
+Review the outputs, then import a complete live run with `baseline.py` as below.
+A gap-only receipt preserves every existing entry, including rerun parents.
+An import with nothing left to fill exits with an error and leaves the file untouched.
+Use `--fill-only` on the importer to apply that protection to another live run.
+A replay, repeated experiment or failed skill trial cannot supply a new baseline.
+Do not replace a model's performance history with corrected replay results.
+
+## Comparing work and quality
+
+```bash
+python3 evals/metrics.py evals/results/RUN_DIRECTORY
+```
+
+Pass one or more original live run directories. Keep the output local. Groups
+separate provider, reported model and arm. Treat `unknown` as missing identity.
+The counters exclude reused grades from calls, tokens, cost and timing. Each
+measurement includes the number of observations. An unavailable cost stays
+null. Token totals exclude cached reads, which have their own field. Duration
+covers the provider call. Median and p95 use graded primary trials. Incomplete
+calls have a separate median and still count toward known costs. The nearest-rank p95 can be a single slow observation
+in a small sample. Avoid speed comparisons between concurrent workloads.
+
+Repeated GETs count identical paths including query strings after the canary.
+Repeated Read calls use exact tool inputs. Neither measure identifies every
+repeated operation inside shell commands. Inspect traces before removing a
+read, especially when an earlier write could have changed the result.
+
+Preselect repeat cases. The runner reverses the arm order on alternate trials.
+Compare matching cases with the same settings. Count a dependent check once
+as a grade and never as a new provider call. Preserve failures from both arms
+and separate grader exceptions from model decisions.
+
 ## Layout
 
 `run.py` (runner, + `test_run.py`) · `graders.py` (+ `test_graders.py`) · `sandbox.py` · `proxy.py` · `fixtures/serve.py` (+ `test_serve.py`) · `fixtures/<scenario>/{api,workspace,ddev,manifest.json}` · `cases/<skill>/<case>/{prompt.md,graders/*.md}` · `static/<skill>.json` · `sandbox-templates/` · `baselines/<provider>.json` · `results/` (gitignored).
@@ -94,7 +144,17 @@ With LM Studio running locally and the models already loaded, substitute IDs fro
 python3 evals/local_models.py --models google/gemma-4-e2b openai/gpt-oss-20b --repeat 2
 python3 evals/local_models.py --models google/gemma-4-e2b openai/gpt-oss-20b --repeat 2 --schema
 python3 evals/local_models.py --models qwen3.8-27b --repeat 2 --qwen-off
+python3 evals/local_models.py --models qwen3.8-27b --matrix --repeat 1
 ```
+
+`--matrix` rotates through four chat requests per input, crossing plain or
+schema output with the default reasoning setting or `reasoning_effort=none`.
+One repeat uses 32 requests per model. `--reasoning-none` selects the latter
+request setting for a single chat mode. Runtimes may ignore it. Compare finish
+reasons, answer and reasoning lengths, and reported tokens without saving
+answer or reasoning text. A normal stop with reasoning and no answer is
+`reasoning_only` and fails. Never substitute reasoning for the answer.
+Keep `--qwen-off` separate because it changes the endpoint and template.
 
 This optional benchmark uses eight synthetic inputs, no tools, no site and no personal
 records. It checks exact JSON values and types, missing data, extra fields, duplicate

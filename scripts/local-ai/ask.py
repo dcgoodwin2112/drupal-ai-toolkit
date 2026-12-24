@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Utility text work on a local model (LM Studio): summaries, lint explanations, commit drafts.
 
-  ask.sh <task> [--model ID] [--thinking off|low|medium|xhigh] [--max-tokens N] [file ...]
+  ask.sh <task> [--model ID] [--chat | --thinking off|low|medium|xhigh] [--max-tokens N] [file ...]
   ask.sh --prompt '<instruction>' [file ...]
 
 Tasks: thread (issue or MR thread), trace (agent or eval transcript), lint (phpcs/phpstan/cspell
@@ -10,7 +10,7 @@ stdout; one stamp line (model, thinking, seconds, tokens) goes to stderr.
 
 thread: state, head commit and pipeline are copied from the input's `issue`, `mr` and `pipeline`
 lines (scripts/contrib/context.sh output) and printed above the digest; the model is told not to
-restate them and to attribute every claim. Input over CHUNK_CHARS is digested note by note in
+restate them and to attribute every claim. Input over CHUNK_BYTES is digested note by note in
 parts, then merged.
 
 Exit: 0 answer printed · 2 usage · 3 model not loaded or server unreachable · 4 input over the
@@ -31,8 +31,7 @@ import urllib.request
 BASE_URL = os.environ.get("LOCAL_BASE_URL", "http://127.0.0.1:1234").rstrip("/")
 LMS = os.environ.get("LMS_BIN") or os.path.expanduser("~/.lmstudio/bin/lms")
 DEFAULT_MODEL = "qwen3.8-27b"
-# Rendered here and sent to /v1/completions: LM Studio's MLX engine passes no reasoning setting
-# into the chat template, so /v1/chat/completions always thinks at xhigh for these models.
+# Only the named profile uses our completion template for explicit reasoning control.
 QWEN_THINKING = {"qwen3.8-27b"}
 # Chat-completions fields that turn reasoning off where a request field can (local-models.md: Flash-Next).
 CHAT_OFF = {"qwen3.8-flash-next": {"reasoning_effort": "none"}}
@@ -42,7 +41,7 @@ EFFORT = {
     "low": "Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.",
 }
 MAX_INPUT_CHARS = 150_000  # about 45k tokens: leaves room in a 64k context for the answer
-CHUNK_CHARS = 110_000      # thread only: about 30k tokens per part
+CHUNK_BYTES = 110_000      # thread only: about 30k tokens per part
 MAX_THREAD_CHARS = 600_000
 HEAD_CHARS = 20_000        # issue description kept for the merge call
 RULES = ("Use only what the input states. Quote identifiers, numbers, file names and error codes exactly. "
@@ -94,17 +93,23 @@ def script_facts(text):
 
 
 def split_thread(text, size):
-    """(head, parts): text before the first note, then notes packed into parts of at most `size` characters."""
+    """(head, parts): text before the first note, then notes packed into parts within a UTF-8 byte budget."""
     marker = "\nnote\t" if "\nnote\t" in text else "\n\n"
     pieces = text.split(marker)
-    head, parts, cur = pieces[0], [], ""
+    head, parts, cur, used = pieces[0], [], [], 0
     for piece in pieces[1:]:
-        piece = marker.lstrip("\n") + piece
-        if cur and len(cur) + len(piece) > size:
-            parts.append(cur)
-            cur = ""
-        cur += piece + "\n"
-    return head, parts + ([cur] if cur else [])
+        piece = marker.lstrip("\n") + piece + "\n"
+        n = len(piece.encode())
+        if n > size:
+            raise OverflowError("a single note exceeds the active context. Split the input and retry")
+        if cur and used + n > min(size, CHUNK_BYTES):
+            parts.append("".join(cur))
+            cur, used = [], 0
+        cur.append(piece)
+        used += n
+    if cur:
+        parts.append("".join(cur))
+    return head, parts
 
 
 def loaded_models():
@@ -134,18 +139,22 @@ def post(path, body, timeout):
         return json.load(res)
 
 
-def ask(model, system, user, thinking, max_tokens, timeout=600):
+def ask(model, system, user, thinking, max_tokens, timeout=600, *, chat=False):
     """Returns (answer or None, usage dict)."""
-    if model in QWEN_THINKING:
+    if model in QWEN_THINKING and not chat:
         data = post("/v1/completions", {"model": model, "prompt": render_qwen(system, user, thinking), "temperature": 0,
                                         "max_tokens": max_tokens, "stop": ["<|im_end|>"]}, timeout)
         answer = answer_after_thinking(data["choices"][0].get("text") or "", thinking)
     else:
         data = post("/v1/chat/completions", {"model": model, "temperature": 0, "max_tokens": max_tokens,
                                              "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                                             **(CHAT_OFF.get(model, {}) if thinking == "off" else {})}, timeout)
+                                             **(CHAT_OFF.get(model, {}) if thinking == "off" and not chat else {})}, timeout)
         answer = data["choices"][0]["message"].get("content")
-    if data["choices"][0].get("finish_reason") == "length":
+        if not isinstance(answer, str) or "<think>" in answer.lower() or "</think>" in answer.lower():
+            answer = None
+    if data.get("model") != model:
+        raise ValueError("unexpected or missing served model identifier")
+    if data["choices"][0].get("finish_reason") != "stop":
         return None, data.get("usage") or {}
     return (answer.strip() if answer and answer.strip() else None), data.get("usage") or {}
 
@@ -155,9 +164,14 @@ def main(argv=None):
     ap.add_argument("args", nargs="*", metavar="task|file")
     ap.add_argument("--prompt")
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--thinking", choices=LEVELS, default="off")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--thinking", choices=LEVELS)
+    mode.add_argument("--chat", action="store_true", help="use chat with server-default reasoning")
     ap.add_argument("--max-tokens", type=int, default=1200)
     args = ap.parse_intermixed_args(argv)
+    # Keep an explicit "off" distinct from an omitted option on Python 3.11.
+    if args.thinking is None:
+        args.thinking = "off"
     task, files = (None, args.args) if args.prompt else (args.args[0] if args.args else None, args.args[1:])
     if not args.prompt and task not in TASKS:
         ap.error(f"give one task ({', '.join(sorted(TASKS))}) or --prompt")
@@ -185,32 +199,38 @@ def main(argv=None):
         return 4
     # Heuristic for English/code. Check every request including map and merge.
     byte_limit = int((context - args.max_tokens - 1024) * 2.5)
-    chunk_size = min(CHUNK_CHARS, byte_limit)
     facts = script_facts(text) if task == "thread" else []
     system = "\n\n".join(x for x in (args.prompt or TASKS[task], NO_STATE if facts else "", RULES) if x)
     started, calls, tokens = time.time(), 0, {"prompt_tokens": 0, "completion_tokens": 0}
 
+    def available(system_):
+        # Count the actual completion template. Chat wrappers and tokenizer
+        # differences still rely on the safety margin in byte_limit.
+        prefix = render_qwen(system_, "", args.thinking) if args.model in QWEN_THINKING and not args.chat else system_
+        return byte_limit - len(prefix.encode())
+
     def call(system_, text_):
         nonlocal calls
-        if len(system_.encode()) + len(text_.encode()) > byte_limit:
+        if len(text_.encode()) > available(system_):
             raise OverflowError("request too large for the active context. Split the input and retry")
-        answer_, usage = ask(args.model, system_, text_, args.thinking, args.max_tokens)
+        answer_, usage = ask(args.model, system_, text_, args.thinking, args.max_tokens, chat=args.chat)
         calls += 1
         for key in tokens:
             tokens[key] += usage.get(key) or 0
         return answer_
 
     try:
-        if task == "thread" and len(text.encode()) > chunk_size:
-            head, parts = split_thread(text, chunk_size)
-            if not parts or len(head) > HEAD_CHARS:
+        if task == "thread" and len(text.encode()) > min(CHUNK_BYTES, available(system)):
+            map_system = f"{MAP_PROMPT}\n\n{RULES}"
+            head, parts = split_thread(text, available(map_system))
+            if not parts or len(head) > HEAD_CHARS or len(head.encode()) + 2 >= available(system):
                 raise OverflowError("thread has no safe split or its description would be truncated")
             rows = []
             for part in parts:
-                rows.append(call(f"{MAP_PROMPT}\n\n{RULES}", part))
+                rows.append(call(map_system, part))
                 if not rows[-1]:
                     break
-            text = head[:HEAD_CHARS] + "\n\n" + "\n".join(rows) if all(rows) else ""
+            text = head + "\n\n" + "\n".join(rows) if all(rows) else ""
         answer = call(system, text) if text else None
     except OverflowError as err:
         print(f"ask: {err}", file=sys.stderr)
@@ -219,10 +239,13 @@ def main(argv=None):
         print(f"ask: LM Studio request failed: {err}", file=sys.stderr)
         return 3
     thinking = args.thinking if args.model in QWEN_THINKING or (args.model in CHAT_OFF and args.thinking == "off") else "n/a"
-    stamp = (f"[local {args.model} · thinking {thinking} · {time.time() - started:.1f}s · {calls} call{'s' if calls != 1 else ''} · "
+    mode_label = "chat · reasoning default" if args.chat else f"thinking {thinking}"
+    stamp = (f"[local {args.model} · {mode_label} · {time.time() - started:.1f}s · {calls} call{'s' if calls != 1 else ''} · "
              f"{tokens['prompt_tokens'] or '?'} in / {tokens['completion_tokens'] or '?'} out]")
     if not answer:
-        print(f"ask: no answer {stamp}; raise --max-tokens or lower --thinking", file=sys.stderr)
+        hint = ("check the answer budget and possible reasoning tags in the reply"
+                if args.chat or args.model not in QWEN_THINKING else "raise --max-tokens or lower --thinking")
+        print(f"ask: no answer {stamp}; {hint}", file=sys.stderr)
         return 5
     if facts:
         print("Input state lines (verify with context.sh --json):\n" + "\n".join(f"  {line}" for line in facts) + "\n\nDigest (what the notes say, not verified):")

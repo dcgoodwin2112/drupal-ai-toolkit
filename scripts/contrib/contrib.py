@@ -11,6 +11,7 @@ Dates are the UTC day of the GitLab event.
 import argparse
 import datetime as dt
 import fnmatch
+from functools import cache
 import json
 import os
 import re
@@ -820,12 +821,15 @@ def notes_targets(argv):
 def cmd_notes(args):
     user = None if args.all else username()
     targets = notes_targets(args.refs)
+    # Cache successful page sets only for this batch. Preserve output order and
+    # repeated headings, never share mutable issue state across invocations.
+    fetch = cache(_notes)
     for proj, kind, iid in targets:
         base = "projects/project%%2F%s/%ss/%d" % (proj, "issue" if kind == "issue" else "merge_request", iid)
         if len(targets) > 1:
             print("=== %s%s%d" % (proj, "#" if kind == "issue" else "!", iid))
         try:
-            notes = _notes(base) if args.all else [n for n in _notes(base) if n["author"]["username"] == user]
+            notes = fetch(base) if args.all else [n for n in fetch(base) if n["author"]["username"] == user]
         except urllib.error.HTTPError as e:
             print("missing\t%s%s%d\t%s" % (proj, "#" if kind == "issue" else "!", iid, e.code))
             continue
@@ -843,12 +847,13 @@ def parse_ref(ref):
 
 def lookup(refs, with_mrs=True, all_mrs=False):
     """One call for every candidate: issue state line + same-project MRs that reference the issue (the radar's issue→MR join)."""
+    fetch = cache(_get)  # one snapshot per canonical endpoint in this batch
     rows = []
     for ref in refs:
         proj, kind, iid = parse_ref(ref)
         base = "projects/project%%2F%s/%ss/%d" % (proj, "issue" if kind == "issue" else "merge_request", iid)
         try:
-            it = _get(base)
+            it = fetch(base)
         except urllib.error.HTTPError as e:
             rows.append(("missing", "%s%s%d" % (proj, "#" if kind == "issue" else "!", iid), str(e.code)))
             continue
@@ -857,7 +862,7 @@ def lookup(refs, with_mrs=True, all_mrs=False):
         rows.append((kind, ref, it.get("state", ""), ",".join(labels), who, (it.get("updated_at") or "")[:10], it.get("title", "")))
         if kind == "issue" and with_mrs:
             try:
-                related = _get(base + "/related_merge_requests") or []
+                related = fetch(base + "/related_merge_requests") or []
             except urllib.error.HTTPError as e:  # a missing join is a line, never a traceback (the caller must not re-probe)
                 rows.append(("missing", "%s related_merge_requests" % ref, str(e.code)))
                 related = []

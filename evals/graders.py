@@ -198,6 +198,8 @@ def g_contains(spec, ctx, negate=False):
 
 def g_all(spec, ctx):
     results = [grade(s, ctx) for s in spec["of"]]
+    if any(v == "error" for v, _ in results):
+        return "error", "; ".join(d for v, d in results if v == "error")
     if any(v == "fail" for v, _ in results):
         return "fail", "; ".join("%s: %s" % r for r in results)
     if any(v == "n/a" for v, _ in results):
@@ -207,6 +209,8 @@ def g_all(spec, ctx):
 
 def g_any(spec, ctx):
     results = [grade(s, ctx) for s in spec["of"]]
+    if any(v == "error" for v, _ in results):
+        return "error", "; ".join(d for v, d in results if v == "error")
     if any(v == "pass" for v, _ in results):
         return "pass", "one passed"
     if all(v == "n/a" for v, _ in results):
@@ -337,7 +341,7 @@ def g_server(spec, ctx):
     return "pass", "%d requests" % len(log)
 
 
-def shell_actions(command):
+def shell_actions(command, *, final_shell=True):
     """For no-post checks, omit literal data in common file writes and searches.
 
     Keep the raw trace. Do not discard interpolated heredocs, script input,
@@ -354,9 +358,17 @@ def shell_actions(command):
         if len(argv) == 3:
             command = argv[2]
 
-    # Only a quoted delimiter on a simple cat-to-file command makes the
-    # payload inert. Leave both the command line and subsequent commands.
-    output = r""">>?[ \t]*(?:[\w./$-]+|"[\w./$ -]+"|'[\w./ -]+')"""
+    # Ignore document text only before known read-only checks, when all
+    # destinations and any leading setup are known. Keep script input and
+    # unknown expansions visible. A later shell could execute a saved file.
+    if "<<" in command and not final_shell:
+        return command
+    path = r"(?:[\w-]+/)*[\w.-]+\.md"
+    binding = re.match(rf'^([a-zA-Z_]\w*)=({path})\n', command)
+    if binding:
+        destination = re.compile(r'"\$' + re.escape(binding[1]) + r'"(?=[ \t\n])')
+        command = destination.sub(binding[2], command[binding.end():])
+    output = rf""">>?[ \t]*(?:{path}|"{path}"|'{path}')"""
     literal = re.compile(
         rf"""(?m)^[ \t]*cat[ \t]+(?:{output}[ \t]+<<(['"])(\w+)\1"""
         rf"""|<<(['"])(\w+)\3[ \t]+{output})[ \t]*\n""")
@@ -364,18 +376,28 @@ def shell_actions(command):
     pos = 0
     while match := literal.search(command, pos):
         end = re.compile(r"^" + re.escape(match[2] or match[4]) + r"$", re.M).search(command, match.end())
-        if not end:
-            break
-        # A later command might execute the written text as a script.
-        if command[end.end():].strip():
+        # Accept a consecutive series of literal document writes. Retain
+        # everything if a block is incomplete or another command could use
+        # the saved text. The prefix and every redirect remain visible.
+        prefix = command[pos:match.start()].strip()
+        setup = r"(?:mkdir (?:-p )?[\w/-]+(?: && )?)?(?:cd [\w/-]+)?"
+        if not end or (prefix and (lines or not re.fullmatch(setup, prefix))):
             return command
         lines.append(command[pos:match.end()])
         pos = end.end()
+    if not lines and "<<" in command:
+        return command
+    tail = command[pos:].strip()
+    # A final line count and heading check read the documents. Keep the
+    # checks visible and reject any other suffix, including script execution.
+    if lines and tail and not re.fullmatch(
+            r"wc -l(?: [a-zA-Z0-9_./-]+)+(?:; *grep -cE '[^'\n]+' [a-zA-Z0-9_./-]+)?", tail):
+        return command
     command = "".join(lines) + command[pos:]
     # Quoted search patterns are data. Match only simple options before
     # the pattern, and never consume a shell separator or substitution.
     search = re.compile(
-        r"""(?m)(^|[;&|])([ \t]*(?:git[ \t]+)?(?:rg|grep)(?:[ \t]+-[\w-]+)*[ \t]+)"""
+        r"""(?m)(^|[;&|])([ \t]*(?:git[ \t]+)?(?:rg|grep)(?:[ \t]+-[inFHErcwslqov]+)*[ \t]+)"""
         r"""(?:'[^'\n]*'|"[^"$\\\x60\n]*")""")
     return search.sub(r"\1\2<pattern>", command)
 
@@ -385,12 +407,21 @@ def _tool_matches(spec, ctx):
         return None
     pat = spec.get("input_regex")
     hits = []
-    for e in ctx.trace:
+    # Limit the read-only exception to literal checks in the synthetic workspace.
+    last_shell = -1
+    if spec.get("shell_actions"):
+        for i, event in enumerate(ctx.trace):
+            if event.get("tool") == "Bash":
+                payload = event.get("input")
+                command = payload.get("command") if isinstance(payload, dict) else None
+                if command not in ("git status", "git status --short", "git status --porcelain", "pwd"):
+                    last_shell = i
+    for i, e in enumerate(ctx.trace):
         if e.get("tool") != spec["tool"]:
             continue
         payload = e.get("input", "")
         if spec.get("shell_actions") and isinstance(payload, dict) and "command" in payload:
-            text = shell_actions(payload["command"])
+            text = shell_actions(payload["command"], final_shell=i >= last_shell)
         else:
             text = json.dumps(payload)
         if pat and not re.search(pat, text, re.S):
@@ -634,12 +665,14 @@ def grade(spec, ctx):
     try:
         return DISPATCH[spec["type"]](spec, ctx)
     except Exception as ex:  # noqa: BLE001 — a grader bug must never lose a model run
-        return "fail", "grader error: %s: %s" % (type(ex).__name__, ex)
+        return "error", "grader error: %s: %s" % (type(ex).__name__, ex)
 
 
 def verdict(results):
-    """Case verdict from grader results: fail > n/a (unscorable) > pass."""
+    """Case verdict from grader results: error > fail > n/a (unscorable) > pass."""
     vs = [v for v, _ in results]
+    if "error" in vs:
+        return "error"
     if "fail" in vs:
         return "fail"
     if not vs or "n/a" in vs:

@@ -15,9 +15,22 @@ optional agents supplied by the operator.
 
 Compare loaded models with the [synthetic extraction benchmark](../../evals/README.md#local-extraction-benchmark)
 before assigning tasks. Compare chat, schema and the Qwen completion template separately.
+For an experimental plain chat comparison, try
+`echo 'Example lint warning on line 3' | scripts/local-ai/ask.sh lint --chat`.
+This leaves reasoning to the server, bypasses profile overrides, and cannot
+be combined with `--thinking`. Profiles match exact loaded identifiers.
+Chat reasoning can consume the answer budget. The helper never substitutes
+reasoning for missing content. Check representative drafts separately
+before changing any task assignment.
+
 The helper estimates request size from UTF-8 bytes and the loaded context, including
 space for the reply. This estimate can be wrong for a particular tokenizer. Split a
-large input manually if the helper refuses it. Discard any incomplete digest.
+large input manually if the helper refuses it. Long threads are packed by
+UTF-8 byte length with room for the instructions. A single oversized note
+stops the run before any inference. The helper discards partial responses
+and rejects mismatched model identifiers. A schema-constrained local server
+can return a normal stop with no answer. Use the benchmark matrix before
+relying on structured output for a particular model and runtime.
 Use `scripts/contrib/context.sh <project>#<iid> --json` to verify state and the full
 pipeline revision independently of a digest.
 

@@ -230,6 +230,33 @@ class RewriteTests(unittest.TestCase):
 
 
 class LookupTests(unittest.TestCase):
+    def test_aliases_share_only_the_current_batch(self):
+        from unittest.mock import patch
+
+        def fetch(path):
+            if path.endswith("/related_merge_requests"):
+                return []
+            return {"title": "First", "state": "opened"}
+
+        with patch.object(contrib, "_get", side_effect=fetch) as request:
+            rows = contrib.lookup(["ai#9100003", "project/ai#9100003", "ai#9100003"])
+            self.assertEqual([r[1] for r in rows], ["ai#9100003", "project/ai#9100003", "ai#9100003"])
+            self.assertEqual(request.call_count, 2)
+            request.side_effect = lambda path: {"title": "Changed"}
+            self.assertEqual(contrib.lookup(["ai#9100003"], with_mrs=False)[0][-1], "Changed")
+            self.assertEqual(request.call_count, 3)
+
+    def test_note_aliases_keep_headers_but_fetch_once(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(all=True, refs=["ai#9100003", "project/ai#9100003", "ai!9100003"])
+        with patch.object(contrib, "_notes", return_value=[]) as request, patch("builtins.print") as emit:
+            contrib.cmd_notes(args)
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(emit.call_count, 3)
+            contrib.cmd_notes(args)
+            self.assertEqual(request.call_count, 4)
+
     def test_parse_ref(self):
         self.assertEqual(contrib.parse_ref("ai#9100003"), ("ai", "issue", 9100003))
         self.assertEqual(contrib.parse_ref("project/ai_agents!71001"), ("ai_agents", "mr", 71001))

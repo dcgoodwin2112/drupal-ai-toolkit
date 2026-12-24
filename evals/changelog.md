@@ -2,12 +2,20 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Workflow measurement and reliability
+
+- Filled the 61 missing baseline entries across both CLIs using synthetic cases. Each provider now has both arms for all 45 cases. These historical results span different runs and include failed controls.
+- Preview missing case and arm pairs offline. Reuse parent results within a trial and alternate arm order on repeats.
+- Track provider time, token use and repeated reads. Keep model failures separate from grader errors.
+- Compare schema and reasoning settings on the same chat endpoint. Check the served model and reserve instruction space when splitting long threads.
+- Refine checks for patch comparisons, private evidence and literal Markdown writes. Preserve earlier recordings for replay.
+
 ## Workflow checks and baseline integrity
 
 - Added six checks for the sprint workflow and nine synthetic behavioral cases. Together with the existing suite this covers all six skills in 45 cases.
 - Added controls for missing trials, ignored edits, independent staging, fixture isolation and replay. The baseline importer now expects a matching completion receipt. Use explicit output directories for independent runs.
 - Added a templates-only arm, multiple trials, a local extraction benchmark and paired Drupal examples. Model comparisons and private failure records stay local.
-- In the December 2026 comparison, both CLIs passed all 17 targeted cases with the skill available. Without the skill, Claude passed 14 and Codex passed 15. These targeted runs leave gaps elsewhere in the per-provider baselines.
+- In the December 2026 comparison, both CLIs passed all 17 targeted cases with the skill available. Without the skill, Claude passed 14 and Codex passed 15. These targeted runs originally left gaps elsewhere in the per-provider baselines.
 
 ## Separate records and synthetic sprint scenarios
 

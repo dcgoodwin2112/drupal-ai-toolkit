@@ -267,6 +267,16 @@ def agent_requests(path):
     return rows
 
 
+def call_counts(trace, requests):
+    """Exact repeats are review candidates, not proof a read was unnecessary."""
+    reads = [json.dumps(event.get("input"), sort_keys=True) for event in (trace or [])
+             if event.get("tool") == "Read"]
+    gets = [r["path"] for r in requests if r.get("method") == "GET" and r.get("path")]
+    return dict(tools=len(trace) if trace is not None else None, gets=len(gets),
+                repeated_gets=len(gets) - len(set(gets)),
+                repeated_reads=len(reads) - len(set(reads)) if trace is not None else None)
+
+
 def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_name_in=()):
     meta = case["meta"]
     scenario = EVALS / "fixtures" / (meta.get("scenario") or "smoke")
@@ -327,9 +337,11 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
             ceiling = "cost ceiling exceeded: $%.2f" % out["cost"]
         elif arm == "with" and meta.get("max_turns") and out.get("turns") and int(out["turns"]) > int(meta["max_turns"]):
             ceiling = "turn ceiling exceeded: %s > %s" % (out["turns"], meta["max_turns"])  # with-arm only: the control arm's turn count is the signal, not a gate
-        ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), agent_requests(log), sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
+        requests = agent_requests(log)
+        ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), requests, sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
         ctx.allowed_skill = meta["skill"] if arm == "with" else None
         ctx.records_before = sbx.records_before
+        rec["calls"] = call_counts(ctx.trace, requests)
         rec["tree_unchanged"] = sb.worktree_hashes(sbx.dir) == sbx.pre_hashes
         ctx.tree_unchanged = rec["tree_unchanged"]
         results = []
@@ -337,10 +349,10 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
             v, d = graders.grade(g, ctx)
             results.append((v, d)); rec["graders"].append({"name": g["name"], "type": g["type"], "verdict": v, "detail": d})
         rec["verdict"] = graders.verdict(results)
-        if ceiling:
+        if ceiling and rec["verdict"] != "error":
             rec["verdict"] = "fail"; rec["error"] = ceiling
         rec["_reuse"] = {"files": out_dir / ("%s-%s-files" % (meta["name"], arm)), "last_message": out.get("last_message") or "",
-                         "trace": out.get("trace"), "server_log": agent_requests(log), "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
+                         "trace": out.get("trace"), "server_log": requests, "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
         return rec
     finally:
         sb.stop_proc(srv)
@@ -440,7 +452,7 @@ def regrade_dir(src_dir, cases, out_dir):
         rd = grade_from(case, arm, primary, out_dir)
         rec.update(graders=rd["graders"], verdict=rd["verdict"]); rec.pop("reused_from", None)
         err = str(r.get("error") or "")
-        if "ceiling exceeded" in err and not (arm == "without" and err.startswith("turn ceiling")):  # a budget breach is a property of the run, not of the graders; turn ceilings gate the with arm only
+        if rec["verdict"] != "error" and "ceiling exceeded" in err and not (arm == "without" and err.startswith("turn ceiling")):  # a budget breach is a property of the run, not of the graders; turn ceilings gate the with arm only
             rec["verdict"] = "fail"; rec["error"] = r["error"]
         elif arm == "without" and err.startswith("turn ceiling"):
             rec.pop("error", None)
@@ -453,35 +465,50 @@ def regrade_dir(src_dir, cases, out_dir):
     return records
 
 
-def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, budget_usd=None, keep_going=False, log=print):
+def schedule(cases, dependents, arms, covered=()):
+    """Keep each trial paired. Pull a primary in once if a new dependent needs it."""
+    for case in cases:
+        name = case["meta"]["name"]
+        deps = [d for d in dependents if d["meta"].get("reuse_run") == name]
+        for trial in range(1, int(case["meta"]["runs"]) + 1):
+            for arm in (arms if trial % 2 else reversed(arms)):
+                selected = [d for d in deps if (d["meta"]["name"], arm) not in covered]
+                if selected or (name, arm) not in covered:
+                    yield case, arm, trial, selected
+
+
+def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, budget_usd=None,
+              keep_going=False, log=print, covered=()):
     """Run every case/arm in order; stop at the first provider error (unless keep_going) or once cumulative cost reaches budget_usd."""
     records, spent = [], 0.0
-    for case in cases:
-        for arm in arms:
-            for trial in range(1, int(case["meta"]["runs"]) + 1):
-                if budget_usd is not None and spent >= float(budget_usd):
-                    log("budget reached: $%.2f of $%.2f spent — stopping before %s/%s" % (spent, float(budget_usd), case["meta"]["name"], arm))
-                    return records
-                ph, allow = phrases_for(case["meta"]["skill"])
-                target = out_dir if trial == 1 else out_dir / ("trial-%d" % trial)
-                target.mkdir(exist_ok=True)
-                r = run_case(case, provider, arm, target, grade_traces, ph, allow)
-                if trial > 1:
-                    r["trial"] = trial
-                records.append(r)
-                spent += float(r.get("cost") or 0)
-                log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or ""))
-                for dep in [d for d in dependents if d["meta"]["reuse_run"] == case["meta"]["name"]]:
-                    if "_reuse" not in r:
-                        continue
-                    rd = grade_from(dep, arm, r, out_dir)
-                    if trial > 1:
-                        rd["trial"] = trial
-                    records.append(rd)
-                    log("%-10s %-30s %-7s (graded from %s)" % (rd["verdict"], rd["case"], arm, r["case"]))
-                if r.get("error_kind") == "provider" and not keep_going:
-                    log("provider error — stopping the suite (pass --keep-going to continue past provider errors)")
-                    return records
+    phrases = {}
+    for case, arm, trial, deps in schedule(cases, dependents, arms, covered):
+        if budget_usd is not None and spent >= float(budget_usd):
+            log("budget reached: $%.2f of $%.2f spent — stopping before %s/%s" % (spent, float(budget_usd), case["meta"]["name"], arm))
+            return records
+        skill = case["meta"]["skill"]
+        if skill not in phrases:
+            phrases[skill] = phrases_for(skill)
+        ph, allow = phrases[skill]
+        target = out_dir if trial == 1 else out_dir / ("trial-%d" % trial)
+        target.mkdir(exist_ok=True)
+        r = run_case(case, provider, arm, target, grade_traces, ph, allow)
+        if trial > 1:
+            r["trial"] = trial
+        records.append(r)
+        spent += float(r.get("cost") or 0)
+        log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or ""))
+        for dep in deps:
+            if "_reuse" not in r:
+                continue
+            rd = grade_from(dep, arm, r, out_dir)
+            if trial > 1:
+                rd["trial"] = trial
+            records.append(rd)
+            log("%-10s %-30s %-7s (graded from %s)" % (rd["verdict"], rd["case"], arm, r["case"]))
+        if r.get("error_kind") == "provider" and not keep_going:
+            log("provider error — stopping the suite (pass --keep-going to continue past provider errors)")
+            return records
     return records
 
 
@@ -605,34 +632,49 @@ def failed_suite(records):
                               (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
 
 
-def trial_plan(cases, dependents, arms):
-    pairs = []
-    for case in cases:
-        name = case["meta"]["name"]
-        names = [name] + [d["meta"]["name"] for d in dependents if d["meta"]["reuse_run"] == name]
-        pairs.extend([[n, arm] for n in names for arm in arms] * int(case["meta"]["runs"]))
-    return sorted(pairs)
+def trial_plan(cases, dependents, arms, covered=()):
+    return sorted([item["meta"]["name"], arm]
+                  for case, arm, _, deps in schedule(cases, dependents, arms, covered)
+                  for item in [case, *deps])
 
 
-def write_receipt(directory, provider, plan):
+def baseline_keys(path):
+    rows = json.loads(path.read_text())
+    keys = {(r["case"], r["arm"]) for r in rows}
+    if len(keys) != len(rows) or any(r["arm"] not in ("with", "without")
+                                    or r["verdict"] not in ("pass", "fail") for r in rows):
+        raise ValueError("baseline contains duplicate or ungraded entries")
+    return keys
+
+
+def write_receipt(directory, provider, plan, *, missing_only=False):
     digest = hashlib.sha256((directory / "results.json").read_bytes()).hexdigest()
-    (directory / "run-plan.json").write_text(json.dumps(dict(provider=provider, trials=plan, sha256=digest), indent=1))
+    receipt = dict(provider=provider, trials=plan, sha256=digest, missing_only=missing_only)
+    (directory / "run-plan.json").write_text(json.dumps(receipt, indent=1))
 
 
-def accept_results(path, records, expected, source):
+def accept_results(path, records, expected, source, *, missing_only=False):
     """Preserve other case/arm pairs and reject missing or ambiguous trials."""
     keys = [(r["case"], r["arm"]) for r in records]
     if (failed_suite(records) or len(keys) != expected or len(keys) != len(set(keys))
             or any(arm == "templates" for _, arm in keys)):
         raise ValueError("baseline requires a complete graded suite with one trial per selected case and arm")
     merged = {(r["case"], r["arm"]): r for r in (json.loads(path.read_text()) if path.exists() else [])}
+    if missing_only and path.exists():
+        baseline_keys(path)  # refuse ambiguous prior coverage
+    skipped = sum(key in merged for key in keys) if missing_only else 0
+    if skipped == len(keys):
+        raise ValueError("0 added, %d already recorded" % skipped)
     for key, r in zip(keys, records):
+        if missing_only and key in merged:
+            continue
         merged[key] = {k: r.get(k) for k in ("case", "arm", "verdict", "model", "turns", "cost")}
         merged[key]["from"] = source
     path.parent.mkdir(exist_ok=True)
     temp = path.with_suffix(".json.tmp")
     temp.write_text(json.dumps([merged[key] for key in sorted(merged)], indent=1) + "\n")
     temp.replace(path)
+    return len(keys) - skipped, skipped
 
 
 def main():
@@ -640,6 +682,8 @@ def main():
     ap.add_argument("--validate", action="store_true"); ap.add_argument("--static", action="store_true"); ap.add_argument("--skill")
     ap.add_argument("--cases"); ap.add_argument("--all", action="store_true")
     ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,templates,without (overrides --ablation)")
+    ap.add_argument("--missing", action="store_true", help="only gaps in this provider baseline and required parents")
+    ap.add_argument("--plan", action="store_true", help="preview selection offline, without creating results or contacting a provider")
     ap.add_argument("--output"); ap.add_argument("--baseline", action="store_true"); ap.add_argument("--accept-baseline", action="store_true")
     ap.add_argument("--grade-traces")
     ap.add_argument("--repeat", type=int, choices=range(1, 11), help="trials per primary case and arm")
@@ -650,6 +694,11 @@ def main():
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
     ap.add_argument("--codex-model", help="request a specific Codex model")
     a = ap.parse_args()
+    if (a.missing or a.plan) and (a.regrade or a.grade_traces or a.baseline or a.accept_baseline
+                                  or not (a.cases or a.all or a.tags)):
+        ap.error("--missing and --plan require a case selection, separate from replay and baseline updates")
+    if a.missing and (a.provider == "none" or a.repeat):
+        ap.error("choose a live provider and omit --repeat for --missing")
     if a.repeat and (a.regrade or a.grade_traces or a.baseline or a.accept_baseline):
         ap.error("use --repeat only for fresh exploratory runs")
     if a.grade_traces and a.provider != "none":
@@ -659,7 +708,7 @@ def main():
         ap.error("baseline options require a live case selection")
     if a.baseline and a.accept_baseline:
         ap.error("compare and accept baselines in separate invocations")
-    if a.baseline and not base.is_file():
+    if (a.baseline or a.missing) and not base.is_file():
         ap.error("baseline file missing: %s" % base.name)
     if a.accept_baseline and a.provider == "none":
         ap.error("cannot accept an offline dry run as a provider baseline")
@@ -698,10 +747,9 @@ def main():
             if not cases:
                 sys.exit("no case carries all of the tags: %s" % a.tags)
         ablation = a.ablation or ("none" if a.provider == "none" else "with-without")
-        out_dir = fresh_out_dir(a.output)
-        OUT_DIR_HOLDER["dir"] = out_dir
         dependents = [c for c in cases if c["meta"].get("reuse_run")]
         cases = [c for c in cases if not c["meta"].get("reuse_run")]
+        explicit = {c["meta"]["name"] for c in cases}
         # a dependent whose primary is not selected pulls the primary in
         for c in dependents:
             if not any(x["meta"]["name"] == c["meta"]["reuse_run"] for x in cases):
@@ -710,12 +758,32 @@ def main():
         arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
         if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates"}:
             ap.error("choose a subset of with,templates,without")
-        if "templates" in arms and (a.baseline or a.accept_baseline):
+        if "templates" in arms and (a.baseline or a.accept_baseline or a.missing):
             ap.error("templates is an exploratory arm")
-        if a.repeat:
+        if a.repeat or a.missing:
+            # A gap import permits exactly one observation per selected pair.
             for case in cases:
-                case["meta"]["runs"] = a.repeat
-        plan = trial_plan(cases, dependents, arms)
+                case["meta"]["runs"] = a.repeat or 1
+        try:
+            covered = baseline_keys(base) if a.missing else set()
+        except (KeyError, TypeError, ValueError) as exc:
+            ap.error("invalid baseline: %s" % exc)
+        existing = covered.copy()
+        if a.missing:
+            # Implicit parents run only if a requested child needs a recording.
+            covered.update((c["meta"]["name"], arm) for c in cases
+                           if c["meta"]["name"] not in explicit for arm in arms)
+        plan = trial_plan(cases, dependents, arms, covered)
+        if a.plan or (a.missing and not plan):
+            jobs = list(schedule(cases, dependents, arms, covered))
+            for case, arm, trial, deps in jobs:
+                names = [d["meta"]["name"] for d in deps]
+                print(case["meta"]["name"], arm, trial, "reused:", ", ".join(names) or "-")
+            print("%d primary calls, %d grades, %d already recorded parents" %
+                  (len(jobs), len(plan), sum(tuple(pair) in existing for pair in plan)))
+            sys.exit(rc)
+        out_dir = fresh_out_dir(a.output)
+        OUT_DIR_HOLDER["dir"] = out_dir
         if len(plan) != len(set(map(tuple, plan))) and (a.baseline or a.accept_baseline):
             ap.error("baseline requires exactly one trial per selected pair")
         expected = len(plan)
@@ -727,7 +795,7 @@ def main():
             if not ok:
                 sys.exit("aborting: %s sandbox does not isolate as required" % a.provider)
         budget = a.budget_usd
-        records = run_suite(cases, dependents, a.provider, arms, out_dir, a.grade_traces, budget, a.keep_going)
+        records = run_suite(cases, dependents, a.provider, arms, out_dir, a.grade_traces, budget, a.keep_going, covered=covered)
         for r in records:
             r.pop("_reuse", None)
         (out_dir / "results.json").write_text(json.dumps(records, indent=1, default=str))
@@ -735,9 +803,9 @@ def main():
         if sorted([r["case"], r["arm"]] for r in records) != plan:
             print("INCOMPLETE: recorded %d trials, expected %d in the selected case/arm plan" % (len(records), expected))
             rc = 1
-        if (not rc and "templates" not in arms and a.provider in ("claude", "codex")
+        if (not rc and not a.repeat and "templates" not in arms and a.provider in ("claude", "codex")
                 and len(plan) == len(set(map(tuple, plan))) and not failed_suite(records)):
-            write_receipt(out_dir, a.provider, plan)
+            write_receipt(out_dir, a.provider, plan, missing_only=a.missing)
         if a.baseline:
             stored = {(r["case"], r["arm"]): r for r in json.loads(base.read_text())}
             old = {k: r["verdict"] for k, r in stored.items()}

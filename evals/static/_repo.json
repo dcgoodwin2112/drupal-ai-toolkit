@@ -104,6 +104,12 @@
    "description": "behavioral fixtures, private staging and model profile controls",
    "check": "command",
    "run": "python3 evals/test_rollout.py"
+  },
+  {
+   "id": "R18",
+   "description": "campaign planning, trial measurements and literal document writes",
+   "check": "command",
+   "run": "python3 evals/test_campaign.py"
   }
  ]
 }

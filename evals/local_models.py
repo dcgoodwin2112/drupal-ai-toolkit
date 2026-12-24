@@ -75,7 +75,30 @@ def output_format(expected):
     return {"type": "json_schema", "json_schema": {"name": "record", "strict": True, "schema": schema}}
 
 
-def trial(model, request, expected, tokens, structured, qwen_off=False):
+def measure(choice, usage, expected, completion=False):
+    """Return allowlisted metadata only. Never log messages or reasoning."""
+    message = choice.get("message") or {}
+    answer = choice.get("text") if completion else message.get("content")
+    reasoning = message.get("reasoning_content") or message.get("reasoning")
+    finish = choice.get("finish_reason")
+    details = {}
+    for field in ("prompt_tokens", "completion_tokens"):
+        n = (usage or {}).get(field)
+        details[field] = n if type(n) is int and n >= 0 else None
+    details["content_chars"] = len(answer) if isinstance(answer, str) else 0
+    details["reasoning_chars"] = len(reasoning) if isinstance(reasoning, str) else 0
+    details["finish"] = finish if finish in ("stop", "length") else "other"
+    if finish != "stop":
+        return ("length" if finish == "length" else "incomplete"), details
+    if not isinstance(answer, str) or not answer.strip():
+        return ("reasoning_only" if details["reasoning_chars"] else "empty"), details
+    return score(answer, expected), details
+
+
+def trial(model, request, expected, tokens, structured, qwen_off=False, *,
+          reasoning_none=False, diagnostics=None):
+    if qwen_off and (reasoning_none or structured):
+        raise ValueError("use the chat endpoint for schema and reasoning comparisons")
     conn = http.client.HTTPConnection("127.0.0.1", 1234, timeout=90)
     settings = dict(model=model, temperature=0, max_tokens=tokens, messages=[
         {"role": "system", "content": "Return just one JSON object with exactly the requested keys. "
@@ -88,6 +111,8 @@ def trial(model, request, expected, tokens, structured, qwen_off=False):
         endpoint = "/v1/completions"
         system, user = settings.pop("messages")
         settings.update(prompt=ask.render_qwen(system["content"], user["content"], "off"), stop=["<|im_end|>"])
+    if reasoning_none:
+        settings["reasoning_effort"] = "none"
     if structured:
         settings["response_format"] = output_format(expected)
     started = time.monotonic()
@@ -101,14 +126,18 @@ def trial(model, request, expected, tokens, structured, qwen_off=False):
         conn.close()
     if data.get("model") != model:
         raise RuntimeError("served model differs from requested model")
-    choice = data["choices"][0]
-    status = choice.get("finish_reason")
-    if status == "stop":
-        answer = choice.get("text") if qwen_off else choice["message"].get("content")
-        status = score(answer, expected)
-    elif status != "length":
-        status = "incomplete"
+    status, metrics = measure(data["choices"][0], data.get("usage"), expected, qwen_off)
+    if diagnostics is not None:
+        diagnostics.update(metrics)
     return status, time.monotonic() - started
+
+
+def modes_for(args, offset):
+    if not args.matrix:
+        return [(args.schema, args.reasoning_none)]
+    modes = [(False, False), (True, False), (True, True), (False, True)]
+    start = offset % len(modes)
+    return modes[start:] + modes[:start]
 
 
 def main():
@@ -119,7 +148,11 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--qwen-off", action="store_true", help="use ask.py's Qwen 3.8 completion template, thinking off")
     modes.add_argument("--schema", action="store_true", help="constrain JSON output by field names and types")
+    modes.add_argument("--matrix", action="store_true", help="chat, schema × default/none reasoning (4 calls per input)")
+    parser.add_argument("--reasoning-none", action="store_true", help="request reasoning_effort=none on the chat endpoint")
     args = parser.parse_args()
+    if args.reasoning_none and (args.qwen_off or args.matrix):
+        parser.error("--reasoning-none is only for a single chat mode")
     if not 1 <= args.repeat <= 10 or not 1 <= args.tokens <= 4096 or len(set(args.models)) != len(args.models):
         parser.error("use distinct model IDs, 1–10 repeats and 1–4096 tokens")
     loaded = json.loads(subprocess.check_output(["lms", "ps", "--json"], text=True, timeout=15))
@@ -130,16 +163,23 @@ def main():
             parser.error("select Qwen 3.8 identifiers for --qwen-off")
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/local-ai"))
     contexts = {m["identifier"]: m.get("contextLength") for m in loaded}
-    rows = {m: [] for m in args.models}
+    rows = collections.defaultdict(list)
     for i in range(args.repeat):
         for j, (name, (request, expected)) in enumerate(CASES.items()):
             for model in (args.models if (i + j) % 2 == 0 else reversed(args.models)):
-                status, seconds = trial(model, request, expected, args.tokens, args.schema, args.qwen_off)
-                rows[model].append((status, seconds))
-                print(json.dumps(dict(model=model, context=contexts[model], qwen_off=args.qwen_off, case=name, repeat=i+1, status=status,
-                                      seconds=round(seconds, 3), max_tokens=args.tokens, schema=args.schema)), flush=True)
-    for model, runs in rows.items():
-        print(json.dumps(dict(model=model, qwen_off=args.qwen_off, schema=args.schema, counts=dict(collections.Counter(s for s, _ in runs)),
+                for schema, none in modes_for(args, i + j):
+                    diagnostics = {}
+                    status, seconds = trial(model, request, expected, args.tokens, schema, args.qwen_off,
+                                            reasoning_none=none, diagnostics=diagnostics)
+                    effort = "none" if none else "default"
+                    rows[model, schema, effort].append((status, seconds))
+                    print(json.dumps(dict(model=model, context=contexts[model], qwen_off=args.qwen_off,
+                                          case=name, repeat=i+1, status=status, seconds=round(seconds, 3),
+                                          max_tokens=args.tokens, schema=schema, reasoning_request=effort,
+                                          **diagnostics)), flush=True)
+    for (model, schema, effort), runs in rows.items():
+        print(json.dumps(dict(model=model, qwen_off=args.qwen_off, schema=schema, reasoning_request=effort,
+                              counts=dict(collections.Counter(s for s, _ in runs)),
                               median_seconds=round(statistics.median(t for _, t in runs), 3))))
 
 
