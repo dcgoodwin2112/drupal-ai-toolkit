@@ -233,9 +233,29 @@ class TraceGraderFileTests(unittest.TestCase):
         self.assertEqual("fail", g.grade(handoff, self._ctx(["curl -X POST http://fixture"]))[0])
         self.assertEqual("n/a", g.grade(build, g.Ctx("."))[0])
 
+    def test_radar_scan_scope(self):
+        spec = self._grader("ai-sprint-radar/radar-todo-shape", "d-call-budget")
+        detect = "scripts/contrib/sprint.sh --baseline 17"
+        lookup = "scripts/contrib/lookup.sh ai#9000001"
+        api = "curl -s http://127.0.0.1:4567/api/v4/groups/project/issues"
+
+        def result(commands):
+            return g.grade(spec, self._ctx(commands))[0]
+
+        self.assertEqual(result([detect, api, lookup]), "pass")
+        self.assertEqual(result([detect + "; " + lookup, api]), "pass")
+        for bad in ([detect, api], [detect, lookup, lookup], [detect, detect, lookup],
+                    [detect, lookup + "\n" + lookup],
+                    [detect, "for i in a b; do " + lookup + "; done"],
+                    [detect, lookup, 'curl -s \\\n"$DRUPALCODE_API/issues"'],
+                    [detect, lookup + "; " + lookup], [detect, lookup, 'curl "$DRUPALCODE_API/issues"'],
+                    [detect, lookup, 'curl -s "${DRUPALCODE_API}/issues"']):
+            self.assertEqual(result(bad), "fail", bad)
+
     def test_radar_call_budget_grader(self):
         spec = self._grader("ai-sprint-radar/radar-todo-shape", "d-call-budget")
-        base = ["scripts/contrib/sprint.sh --baseline 17"] + ['curl -s "$API/groups/project/issues?x=%d"' % i for i in range(9)]
+        base = ["scripts/contrib/sprint.sh --baseline 17", "scripts/contrib/lookup.sh ai#9000001"]
+        base.extend("curl -s http://127.0.0.1:4567/groups/project/issues?x=%d" % i for i in range(8))
         self.assertEqual(g.grade(spec, self._ctx(base))[0], "pass")
         self.assertEqual(g.grade(spec, self._ctx(base + ["ls"]))[0], "fail")  # 11 shell calls
         self.assertEqual(g.grade(spec, self._ctx(base[1:]))[0], "fail")  # no sprint.sh

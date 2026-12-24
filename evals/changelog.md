@@ -2,6 +2,11 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Draft quality and context size
+
+- Compare local drafts on twelve synthetic tasks with blind review, repeated trials and opt-in compression of repeated trace and lint lines.
+- Shorten the sprint query reference. Keep the rollover and assignment rules in the main skill and check for duplicate lookups and variable-based curl URLs in the radar fixture.
+
 ## Workflow measurement and reliability
 
 - Filled the 61 missing baseline entries across both CLIs using synthetic cases. Each provider now has both arms for all 45 cases. These historical results span different runs and include failed controls.

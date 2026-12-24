@@ -110,6 +110,12 @@
    "description": "campaign planning, trial measurements and literal document writes",
    "check": "command",
    "run": "python3 evals/test_campaign.py"
+  },
+  {
+   "id": "R19",
+   "description": "local draft profiles, answer handling and reversible line counts",
+   "check": "command",
+   "run": "python3 evals/test_drafts.py"
   }
  ]
 }

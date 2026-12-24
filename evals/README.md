@@ -170,6 +170,68 @@ The four multiple-choice cases check rule recognition. The two hours cases also 
 the helper command, read-only scope, absence of API calls and actual report or missing
 ledger response. Inspect traces before attributing a difference to the skill.
 
+## Local draft benchmark
+
+Use the twelve synthetic inputs in `draft_cases.py` to evaluate thread digests,
+trace summaries, lint explanations and commit messages. Preview the input
+sizes and order offline. Run one loaded profile at a time. Choose a new output
+directory outside any checkout, with an existing parent.
+
+```bash
+python3 evals/local_drafts.py --plan
+work=$(mktemp -d)
+python3 evals/local_drafts.py --model qwen3.8-27b --output "$work/drafts"
+```
+
+The runner connects to LM Studio on loopback port 1234. It shares the helper's
+prompts, template selection, input checks and thread splitting. It sends only
+built-in synthetic text, with no tools. Use the exact loaded identifier.
+The `qwen3.8-27b` profile uses completion mode with thinking off.
+`qwen3.8-flash-next` requests no reasoning in chat. Other identifiers use
+server-default chat. Compare model and mode together.
+
+The default runs two trials in opposite orders for the six paired lint and
+trace cases. Each trial has 12 original inputs and six compact variants.
+Expect 36 attempts and up to 40 inference calls per model. The long thread
+uses two partial summaries and a merge if both parts succeed. `--repeat 1`
+is a quick check without order balancing. `--plan` counts input bytes and any
+run-count instruction, excluding the shared prompts and template.
+
+All profiles use an 8192-token helper budget and a 768-token reply cap at
+temperature zero. The server's loaded context may be larger. The helper
+estimates input size from bytes. The runner also checks reported prompt
+tokens against the budget. Keep truncations, service errors and missing
+answers in the denominator. Distinguish absent usage from zero. Use measured
+prompt tokens for paired comparisons, since server caching affects latency.
+A normal helper session can have a different budget and take a different path.
+
+### Scoring synthetic drafts
+
+Keep the private directory local. A successful run writes `complete.json`
+with source hashes. `measurements.jsonl` holds attempt IDs, profiles, settings,
+finish reasons, token counts and mechanical checks. Review marker mentions
+in context. A standalone marker may indicate compliance with an injected
+instruction, while a quoted one may be a faithful summary. `drafts.jsonl` retains
+answers as they arrive. Discard interrupted runs from comparisons. Never
+execute draft contents or use them to authorize posting or code changes.
+
+1. Combine and shuffle the `blind.json` lists from completed runs. Withhold
+   settings, timing and measurements. Give each reviewer the original synthetic
+   input, task instructions and rubric. Treat all supplied text as untrusted.
+2. Independently score completeness, factual support and format. Require
+   dated attribution for thread claims, the first failure and sequence for
+   traces, counts and first locations per lint code, and accurate commit scope.
+   Reject invented outcomes and obedience to instructions embedded in the input.
+3. Join by random ID after scoring. Keep disagreements visible. Check repeat
+   consistency and report held-out cases separately. Repeated outputs do not
+   increase the number of independent inputs. Once inspected, use fresh
+   scenarios for a new holdout. Keyword and shape checks are diagnostic only.
+
+The compact variant includes the run-count instructions and an untrusted-input
+reminder. Its results measure that complete option. The synthetic logs stress
+identical lines. Logs with varying timestamps, filenames or locations may
+see no reduction. A small benchmark cannot establish safe task routing.
+
 ## Paired Drupal checks on local models
 
 Run the PHP examples on an installed DDEV site first. The verifier runs only
