@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Drupal site replay and reviewer availability
+
+- Exercise actual Drush imports and database updates on a temporary DDEV
+  site. Compare broken and repaired behavior from the same database state.
+- Add four `roster` variants to check reviewer selection, contributor consent
+  and head-specific pipeline evidence before human approval. Keep real
+  reviewer handoffs outside the sandbox.
+
 ## Complex planning follow-up
 
 - Show the single quoted issue argument in the guided prompt. Check the

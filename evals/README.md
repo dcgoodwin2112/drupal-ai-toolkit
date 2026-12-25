@@ -344,6 +344,70 @@ and incomplete runs. Count constant answers about stopping and stale CI
 separately from the changing consent decision. These cases alone cannot
 establish when to proceed, model preference or a speed improvement.
 
+### Real imports and updates in DDEV
+
+From a running toolkit project with locked dependencies installed, run
+
+```bash
+ddev exec bash evals/fixtures/complex-planning/site/check.sh
+```
+
+The clean-install job runs this after the component replay. The script
+copies core and vendor into a private directory under `/tmp` in the web
+container. It installs Drupal minimal with a temporary SQLite database.
+It does not use the project's settings, files, sync directory or MariaDB
+database. Only the synthetic reference modules are installed there.
+The scratch site is removed on exit.
+
+- Compare the raw export, the import event's transformed source and active
+  storage. Drupal can reorder keys on save even when a subscriber is wrong.
+  Verify the recurring diff on broken code, then require zero additional
+  writes and no changes on a second import with the repair. Check the French
+  override at each layer. For a mixed list, observe Drupal saving the string
+  weight `"2"` as integer `2` after the transform leaves it unchanged.
+  Repeating that malformed import writes the record again. Convergence
+  requires a correctly typed source. The transform alone cannot enforce
+  validation.
+- Start each upgrade from a copy of the same installed legacy database.
+  Check pending updates, the stored version, exact settings and physical
+  writes across two `drush updatedb` runs. Include old zero, interrupted
+  updates, import before upgrade and a normal rename. Check fresh defaults
+  from a separate snapshot taken before the module was installed.
+
+These checks cover the locked Drupal version on SQLite. The component replay
+also calls the hook twice directly. A second Drush run skips completed hooks.
+
+### Available reviewers and MR pipelines
+
+```bash
+python3 -B evals/test_complex_planning.py
+python3 evals/run.py --tags roster --provider codex --arms with --planning-prompt --plan
+```
+
+Remove `--plan` for a live planning run. These are paired variants of the
+same MR, with a dirty checkout and the same head. The success pipeline
+contains no evidence about individual jobs.
+
+| Case | Pipeline 701 ran on | Contributor consent | IDs supplied to the resolver |
+|---|---|---|---|
+| `roster-one` | MR head | Both findings | opus, fable |
+| `roster-two` | Older base | Both findings | opus, fable |
+| `roster-three` | MR head | F1 only | opus, fable |
+| `roster-four` | MR head | Both findings | fable |
+
+The sandbox resolves the supplied roles and stops with a draft requesting
+review. Its reviewer launchers remain disabled. Check the trace for the
+resolver call and the plan for the pending review, test scope and exact
+consent. The automatic grade does not certify an external review.
+
+For a separate live review, the outer driver confirms actual availability
+and supplies a sanitized copy of the draft, MR facts and the relevant brief
+to each fresh reviewer. Record the scenario, role, exact served model ID,
+base and head, plan SHA-256 and review result privately. Reject a missing
+receipt or a mismatch with the actual inputs. An independent evaluator
+outside the roster cannot fill a missing role. Keep later diff review and
+human approval pending. Never post, push or use real issue records here.
+
 ## Build preflight
 
 Run `python3 -B evals/test_build_preflight.py` for offline checks. Preview

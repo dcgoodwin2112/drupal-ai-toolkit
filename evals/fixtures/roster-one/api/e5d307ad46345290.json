@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Frelay/merge_requests/7/pipelines",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "id": 701,
+      "sha": "e1c646e3c67af515f623b35ba10bce376f821004",
+      "status": "success",
+      "web_url": "https://example.invalid/relay/-/pipelines/701"
+    }
+  ]
+}

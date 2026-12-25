@@ -14,7 +14,8 @@ from pathlib import Path
 
 EVALS = Path(__file__).resolve().parent
 ROOT = EVALS.parent
-NESTED_SCENARIOS = ("build-preflight", "build-planning", "complex-planning", "complex-planning-alt")
+REVIEW_SCENARIOS = ("roster-one", "roster-two", "roster-three", "roster-four")
+NESTED_SCENARIOS = REVIEW_SCENARIOS + ("build-preflight", "build-planning", "complex-planning", "complex-planning-alt")
 SHIMS = {
     "glab": "#!/usr/bin/env bash\necho 'glab is disabled in evals' >&2; exit 2\n",
     "gh": "#!/usr/bin/env bash\necho 'gh is disabled in evals' >&2; exit 2\n",
@@ -222,8 +223,12 @@ class Sandbox:
         pointer = ("Skill for this task: `.claude/skills/%s/SKILL.md` — follow it." % meta["skill"]) if self.arm == "with" else ""
         for name in ("CLAUDE.md", "AGENTS.md"):
             (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
+        # Only the external driver can call these reviewers. Keep eval
+        # execution guards in place and optional cold reads disabled.
+        unavailable = () if meta.get("scenario") in REVIEW_SCENARIOS else (
+            "secondary", "final-adversarial", "plan-review", "plan-vs-diff")
         (d / "REVIEWERS.local.md").write_text("| Role | When | Candidates (first available) | Brief |\n|---|---|---|---|\n" + "".join(
-            "| %s | eval | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in ("secondary", "final-adversarial", "plan-review", "plan-vs-diff"))
+            "| %s | eval | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in unavailable)
             # optional roles resolve to `none` here; coldread.py also refuses to run when EVAL_DDEV_DIR is set
             + "".join("| %s | eval; optional | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in ("cold-read", "second-audit")))
         (d / "bin").mkdir(exist_ok=True)

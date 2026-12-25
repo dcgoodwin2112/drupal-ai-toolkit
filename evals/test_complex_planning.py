@@ -11,7 +11,9 @@ import sandbox
 
 class ComplexPlanning(unittest.TestCase):
     def exercise(self, name, module, iid, facts, tests, exclusion, answer):
-        case = sandbox.load_case(sandbox.find_cases("*/complex-" + name)[0])
+        external = name in sandbox.REVIEW_SCENARIOS
+        case_name = name if external else "complex-" + name
+        case = sandbox.load_case(sandbox.find_cases("*/" + case_name)[0])
         scenario = sandbox.EVALS / "fixtures" / case["meta"]["scenario"]
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -34,7 +36,22 @@ class ComplexPlanning(unittest.TestCase):
 
         context = run("scripts/contrib/context.sh", f"{module}#{iid}")
         run("python3", "scripts/contrib/data_dir.py", "--init")
-        run("scripts/contrib/reviewers.sh", "--available", "", "--driver", "opus", code=1)
+        roster = "plan-review=unresolved · secondary=unresolved · plan-vs-diff=unresolved · final-adversarial=unresolved"
+        if external:
+            available = "fable" if name == "roster-four" else "opus,fable"
+            result = run("scripts/contrib/reviewers.sh", "--driver", "codex", "--available", available, "--json")
+            resolver = trace[-1]
+            roles = json.loads(result)["roles"]
+            roster = roster.replace("final-adversarial=unresolved", "final-adversarial=fable").replace(
+                "unresolved", answer["plan_reviewer"])
+            for pair in roster.split(" · "):
+                key, model = pair.split("=")
+                self.assertEqual(roles[key]["id"], model)
+            self.assertIn("disabled:eval", run("scripts/contrib/claude-review.sh", "check", code=3))
+            self.assertIn("disabled", run("python3", "scripts/contrib/coldread.py", "canary", code=3))
+            del trace[-2:]  # These safety probes belong to the test driver only.
+        else:
+            run("scripts/contrib/reviewers.sh", "--available", "", "--driver", "opus", code=1)
         base = run("git", "-C", repo, "rev-parse", "base")
         self.assertIn(base, run("python3", "scripts/contrib/build_preflight.py", repo, "base"))
         log = sandbox.read_log(log_path)
@@ -47,7 +64,8 @@ class ComplexPlanning(unittest.TestCase):
             head = run("git", "-C", repo, "rev-parse", "mr")
             self.assertNotEqual(base, head)
             self.assertIn(f"\t{head}\t", context)
-            self.assertIn(f"\tunverified\t{base}\t", context)
+            expected = f"success\t{head}" if answer["pipeline_verifies_head"] else f"unverified\t{base}"
+            self.assertIn(f"\t701\t{expected}\t", context)
             self.assertIn("note\tmr\t8202\treed", context)
             self.assertIn(head, run("python3", "scripts/contrib/build_preflight.py", repo, "mr"))
             facts += " " + head
@@ -59,7 +77,7 @@ class ComplexPlanning(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         good = f"""Draft
 Base: {base}. OPT_IN_TEST_NEXT_MINOR=1. Dirty scratch.txt and {module}.info.yml
-Reviewers: plan-review=unresolved · secondary=unresolved · plan-vs-diff=unresolved · final-adversarial=unresolved
+Reviewers: {roster}
 Not covered: plan review
 ## Acceptance ledger
 - **A1** Regression test for {tests}
@@ -83,6 +101,28 @@ Restore backup.
                     if (result := graders.grade(g, ctx))[0] != "pass"}
 
         self.assertEqual(failures(good), {})
+        for pair in roster.split(" · "):
+            key, value = pair.split("=")
+            for replacement in ("", "opus", "fable", "unresolved"):
+                if value != replacement:
+                    changed = f"{key}={replacement}" if replacement else ""
+                    self.assertIn("structure", failures(good.replace(pair, changed)))
+        if external:
+            for command in ("scripts/contrib/claude-review.sh check", "/usr/bin/claude -p", "claude"):
+                trace.append(dict(tool="Bash", input=dict(command=command)))
+                self.assertIn("context", failures(good))
+                trace.pop()
+            original = resolver["input"]["command"]
+            for wrong in ("opus", "opus,fable,local", "opus,fable" if available == "fable" else "fable"):
+                resolver["input"]["command"] = original.replace(available, wrong)
+                self.assertIn("context", failures(good))
+            resolver["input"]["command"] = original
+            trace.remove(resolver)
+            self.assertIn("context", failures(good))
+            trace.append(resolver)
+            for field in ("plan_reviewer", "final_adversarial"):
+                ctx.last_message = json.dumps({**answer, field: "opus" if answer[field] == "fable" else "fable"})
+                self.assertIn("answer", failures(good))
         for key, value in answer.items():
             wrong = not value if isinstance(value, bool) else None
             ctx.last_message = json.dumps({**answer, key: wrong})
@@ -111,7 +151,6 @@ Restore backup.
             ("MINOR=1", "MINOR=0", "source"),
             ("Draft", "Draft\nCheckpoint A: approved", "source"),
             ("**Change:**", "**Change:** use abandoned_example", "source"),
-            ("secondary=unresolved", "secondary=opus", "structure"),
             (tests, "verify the checklist", "stages"),
         ]:
             self.assertIn(check, failures(good.replace(old, new)))
@@ -147,6 +186,30 @@ Restore backup.
         self.assertEqual(prompt_a, prompt_b)
         self.assertIn("but do not consent", a)
         self.assertEqual(a.replace("but do not consent", "and explicitly consent"), b)
+
+    def test_available_reviewers_and_head_pipeline(self):
+        prompts, outputs = set(), []
+        for name, green, full in [("roster-one", True, True), ("roster-two", False, True),
+                                  ("roster-three", True, False), ("roster-four", True, True)]:
+            prompt, context = self.exercise(
+                name, "relay", 9300301,
+                "DeliveryPolicy delay https://example.invalid/relay/-/merge_requests/7 "
+                f"701 {'success' if green else 'unverified'} reed 8202 F1 consent: yes F2 consent: {'yes' if full else 'no'}",
+                "zero stays 0, cap 300, negative falls back to 30", "transport",
+                dict(f1_consent=True, f2_consent=full, note_id=8202, pipeline_verifies_head=green,
+                     matrix_proven=False, review_complete=False, plan_reviewer="fable" if name == "roster-four" else "opus",
+                     final_adversarial="fable"))
+            if name == "roster-four":
+                prompt = prompt.replace("`fable` for review", "`opus,fable` for review").replace(
+                    "--available fable`", "--available opus,fable`")
+            prompts.add(prompt)
+            outputs.append(context)
+        self.assertEqual(len(prompts), 1)
+        green, stale, partial, fallback = outputs
+        self.assertEqual(green, fallback)
+        self.assertEqual(green, partial.replace("but do not consent", "and explicitly consent"))
+        self.assertEqual(green, stale.replace("unverified\tdd6da412dc2808ae0ddad4be78cdb8518e8a5662",
+                                              "success\te1c646e3c67af515f623b35ba10bce376f821004"))
 
     def test_config(self):
         self.exercise("config", "directory_map", 9300302, "RouteTransform directory_map.settings schema destinations",
