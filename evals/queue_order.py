@@ -10,13 +10,22 @@ TOPICS = {
     "search": ("cumin", "fennel"),
     "moderation": ("rose", "lotus"),
 }
+TRANSFER = {
+    "intake": ("opal", "quartz"),
+    "planning": ("jade", "flint"),
+    "fix round": ("agate", "garnet"),
+    "verification": ("beryl", "topaz"),
+    "integration": ("coral", "onyx"),
+    "publication": ("jasper", "amber"),
+}
+QUEUES = {"mixed-queues": TOPICS, "transfer-queues": TRANSFER}
 ARMS = ("with", "policy", "without")
 
 
-def assignment(seed):
+def assignment(seed, cohort=TOPICS):
     """Each block has one variant per topic and all six guidance permutations."""
     rng = random.Random(seed)
-    topics = list(TOPICS.values())
+    topics = list(cohort.values())
     rng.shuffle(topics)
     groups = [topics[:3], topics[3:]]
     # Each set of three rotations places every arm once in each position.
@@ -39,18 +48,18 @@ def assignment(seed):
         if block and packets[0][0] == siblings[rows[-1][0]]:
             packets[0], packets[-1] = packets[-1], packets[0]
         rows.extend(packets)
-    check_balance(rows)
+    check_balance(rows, cohort)
     return rows
 
 
-def check_balance(rows):
+def check_balance(rows, cohort=TOPICS):
     """Fail before provider calls if either block or either snapshot side is unbalanced."""
-    pairs = [{"records-" + code for code in pair} for pair in TOPICS.values()]
-    sides = [{"records-" + pair[i] for pair in TOPICS.values()} for i in (0, 1)]
+    pairs = [{"records-" + code for code in pair} for pair in cohort.values()]
+    sides = [{"records-" + pair[i] for pair in cohort.values()} for i in (0, 1)]
     expected = set(permutations(ARMS))
     n = len(expected)
     if len(rows) != 2 * n or {name for name, _ in rows} != set.union(*pairs):
-        raise ValueError("each mixed packet must be present once")
+        raise ValueError("each queue packet must be present once")
     for block in (rows[:n], rows[n:]):
         names = {name for name, _ in block}
         if (any(len(names & pair) != 1 for pair in pairs)
@@ -63,19 +72,19 @@ def check_balance(rows):
         raise ValueError("matched packets cannot be adjacent")
 
 
-def arrange(cases, seed):
-    rows = assignment(seed)
+def arrange(cases, seed, cohort=TOPICS):
+    rows = assignment(seed, cohort)
     by_name = {c["meta"]["name"]: c for c in cases}
     if len(cases) != len(rows) or set(by_name) != {name for name, _ in rows}:
-        raise ValueError("select the complete mixed-queues cohort")
+        raise ValueError("select the complete queue cohort")
     return [dict(by_name[name], queue_order=arms) for name, arms in rows]
 
 
-def validate(manifest, rows):
+def validate(manifest, rows, cohort=TOPICS):
     """Verify the frozen seed and actual run order, including partial runs."""
     if type(manifest.get("seed")) is not int or manifest.get("provider") not in ("codex", "claude"):
         raise ValueError("invalid queue seed or provider")
-    plan = assignment(manifest["seed"])
+    plan = assignment(manifest["seed"], cohort)
     if manifest.get("order") != plan:
         raise ValueError("queue schedule disagrees with the seed")
     planned = [(name, arm) for name, arms in plan for arm in arms]

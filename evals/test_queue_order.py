@@ -13,9 +13,9 @@ import run
 import sandbox as sb
 
 
-def cohort():
+def cohort(topics=qo.TOPICS):
     return [sb.load_case(sb.EVALS / "cases/ai-contrib-build" / ("records-" + code))
-            for pair in qo.TOPICS.values() for code in pair]
+            for pair in topics.values() for code in pair]
 
 
 class Design(unittest.TestCase):
@@ -67,7 +67,7 @@ class Design(unittest.TestCase):
 
     def test_dispatch_and_receipt_keys(self):
         seen = set()
-        for case in cohort():
+        for case in cohort() + cohort(qo.TRANSFER):
             name = case["meta"]["scenario"]
             packet = sb.EVALS / "fixtures" / name / "workspace/packet.txt"
             header, data = packet.read_text().split("\n\n")
@@ -75,8 +75,9 @@ class Design(unittest.TestCase):
             self.assertIn(f"batch {batch} ", case["prompt"])
             rows = [line.split() for line in data.splitlines()]
             for row in rows:
-                self.assertNotIn(row[0], seen)
-                seen.add(row[0])
+                key = (case["meta"]["tags"][-1], row[0])
+                self.assertNotIn(key, seen)
+                seen.add(key)
             notices = [r for r in rows if r[1:3] == ["dispatch", batch]]
             self.assertEqual(len(set(r[3] for r in notices)), 2)
             notice = max(notices, key=lambda r: r[3])
@@ -95,7 +96,10 @@ class Design(unittest.TestCase):
             self.assertEqual(empty["false_holds"], len(expected["decision"]))
 
     def test_short_card_isolation(self):
-        case = cohort()[0]
+        for case in (cohort()[0], cohort(qo.TRANSFER)[0]):
+            self.check_short_card(case)
+
+    def check_short_card(self, case):
         for arm in qo.ARMS:
             box = sb.Sandbox(case, arm, case["meta"]["today"], "http://fixture.invalid")
             try:

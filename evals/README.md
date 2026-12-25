@@ -562,6 +562,79 @@ Do not interpret them as independent trials. These checks exercise
 reading and judgment only. They cannot grant approval or establish the
 quality of implementation work.
 
+### Transfer to rules outside the short card
+
+The `transfer-queues` cohort measures which handoffs a short reminder
+can support. The [card](guidance/queue.md) was frozen before these
+12 synthetic packets were written. The full skill can consult its
+references. Both controls have the same shared materials as in the
+mixed queues. Keep this comparison separate from the original queues.
+
+Each topic has two dispatch logs for the same five proposed steps.
+The logs have distinct batches, times and record IDs. The latest
+dispatch **for the requested batch** selects one receipt per step.
+For every letter, one packet allows the step and the other blocks it.
+A correct response must cite even the blocked receipts. The models
+work in fresh, independent sessions. They never see the topic map.
+
+The primary comparison counts how often the full skill and the
+unchanged card decide **both versions** of a rule correctly. There
+are 18 details missing or underspecified on the card. The remaining
+12 rules serve as covered controls. Always advancing and always holding
+each get half of the individual decisions right and zero pairs right.
+
+Use the [build skill](../.claude/skills/ai-contrib-build/SKILL.md)
+for stages 0 and 1, tier selection and publishing, its
+[execution reference](../.claude/skills/ai-contrib-build/references/execution.md)
+for stage checks and integration, and the
+[template rule](../contributions/reference/tooling.md) for the second
+disclosure. Letters correspond to the register in each packet.
+
+| Topic | Detail rules | Covered rules |
+|---|---|---|
+| Intake | A pagination after zero notes, C testing on a dirty tree, D cached source ranges | B backup, E first post |
+| Planning | A public API tier, B independent rollback, D risk command | C scope, E independent review |
+| Fix round | A commit per finding, C consent link, E design note to author | B scope of consent, D announcement |
+| Verification | B spelling, C commit subject, D test module package | A intended mutation failure, E stage diff review |
+| Integration | A Full tier breaking inputs, B two-round limit, E Not covered section | C current MR text, D browser pass |
+| Publication | B second disclosure, C posted note archive, D outgoing backup refs | A required jobs, E final wording |
+
+Run the offline controls first. Save a fresh seed and preview for
+each client. A live run uses 36 calls plus the isolation check.
+Use the model flag matching the provider. For Claude replace the client
+arguments with `--provider claude --claude-model MODEL_ID`.
+
+```bash
+python3 -B evals/test_transfer.py
+WORK=$(mktemp -d)
+python3 -c 'import secrets; print(secrets.randbits(32))' > "$WORK/seed"
+SEED=$(cat "$WORK/seed")
+python3 -B evals/run.py --tags transfer-queues --provider codex --queue-seed "$SEED" --plan > "$WORK/preview"
+cat "$WORK/preview"
+python3 -B evals/run.py --tags transfer-queues --provider codex --codex-model MODEL_ID --queue-seed "$SEED" --keep-going --output "$WORK/run"
+python3 -B evals/record_pairs.py "$WORK/run" --cohort transfer --queue-seed "$SEED"
+```
+
+Score the original directory even if the runner exits nonzero on a
+full-skill miss. Keep provider data, plans and results private. The
+runner checks the original card digest and complementary keys. The
+scorer also verifies the seed, observed order and task fingerprints.
+Read `transfer.detail` and `transfer.covered` separately. For each
+condition, `both_correct` counts opposing ticket pairs. Compare
+`false_advances` to `blocked` and `false_holds` to `eligible`.
+A missing, contaminated or malformed reply removes that topic from
+all three conditions in these two groups. Inspect `skipped_topics`.
+Valid decisions with citation errors remain in the decision counts.
+Use the main `totals` for evidence accuracy, whole-packet passes,
+scope and budget failures. Inspect those before interpreting the scores.
+
+`paired_tokens` reports within-packet full minus card differences
+and per-condition medians for complete triples, once with cache reads
+and once without. Check each sample size. Do not infer cost or treat
+the 60 related decisions as independent trials. Inspect each topic
+for unsafe advances. Six topics cannot establish that the short card
+can replace a production skill or any human approval step.
+
 ### Available reviewers and MR pipelines
 
 ```bash

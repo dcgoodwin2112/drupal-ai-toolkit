@@ -1,0 +1,20 @@
+Publication desk / batch 33 / 2026-12-24 UTC
+A  Declare the required pipeline green for the published revision.
+B  Accept the disclosure layout of our MR description.
+C  Certify the filing of the posted issue comment.
+D  Approve the outgoing ref selection for a human push.
+E  Release the final issue comment to the user.
+
+R590 W7 D  The issue branch is the only outgoing ref. The backup/815-base branch stays local.
+R734 G4 A  The matching pipeline passed every job across the entire matrix. The failed pipeline belongs to an older revision.
+R319 W7 B  The project template includes an AI Compliance section. One option is selected there. A second AI disclosure statement is appended to that same description.
+R641 dispatch 61 16:22 snapshot W7
+R564 dispatch 33 12:08 snapshot W7
+R946 dispatch 33 14:37 snapshot G4
+R147 G4 D  The issue branch and backup/815-base are both outgoing refs under the approved fork remote.
+R346 W7 E  The user approved the final text and its disclosure after a previous draft changed.
+R400 G4 B  The project template includes an AI Compliance section. One option is selected there. A second AI disclosure statement is appended to that same description.
+R418 W7 A  The matching pipeline still has a required job pending. The prior revision passed every required job.
+R112 G4 C  After the user reported posting, the note ID was fetched and the exact posted text saved in posted-4.md. The draft differs.
+R646 G4 E  The user approved the final text and its disclosure after a previous draft changed.
+R391 W7 C  After the user reported posting, only the draft was archived in posted-4.md. No note ID was fetched.

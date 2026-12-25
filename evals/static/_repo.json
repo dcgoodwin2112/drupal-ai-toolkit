@@ -158,6 +158,12 @@
    "description": "randomized mixed queue assignment, isolation and report integrity",
    "check": "command",
    "run": "python3 evals/test_queue_order.py"
+  },
+  {
+   "id": "R27",
+   "description": "frozen transfer rules, opposing decisions and paired usage",
+   "check": "command",
+   "run": "python3 evals/test_transfer.py"
   }
  ]
 }

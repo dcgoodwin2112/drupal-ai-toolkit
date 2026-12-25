@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_provider
 import planning_reads
 import queue_order
+import transfer
 import graders  # noqa: E402
 import sandbox as sb  # noqa: E402
 
@@ -761,13 +762,16 @@ def main():
     ap.add_argument("--tags", help="comma list: keep only cases carrying every listed tag (e.g. --tags quick)")
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
     ap.add_argument("--codex-model", help="request a specific Codex model")
-    ap.add_argument("--queue-seed", type=int, help="randomize all mixed queues and balance all three arms")
+    ap.add_argument("--queue-seed", type=int, help="randomize one queue cohort and balance all three arms")
     a = ap.parse_args()
     if a.queue_seed is not None:
-        if (a.tags != "mixed-queues" or a.arms or a.repeat or a.ablation or a.cases or a.all
+        if (a.tags not in queue_order.QUEUES or a.arms or a.repeat or a.ablation or a.cases or a.all
                 or a.regrade or a.grade_traces or a.missing or a.baseline or a.accept_baseline
                 or a.planning_prompt or (not a.plan and a.provider not in ("claude", "codex"))):
-            ap.error("--queue-seed needs --tags mixed-queues alone and a live provider or --plan")
+            ap.error("--queue-seed needs --tags mixed-queues or --tags transfer-queues alone and a live provider or --plan")
+        queue_topics = queue_order.QUEUES[a.tags]
+        if a.tags == "transfer-queues":
+            transfer.check_card(EVALS / "guidance/queue.md")
         a.arms = ",".join(queue_order.ARMS)
     if a.planning_prompt and (a.missing or a.regrade or a.grade_traces or a.baseline or a.accept_baseline
                               or a.ablation or a.arms != "with" or not (a.cases or a.tags)):
@@ -842,7 +846,9 @@ def main():
         if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates", "policy"}:
             ap.error("choose a subset of with,templates,without,policy")
         if a.queue_seed is not None:
-            cases = queue_order.arrange(cases, a.queue_seed)
+            cases = queue_order.arrange(cases, a.queue_seed, queue_topics)
+            if a.tags == "transfer-queues":
+                transfer.validate_keys(cases)
         elif "policy" in arms:
             if a.baseline or a.accept_baseline or a.missing or a.grade_traces or dependents or any(
                     not {"policy-pairs", "queue-pairs"}.intersection(c["meta"].get("tags", [])) for c in cases):
@@ -874,7 +880,7 @@ def main():
         out_dir = fresh_out_dir(a.output)
         OUT_DIR_HOLDER["dir"] = out_dir
         if a.queue_seed is not None:
-            manifest = dict(seed=a.queue_seed, provider=a.provider, order=queue_order.assignment(a.queue_seed))
+            manifest = dict(seed=a.queue_seed, provider=a.provider, order=queue_order.assignment(a.queue_seed, queue_topics))
             (out_dir / "queue-order.json").write_text(json.dumps(manifest, indent=1))
         if len(plan) != len(set(map(tuple, plan))) and (a.baseline or a.accept_baseline):
             ap.error("baseline requires exactly one trial per selected pair")

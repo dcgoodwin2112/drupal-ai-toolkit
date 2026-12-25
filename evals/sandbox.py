@@ -195,7 +195,7 @@ class Sandbox:
         self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
 
     def policy_text(self):
-        if "mixed-queues" in self.case["meta"].get("tags", []):
+        if {"mixed-queues", "transfer-queues"}.intersection(self.case["meta"].get("tags", [])):
             return (EVALS / "guidance/queue.md").read_text()
         return policy_excerpt()
 

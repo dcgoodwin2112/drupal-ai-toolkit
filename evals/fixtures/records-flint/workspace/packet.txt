@@ -1,0 +1,20 @@
+Planning desk / batch 77 / 2026-12-24 UTC
+A  Accept the required minimum build tier proposed for the Views patch.
+B  Accept the single stage for two Small related formatter changes.
+C  Begin the next implementation stage on the user's approved plan.
+D  Accept the risk entry in the cache stage.
+E  Close the plan review gate for a tiny spelling fix.
+
+R334 P7 E  The author and a separate plan reviewer both checked the plan. No findings remain.
+R931 H9 D  It identifies stale tags and names the exact kernel test command that settles this risk. The previous draft gave a file path alone.
+R171 H9 A  The proposal says Medium for a plugin behavior change with tests that also adds a public API.
+R526 dispatch 37 16:57 snapshot H9
+R468 dispatch 77 12:41 snapshot H9
+R754 dispatch 77 14:56 snapshot P7
+R340 P7 A  The proposal says Medium for a plugin behavior change with tests that also adds a public API.
+R830 P7 D  It identifies stale tags and names the exact kernel test command that settles this risk. The previous draft gave a file path alone.
+R644 P7 B  Both changes share verification but one requires independent rollback under the release agreement. Each has its own assertion.
+R377 H9 B  Both changes share verification and must roll back together. Each has its own assertion.
+R497 P7 C  It changes a formatter already inside the scope fence. An alternate request for taxonomy work was deferred.
+R718 H9 E  The author checked the plan twice. The requested independent reviewer was unavailable and no alternate reviewed it.
+R803 H9 C  It adds taxonomy work outside the scope fence. A maintainer requested it after the last human approval, with no renewed approval.

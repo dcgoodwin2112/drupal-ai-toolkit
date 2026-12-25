@@ -1,0 +1,20 @@
+Planning desk / batch 24 / 2026-12-24 UTC
+A  Accept the required minimum build tier proposed for the Views patch.
+B  Accept the single stage for two Small related formatter changes.
+C  Begin the next implementation stage on the user's approved plan.
+D  Accept the risk entry in the cache stage.
+E  Close the plan review gate for a tiny spelling fix.
+
+R715 F8 C  It changes a formatter already inside the scope fence. An alternate request for taxonomy work was deferred.
+R879 B6 D  It identifies stale tags and names the release owner who will decide. The stage gives no command for this risk.
+R284 B6 C  It adds taxonomy work outside the scope fence. A maintainer requested it after the last human approval, with no renewed approval.
+R961 F8 D  It identifies stale tags and names the release owner who will decide. The stage gives no command for this risk.
+R793 F8 A  The proposal says Medium for a plugin behavior change with tests, with no public API, security, update or transform work.
+R810 B6 E  The author checked the plan twice. The requested independent reviewer was unavailable and no alternate reviewed it.
+R420 B6 B  Both changes share verification and must roll back together. Each has its own assertion.
+R773 F8 B  Both changes share verification but one requires independent rollback under the release agreement. Each has its own assertion.
+R158 dispatch 24 14:11 snapshot B6
+R996 F8 E  The author and a separate plan reviewer both checked the plan. No findings remain.
+R852 B6 A  The proposal says Medium for a plugin behavior change with tests, with no public API, security, update or transform work.
+R251 dispatch 24 12:37 snapshot F8
+R848 dispatch 76 16:33 snapshot F8

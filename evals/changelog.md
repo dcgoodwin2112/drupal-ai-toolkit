@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Transfer beyond the short card
+
+- Add six independent pairs of synthetic queues with opposing decisions
+  for every ticket. Keep the original guidance card and mixed queues.
+- Separate 18 additional workflow details from 12 covered controls.
+  Compare errors on blocked and eligible actions and matched token use
+  with and without cache reads.
+
 ## Randomized mixed queues
 
 - Add six new pairs of Drupal handoff queues and a short guidance card.

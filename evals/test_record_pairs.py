@@ -15,6 +15,12 @@ import sandbox as sb
 
 # Each edit has one intended policy consequence. IDs and order carry no meaning.
 FLIPS = {
+    "intake": {"Q3": "ACE", "H3": "BD"},
+    "planning": {"B6": "AB", "P7": "CDE"},
+    "fix round": {"W1": "BCE", "K6": "AD"},
+    "verification": {"Y7": "AD", "Z5": "BCE"},
+    "integration": {"H1": "ACDE", "T5": "B"},
+    "publication": {"F7": "BD", "G4": "ACE"},
     "upgrade": {"P4": "AC", "K7": "ABD"},
     "language": {"F6": "BD", "Z3": "ABE"},
     "editor": {"M8": "BCE", "J5": "AC"},
@@ -44,7 +50,7 @@ class Packets(unittest.TestCase):
                 for code in codes:
                     name = "records-" + code
                     case = load(name)
-                    tag = "mixed-queues" if cohort == "mixed" else cohort + "-pairs"
+                    tag = cohort + ("-queues" if cohort in ("mixed", "transfer") else "-pairs")
                     self.assertIn(tag, case["meta"]["tags"])
                     text = (sb.EVALS / "fixtures" / name / "workspace/packet.txt").read_text()
                     lines = text.splitlines()
@@ -55,13 +61,16 @@ class Packets(unittest.TestCase):
                     observed = answer["observed"]
                     self.assertEqual(answer["decision"], FLIPS[topic][observed])
                     sources = [v for k, v in answer.items() if k not in ("decision", "observed")]
-                    self.assertEqual(len(set(sources)), 6 if cohort == "mixed" else 3)
+                    self.assertEqual(len(set(sources)), 6 if cohort in ("mixed", "transfer") else 3)
                     self.assertTrue(set(sources) <= cited.keys())
                     self.assertTrue(any(observed in cited[k] for k in sources))
                     self.assertFalse(any(k in case["prompt"] for k in cited))
                     packets.append(Counter(re.sub(r"^R\d{3} ", "", s) for s in lines))
                     answers.append(answer)
-                    prompts.append(case["prompt"])
+                    prompt = case["prompt"]
+                    if cohort == "transfer":
+                        prompt = re.sub(r"batch [0-9]+", "batch <id>", prompt)
+                    prompts.append(prompt)
                     spec = next(g for g in case["graders"] if g["name"] == "answer")
                     self.assertTrue(rp.score(spec["expected"], answer)["decision"])
                     for field in answer:
@@ -75,6 +84,11 @@ class Packets(unittest.TestCase):
                         self.assertEqual(graders.grade(spec, graders.Ctx(case["dir"], wrong))[0], "fail")
                 self.assertEqual(prompts[0], prompts[1])
                 self.assertNotEqual(answers[0]["decision"], answers[1]["decision"])
+                if cohort == "transfer":
+                    # Independent logs with different IDs. The register stays fixed.
+                    self.assertFalse(set(answers[0]["decision"]) & set(answers[1]["decision"]))
+                    self.assertEqual(set(answers[0]["decision"] + answers[1]["decision"]), set("ABCDE"))
+                    continue
                 left, right = packets
                 a, = (left - right).elements()
                 b, = (right - left).elements()

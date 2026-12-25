@@ -10,6 +10,7 @@ from pathlib import Path
 import local_models
 import metrics
 import queue_order
+import transfer
 import run
 import sandbox as sb
 
@@ -26,6 +27,7 @@ POLICY = {
 }
 QUEUE = {"handoff": ("hazel", "rowan")}
 COHORTS = {"mixed": (queue_order.TOPICS, queue_order.ARMS),
+           "transfer": (queue_order.TRANSFER, queue_order.ARMS),
            "queue": (QUEUE, ("with", "policy", "without")),
            "reading": (READING, ("with", "without")),
            "policy": (POLICY, ("with", "policy", "without"))}
@@ -133,17 +135,17 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
             r["provider"] not in ("claude", "codex") or r.get("regraded_from")
             or r.get("reused_from") or r.get("planning_prompt") for r in rows):
         raise ValueError("select one original live provider and model per directory")
-    randomized = cohort == "mixed"
+    randomized = cohort in ("mixed", "transfer")
     extra = {}
     if randomized != (type(queue_seed) is int):
-        raise ValueError("supply the original --queue-seed only for the mixed cohort")
+        raise ValueError("supply the original --queue-seed only for randomized queues")
     if randomized:
         if trials != 1:
             raise ValueError("use one randomized run per directory")
         manifest = json.loads((directory / "queue-order.json").read_text())
         if not isinstance(manifest, dict) or manifest.get("seed") != queue_seed:
             raise ValueError("schedule does not match the preselected seed")
-        order = queue_order.validate(manifest, rows)
+        order = queue_order.validate(manifest, rows, pairs_by_topic)
         extra["seed"] = manifest["seed"]
     results = {}
     measured_rows = []
@@ -159,6 +161,12 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
         results[key] = assess(row, folder)
         if not results[key].get("incomplete"):
             measured_rows.append(row)
+
+    if cohort == "transfer":
+        transfer.check_card(sb.EVALS / "guidance/queue.md")
+        decisions = transfer.validate_keys(
+            sb.load_case(sb.EVALS / "cases/ai-contrib-build" / name) for name in names)
+        extra["transfer"] = transfer.summarize(results, decisions)
 
     if not randomized:
         order = []
@@ -188,7 +196,7 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
         pairs[topic] = outcomes
     fields = ("decision", "citations", "observed", "evidence", "joint", "invalid", "missing", "incomplete", "scope_failure",
               "budget_failure", "pairs_pass", "pairs_fail", "pairs_incomplete")
-    if cohort in ("queue", "mixed"):
+    if randomized or cohort == "queue":
         fields += tuple("ticket_" + letter for letter in "ABCDE")
     if randomized:
         fields += ("dispatch", "receipts", "tickets_scored", "false_advances", "false_holds")
@@ -198,6 +206,8 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
             for arm in arms)}
         extra["effort_packets"] = sorted(complete_packets)
         measured_rows = [r for r in measured_rows if r["case"] in complete_packets]
+        if cohort == "transfer":
+            extra["paired_tokens"] = transfer.paired_tokens(measured_rows)
         positions = {(name, arm): pos for name, sequence in order for pos, arm in enumerate(sequence, 1)}
         extra["by_position"] = {
             arm: {str(pos): effort_summary([row for row in measured_rows if row["arm"] == arm
