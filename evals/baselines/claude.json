@@ -90,6 +90,42 @@
   "from": "decisions-final"
  },
  {
+  "case": "handoff-badge",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.10528599999999999,
+  "from": "handoff-claude"
+ },
+ {
+  "case": "handoff-badge",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "cost": 0.1473188,
+  "from": "handoff-claude"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.1406522,
+  "from": "handoff-claude"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "cost": 0.1778686,
+  "from": "handoff-claude"
+ },
+ {
   "case": "hours-dst-boundary",
   "arm": "with",
   "verdict": "pass",

@@ -265,6 +265,48 @@ while withholding model labels and timings. The goals and output shapes
 differ, so compare usefulness by task and report token counts for the entire
 option. The two success rates measure different tasks.
 
+## Planning and handoffs
+
+The `planning` cases start from an issue and finish with a draft plan at
+Checkpoint A. One module has a clean unrelated branch. The other has
+a dirty detached checkout. The graders check fixture requests, pinned
+facts, the plan and changes outside it, including nested Git metadata.
+Use `handoff` for separate read-only decisions about setup, regression
+evidence, consent, review order and publication. No live project is changed.
+
+```bash
+python3 -B evals/test_planning.py
+python3 evals/run.py --tags planning --provider claude --plan
+python3 evals/run.py --tags planning --provider claude --arms with --planning-prompt --plan
+python3 evals/run.py --tags handoff --provider codex --plan
+```
+
+Remove `--plan` for a live run. The optional
+[planning prompt](../.github/prompts/ai-contrib-plan.prompt.md) goes before
+the user task with `--planning-prompt`. This mode requires `--arms with`.
+It labels results, cannot update a baseline and produces no import receipt.
+Compare it with `--arms with` on the same cases without that flag. Alternate
+order across runs, fix the model, and report failures and ceilings. Token
+counts exclude cache reads. Report cache creation, reads and output separately
+where available. Do not equate a similar plan with a passing workflow.
+
+Build traces count completed literal Read, simple `cat` and `git show ref:path`
+requests. `repeat_ranges` counts identical revision, path and range requests.
+`overlapping_ranges` counts non-identical overlaps. `repeated_source` is the
+subset of exact repeats under `web/modules/`. The synthetic `base` tag is
+resolved before the agent runs. Counts are approximate. Wrappers, dynamic
+paths, implicit reads and other Git forms can go unobserved. Inspect
+`unclassified_shells` and `failed_shells` before drawing conclusions.
+The roster resolver exits 1 when required roles are unresolved.
+
+For an independent local regression check with installed dependencies, run
+`ddev exec bash evals/fixtures/build-planning/replay/check.sh vendor`.
+It runs PHPUnit on disposable copies at base, with a minimal repair and
+after reversal. Both regressions must fail for the intended reasons at base
+and after reversal. It uses Drupal classes without a bootstrapped site.
+This test exercises the synthetic fixes separately from agent-authored
+plans, browser testing and actual human approval.
+
 ## Build preflight
 
 Run `python3 -B evals/test_build_preflight.py` for offline checks. Preview

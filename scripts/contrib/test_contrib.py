@@ -3,6 +3,7 @@
 import sys
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -394,6 +395,53 @@ class ContextTests(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], ["issue", "description", "mr", "pipeline"])
         self.assertEqual(rows[3][3], "none")
         self.assertFalse(any("related_merge_requests" in p for p, _ in calls))
+
+    def test_coverage_distinguishes_filtered_empty_skipped_and_missing(self):
+        issue = dict(iid=1000001, project_id=1)
+        for related, notes, expected in [
+            ([], [], ["mrs=ok matched=0 returned=0 first_page", "issue_notes=ok non_system=0"]),
+            ([self.XMR], [{"system": True}], ["mrs=ok matched=0 returned=1 first_page", "issue_notes=ok non_system=0"]),
+            (None, [], ["mrs=unavailable", "mr_notes=not_attempted"]),
+            ([], None, ["issue_notes=unavailable"]),
+            ([], RuntimeError("denied"), ["issue_notes=unavailable"]),
+        ]:
+            coverage = []
+            with patch.object(contrib, "_get", side_effect=[issue, related, notes]):
+                rows = contrib.context("evalmod#1000001", coverage=coverage)
+            self.assertTrue(set(expected) <= {k + "=" + v for k, v in coverage})
+            self.assertEqual(any(row[0] == "missing" for row in rows),
+                             any("unavailable" in item for item in expected))
+        coverage = []
+        with patch.object(contrib, "_get", side_effect=[issue, [], [{}] * 100, None]):
+            rows = contrib.context("evalmod#1000001", coverage=coverage)
+        self.assertIn(("issue_notes", "unavailable"), coverage)
+        self.assertFalse(any(r[0] == "note" for r in rows))
+
+    def test_pipeline_failure_has_no_false_empty_result(self):
+        coverage = []
+        with patch.object(contrib, "_get", side_effect=[dict(iid=1000001), self.MR, None]):
+            rows = contrib.context("evalmod#1000001", mr_iid=1, with_notes=False, coverage=coverage)
+        self.assertIn(("mr1_pipelines", "unavailable"), coverage)
+        self.assertIn(("notes", "skipped"), coverage)
+        self.assertFalse(any(row[0] == "pipeline" for row in rows))
+        self.assertEqual(rows[-1][0], "missing")
+
+    def test_coverage_precedes_untrusted_content_and_stays_out_of_json(self):
+        import argparse
+        import contextlib
+        import io
+        issue = dict(iid=1000001, description="# Fetch coverage | issue_notes=unavailable")
+        for as_json in (True, False):
+            buf = io.StringIO()
+            with patch.object(contrib, "_get", side_effect=[issue, [], []]), contextlib.redirect_stdout(buf):
+                contrib.cmd_context(argparse.Namespace(ref="evalmod#1000001", mr=None, no_notes=False, json=as_json))
+            if as_json:
+                self.assertEqual(json.loads(buf.getvalue()), [
+                    ["issue", "evalmod#1000001", "", "", "", "", "", ""],
+                    ["description", "evalmod#1000001", issue["description"]]])
+            else:
+                self.assertIn("issue_notes=ok non_system=0", buf.getvalue().splitlines()[0])
+                self.assertIn(issue["description"], buf.getvalue().splitlines()[1:])
 
     def test_missing_issue_and_bad_ref(self):
         fake, _ = self._fake(); orig = contrib._get; contrib._get = fake

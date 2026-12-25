@@ -98,7 +98,7 @@ class ExtractionTests(unittest.TestCase):
         finally:
             sys.path.pop(0)
         note = dict(id=917, author=dict(username="reed"), created_at="2026-05-01T12:00:00Z", body="Retest?")
-        with patch.object(contrib, "_get", side_effect=[{}, {"iid": 12}, []]), \
+        with patch.object(contrib, "_get", side_effect=[{"iid": 91}, {"iid": 12}, []]), \
                 patch.object(contrib, "_notes", side_effect=[[], [note]]):
             rows = contrib.context("ai#91", mr_iid=12)
         self.assertEqual(rows[3][3], "none")

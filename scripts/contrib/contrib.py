@@ -876,18 +876,31 @@ def lookup(refs, with_mrs=True, all_mrs=False):
     return rows
 
 
+def _context_list(path, auth=False):
+    rows = _get(path, auth=auth)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise RuntimeError("invalid list response")
+    return rows
+
+
 def _notes(base, auth=True):
     """Non-system notes oldest first; page-size pagination (the glab branch of _get exposes no headers)."""
     out, page = [], 1
     while page:
-        chunk = _get("%s/notes?per_page=100&sort=asc&page=%d" % (base, page), auth=auth) or []
+        chunk = _context_list("%s/notes?per_page=100&sort=asc&page=%d" % (base, page), auth=auth)
         out.extend(n for n in chunk if not n.get("system"))
         page = page + 1 if len(chunk) == 100 else 0
     return out
 
 
-def context(ref, mr_iid=None, with_notes=True):
+def context(ref, mr_iid=None, with_notes=True, *, coverage=None):
     """Everything a review/build needs before Phase 0, in one call: issue, its MRs (or --mr), latest returned head pipeline, notes."""
+    # Text-only receipt. Include counts and local labels, never remote free text.
+    def fetched(source, status):
+        if coverage is not None:
+            coverage.append((source, status))
+
+    failures = (urllib.error.HTTPError, RuntimeError)
     proj, kind, iid = parse_ref(ref)
     if kind != "issue":
         raise ValueError("context wants an issue ref (project#iid); pass the MR with --mr")
@@ -895,35 +908,51 @@ def context(ref, mr_iid=None, with_notes=True):
     rows = []
     try:
         it = _get("%s/issues/%d" % (pbase, iid))
-    except urllib.error.HTTPError as e:
-        return [("missing", "issue %s" % ref, str(e.code))]
+    except failures as e:
+        fetched("issue", "unavailable")
+        fetched("mrs", "not_attempted")
+        fetched("notes", "not_attempted")
+        return [("missing", "issue %s" % ref, str(getattr(e, "code", "unavailable")))]
+    if not isinstance(it, dict) or it.get("iid") != iid:
+        fetched("issue", "unavailable")
+        fetched("mrs", "not_attempted")
+        fetched("notes", "not_attempted")
+        return [("missing", "issue %s" % ref, "invalid issue response")]
+    fetched("issue", "ok")
     labels = [l for l in it.get("labels", []) if l.startswith(("state::", "ai::", "2026Sprint", "category::", "priority::"))]
     rows.append(("issue", ref, it.get("state", ""), ",".join(labels), ";".join(a["username"] for a in it.get("assignees", [])),
                  (it.get("updated_at") or "")[:10], it.get("title", ""), it.get("web_url", "")))
     rows.append(("description", ref, it.get("description") or ""))
     mrs = []
-    if mr_iid:
-        try:
-            mrs = [_get("%s/merge_requests/%d" % (pbase, mr_iid))]
-        except urllib.error.HTTPError as e:
-            rows.append(("missing", "mr %s!%d" % (proj, mr_iid), str(e.code)))
-    else:
-        try:
-            related = _get("%s/issues/%d/related_merge_requests" % (pbase, iid)) or []
-        except urllib.error.HTTPError as e:
-            rows.append(("missing", "related_merge_requests %s" % ref, str(e.code)))
-            related = []
-        for mr in related:
-            if mr.get("project_id") == it.get("project_id") and issue_from_mr(mr) == iid:
-                mrs.append(mr)
-    for mr in mrs:
+    try:
+        if mr_iid:
+            mr = _get("%s/merge_requests/%d" % (pbase, mr_iid))
+            if not isinstance(mr, dict) or mr.get("iid") != mr_iid:
+                raise RuntimeError("invalid MR response")
+            mrs = [mr]
+            fetched("mrs", "ok selected=1 explicit")
+        else:
+            related = _context_list("%s/issues/%d/related_merge_requests" % (pbase, iid))
+            mrs = [mr for mr in related if mr.get("project_id") == it.get("project_id") and issue_from_mr(mr) == iid]
+            fetched("mrs", "ok matched=%d returned=%d first_page" % (len(mrs), len(related)))
+    except failures as e:
+        source = "mr %s!%d" % (proj, mr_iid) if mr_iid else "related_merge_requests %s" % ref
+        rows.append(("missing", source, str(getattr(e, "code", "unavailable"))))
+        fetched("mrs", "unavailable")
+        fetched("mr_notes", "not_attempted")
+    for index, mr in enumerate(mrs, 1):
         rows.append(("mr", ref, (mr.get("references") or {}).get("full") or "%s!%s" % (proj, mr.get("iid")), mr.get("state", ""),
                      "DRAFT" if mr.get("draft") else "ready", mr.get("source_branch", ""), mr.get("target_branch", ""), mr.get("sha", ""),
                      (mr.get("author") or {}).get("username", ""), (mr.get("updated_at") or "")[:10], str(mr.get("changes_count", "")), mr.get("title", ""), mr.get("web_url", "")))
         try:
-            pipes = _get("%s/merge_requests/%d/pipelines" % (pbase, mr["iid"])) or []
-        except urllib.error.HTTPError as e:
-            pipes = []; rows.append(("missing", "pipelines %s!%s" % (proj, mr.get("iid")), str(e.code)))
+            pipes = _context_list("%s/merge_requests/%d/pipelines" % (pbase, mr["iid"]))
+            fetched("mr%d_pipelines" % index, "ok returned=%d" % len(pipes))
+        except failures as e:
+            rows.append(("missing", "pipelines %s!%s" % (proj, mr.get("iid")), str(getattr(e, "code", "unavailable"))))
+            fetched("mr%d_pipelines" % index, "unavailable")
+            if coverage is not None:
+                continue
+            pipes = []  # Preserve the existing pipeline placeholder in machine-readable output.
         if pipes:
             # An older revision can finish after a push. Keep the most recent
             # link for investigation if no returned pipeline verifies this head.
@@ -935,12 +964,20 @@ def context(ref, mr_iid=None, with_notes=True):
         else:
             rows.append(("pipeline", "%s!%s" % (proj, mr.get("iid")), "", "none", "", ""))
     if with_notes:
-        for where, base in [("issue", "%s/issues/%d" % (pbase, iid))] + [("mr", "%s/merge_requests/%d" % (pbase, mr["iid"])) for mr in mrs]:
+        sources = [("issue", "%s/issues/%d" % (pbase, iid))]
+        sources.extend(("mr", "%s/merge_requests/%d" % (pbase, mr["iid"])) for mr in mrs)
+        for index, (where, base) in enumerate(sources):
+            label = "mr%d_notes" % index if index else "issue_notes"
             try:
-                for n in _notes(base):
+                notes = _notes(base)
+                fetched(label, "ok non_system=%d" % len(notes))
+                for n in notes:
                     rows.append(("note", where, str(n.get("id", "")), (n.get("author") or {}).get("username", ""), (n.get("created_at") or "")[:16], n.get("body") or ""))
-            except (urllib.error.HTTPError, RuntimeError) as e:
+            except failures as e:
+                fetched(label, "unavailable")
                 rows.append(("missing", "notes %s" % where, str(getattr(e, "code", e))[:80]))
+    else:
+        fetched("notes", "skipped")
     return rows
 
 
@@ -960,10 +997,13 @@ def print_rows(rows):
 
 
 def cmd_context(args):
-    rows = context(args.ref, mr_iid=args.mr, with_notes=not args.no_notes)
+    coverage = None if args.json else []
+    rows = context(args.ref, mr_iid=args.mr, with_notes=not args.no_notes, coverage=coverage)
     if args.json:
         print(json.dumps(rows))
     else:
+        if rows and rows[0][0] == "issue":
+            print("# Fetch coverage", *(name + "=" + state for name, state in coverage), sep=" | ")
         print_rows(rows)
 
 

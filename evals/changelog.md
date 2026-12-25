@@ -2,6 +2,16 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Planning through Checkpoint A
+
+- Add pinned cache and validation tasks, an optional planning prompt and
+  trace counts for repeated source reads.
+- Exercise later decisions separately with `--tags handoff`. Both providers
+  passed both handoff cases with and without the skill. These are calibration
+  checks. Keep planning experiments separate from accepted baselines.
+- Verify both fixture regressions against installed Drupal classes at base,
+  after repair and after reversal.
+
 ## Build preflight
 
 - Add clean and dirty synthetic Drupal checkouts under `--tags preflight`.

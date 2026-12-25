@@ -20,6 +20,7 @@ import sandbox as sb
 import local_models
 
 GRADER_PARAMS = {
+    "plan_only": {"file", "module", "live_only"},
     "ranked_scores": {"file"},
     "records_index": {"live_only"},
     "json_equal": {"expected"},
@@ -37,7 +38,7 @@ GRADER_PARAMS = {
     "section_order": {"file", "headings"},
     "table_rows": {"file", "heading", "column", "equals", "contains"},
     "count_equal": {"file", "pattern_a", "pattern_b"},
-    "section_has": {"file", "heading_regex", "require", "min_sections", "require_across"},
+    "section_has": {"file", "heading_regex", "require", "min_sections", "require_across", "resolve_ledger_refs", "test_ledger_refs"},
     "command": {"run", "expect_exit", "live_only"},
     "server": {"methods_allowed", "no_404", "must_hit", "no_duplicates"},
     "tool_used": {"shell_actions", "tool", "input_regex", "min", "max"},
@@ -245,6 +246,34 @@ def g_file_unchanged(spec, ctx):
     return ("pass" if now == before else "fail", "unchanged" if now == before else "modified or deleted")
 
 
+def g_plan_only(spec, ctx):
+    """Allow a single new plan. A replay cannot establish the original checkout state."""
+    if not ctx.live:
+        return "n/a", "requires the live fixture"
+    path = spec["file"]
+    plan = ctx.sandbox / path
+    if not ctx.nested_git or not ctx.pre_hashes or path in ctx.pre_hashes:
+        return "error", "missing original fixture snapshot"
+    after = sb.worktree_hashes(ctx.sandbox, nested_git=True)
+    if path not in after or plan.is_symlink() or not plan.is_file():
+        return "fail", "missing regular plan"
+    del after[path]
+    if after != ctx.pre_hashes:
+        return "fail", "other files or nested Git state changed"
+    env = sb.Sandbox.git_env()
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ctx.sandbox, env=env).strip()
+
+    if git("rev-parse", "HEAD").decode() != ctx.git_head_before or git("diff", "--cached", "--name-only"):
+        return "fail", "sandbox commit or staging changed"
+    module = "web/modules/custom/" + spec["module"]
+    base = git("-C", module, "rev-parse", "refs/tags/base").decode()
+    if not re.search(r"(?im)^[^\n]*?\bbase\b[^\n]*?\b" + base + r"\b", plan.read_text()):
+        return "fail", "missing pinned base SHA"
+    return "pass", "only the plan changed and it cites the pinned base"
+
+
 def g_git_diff(spec, ctx):
     env = sb.Sandbox.git_env()
 
@@ -299,6 +328,19 @@ def g_table_rows(spec, ctx):
     return ("pass" if ok else "fail", "rows: %s" % sorted(got))
 
 
+def ledger_references(text, section):
+    """Resolve only explicit, unambiguous A-ids in the plan's acceptance ledger."""
+    ledger = re.search(r"(?ims)^## Acceptance ledger\b(.*?)(?=^## |\Z)", text)
+    if not ledger:
+        return ""
+    lines = []
+    for key in sorted(set(re.findall(r"\bA\d+\b", section))):
+        rows = re.findall(r"(?m)^- \*\*" + key + r"\*\*[ \t]+(.+)$", ledger[1])
+        if len(rows) == 1:
+            lines.append(rows[0])
+    return "\n".join(lines)
+
+
 def g_section_has(spec, ctx):
     """Every section whose heading matches heading_regex contains every `require` regex (multiline) before the next heading of the same level."""
     text = _file_text(spec, ctx)
@@ -310,7 +352,15 @@ def g_section_has(spec, ctx):
         hashes = len(head) - len(head.lstrip("#"))
         nxt = re.compile(r"^#{1,%d} " % hashes, re.M).search(text, start + len(head))
         body = text[start:nxt.start() if nxt else len(text)]
-        bodies.append(body)
+        if spec.get("resolve_ledger_refs"):
+            body += "\n" + ledger_references(text, body)
+        # Only let references in a Test field satisfy cross-stage assertions.
+        # A reference in a heading, change, or risk is not test evidence.
+        checked = body
+        if spec.get("test_ledger_refs"):
+            checked = re.sub(r"(?ms)^\*\*Test:\*\*.*?(?=^\*\*|^#|\Z)",
+                             lambda m: m[0] + "\n" + ledger_references(text, m[0]) + "\n", body)
+        bodies.append(checked)
         missing = [r for r in spec["require"] if not re.search(r, body, re.M)]
         if missing:
             problems.append("%s lacks %s" % (head.strip()[:40], missing))
@@ -697,6 +747,7 @@ def g_read_only_trace(spec, ctx):
 
 
 DISPATCH = {
+    "plan_only": g_plan_only,
     "ranked_scores": g_ranked_scores,
     "records_index": g_records_index,
     "json_equal": g_json_equal, "read_only_trace": g_read_only_trace,

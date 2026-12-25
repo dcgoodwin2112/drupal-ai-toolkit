@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fbadge/issues/9200201/notes",
+  "query": {
+    "per_page": "100",
+    "sort": "asc",
+    "page": "1"
+  },
+  "status": 200,
+  "headers": {},
+  "body": []
+}

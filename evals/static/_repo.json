@@ -128,6 +128,12 @@
    "description": "read-only Drupal build preflight and checkout integrity",
    "check": "command",
    "run": "python3 evals/test_build_preflight.py"
+  },
+  {
+   "id": "R22",
+   "description": "pinned Drupal planning, read diagnostics and negative controls",
+   "check": "command",
+   "run": "python3 evals/test_planning.py"
   }
  ]
 }

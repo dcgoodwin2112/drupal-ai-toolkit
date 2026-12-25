@@ -90,6 +90,42 @@
   "from": "20261224-codex-9"
  },
  {
+  "case": "handoff-badge",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-badge",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 6,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
   "case": "hours-dst-boundary",
   "arm": "with",
   "verdict": "pass",

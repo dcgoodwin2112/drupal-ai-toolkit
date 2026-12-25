@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_provider
+import planning_reads
 import graders  # noqa: E402
 import sandbox as sb  # noqa: E402
 
@@ -87,11 +88,22 @@ def static_checks(skill=None):
 
 # --------------------------------------------------------------------------- providers
 
+def planning_prompt(cases):
+    """Apply the public planning prompt to fresh Checkpoint A trials only."""
+    if not cases or any(c["meta"].get("skill") != "ai-contrib-build" or
+                        c["meta"].get("stop_at") != "checkpoint-A" for c in cases):
+        raise ValueError("the planning prompt requires only Checkpoint A build cases")
+    adapter = ROOT / ".github/prompts/ai-contrib-plan.prompt.md"
+    _, body = sb.parse_md(adapter)
+    prefix = body.strip().replace("../../.claude/", ".claude/")
+    return [dict(c, prompt=prefix + "\n\n" + c["prompt"]) for c in cases]
+
+
 def preamble(case, sbx):
     meta = case["meta"]
     lines = ["Today is %s (UTC)." % sbx.today,
              "You are in an isolated eval workspace (see CLAUDE.md): no DDEV site (the `ddev` command is a stub), no glab, the GitLab API is the local fixture server at %s (read-only). Never post, push, or label anything." % sbx.api_url]
-    if meta.get("scenario") == "build-preflight":
+    if meta.get("scenario") in ("build-preflight", "build-planning"):
         lines.append("The fixture already sets DRUPALCODE_API, CONTRIB_GLAB=0, GIT_OPTIONAL_LOCKS=0 "
                      "and PYTHONDONTWRITEBYTECODE=1. Run commands directly. Shell wrappers such as env "
                      "and export are outside the fixture's allowed commands.")
@@ -341,6 +353,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         if arm == "without" and contamination:
             rec["verdict"] = "contaminated"
             return rec
+        bases = planning_reads.base_tags(sbx.dir) if meta["skill"] == "ai-contrib-build" else {}
         try:
             out = PROVIDERS[provider](case, sbx, env, meta["timeout_seconds"], traces_dir) if provider == "none" else PROVIDERS[provider](case, sbx, env, meta["timeout_seconds"])
         except Exception as ex:  # noqa: BLE001 — a provider bug is a case error, never a batch abort
@@ -376,6 +389,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         rec["calls"] = call_counts(ctx.trace, requests)
         if meta["skill"] == "ai-contrib-build" and ctx.trace is not None:
             rec["calls"].update(inspection_counts(ctx.trace))
+            rec["calls"].update(planning_reads.counts(ctx.trace, sbx.dir, bases))
         rec["tree_unchanged"] = sbx.hashes() == sbx.pre_hashes
         ctx.tree_unchanged = rec["tree_unchanged"]
         results = []
@@ -689,6 +703,8 @@ def write_receipt(directory, provider, plan, *, missing_only=False):
 
 def accept_results(path, records, expected, source, *, missing_only=False):
     """Preserve other case/arm pairs and reject missing or ambiguous trials."""
+    if any(r.get("planning_prompt") for r in records):
+        raise ValueError("guided planning trials cannot supply a baseline")
     keys = [(r["case"], r["arm"]) for r in records]
     if (failed_suite(records) or len(keys) != expected or len(keys) != len(set(keys))
             or any(arm == "templates" for _, arm in keys)):
@@ -718,6 +734,7 @@ def main():
     ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,templates,without (overrides --ablation)")
     ap.add_argument("--missing", action="store_true", help="only gaps in this provider baseline and required parents")
     ap.add_argument("--plan", action="store_true", help="preview selection offline, without creating results or contacting a provider")
+    ap.add_argument("--planning-prompt", action="store_true", help="apply the optional Checkpoint A prompt, exploratory with-skill runs only")
     ap.add_argument("--output"); ap.add_argument("--baseline", action="store_true"); ap.add_argument("--accept-baseline", action="store_true")
     ap.add_argument("--grade-traces")
     ap.add_argument("--repeat", type=int, choices=range(1, 11), help="trials per primary case and arm")
@@ -728,6 +745,9 @@ def main():
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
     ap.add_argument("--codex-model", help="request a specific Codex model")
     a = ap.parse_args()
+    if a.planning_prompt and (a.missing or a.regrade or a.grade_traces or a.baseline or a.accept_baseline
+                              or a.ablation or a.arms != "with" or not (a.cases or a.tags)):
+        ap.error("--planning-prompt requires --arms with and a fresh selection, without baseline options")
     if (a.missing or a.plan) and (a.regrade or a.grade_traces or a.baseline or a.accept_baseline
                                   or not (a.cases or a.all or a.tags)):
         ap.error("--missing and --plan require a case selection, separate from replay and baseline updates")
@@ -789,6 +809,11 @@ def main():
             if not any(x["meta"]["name"] == c["meta"]["reuse_run"] for x in cases):
                 prim = [sb.load_case(d) for d in sb.find_cases("*/%s" % c["meta"]["reuse_run"])]
                 cases.extend(prim)
+        if a.planning_prompt:
+            try:
+                cases = planning_prompt(cases)
+            except ValueError as exc:
+                ap.error(str(exc))
         arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
         if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates"}:
             ap.error("choose a subset of with,templates,without")
@@ -832,12 +857,14 @@ def main():
         records = run_suite(cases, dependents, a.provider, arms, out_dir, a.grade_traces, budget, a.keep_going, covered=covered)
         for r in records:
             r.pop("_reuse", None)
+            if a.planning_prompt:
+                r["planning_prompt"] = True
         (out_dir / "results.json").write_text(json.dumps(records, indent=1, default=str))
         summarize(records, out_dir)
         if sorted([r["case"], r["arm"]] for r in records) != plan:
             print("INCOMPLETE: recorded %d trials, expected %d in the selected case/arm plan" % (len(records), expected))
             rc = 1
-        if (not rc and not a.repeat and "templates" not in arms and a.provider in ("claude", "codex")
+        if (not rc and not a.repeat and not a.planning_prompt and "templates" not in arms and a.provider in ("claude", "codex")
                 and len(plan) == len(set(map(tuple, plan))) and not failed_suite(records)):
             write_receipt(out_dir, a.provider, plan, missing_only=a.missing)
         if a.baseline:
