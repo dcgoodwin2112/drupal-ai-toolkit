@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Frelay/issues/9300301/related_merge_requests",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "iid": 7,
+      "project_id": 9300301,
+      "state": "opened",
+      "title": "Issue #9300301: Read delivery delay",
+      "source_branch": "9300301-delivery",
+      "target_branch": "1.0.x",
+      "sha": "e1c646e3c67af515f623b35ba10bce376f821004",
+      "author": {
+        "username": "reed"
+      },
+      "web_url": "https://example.invalid/relay/-/merge_requests/7"
+    }
+  ]
+}

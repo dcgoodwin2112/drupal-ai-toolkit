@@ -28,3 +28,4 @@ if not n: sys.exit("No AI unit tests discovered")
 print("Discovered",n,"AI unit tests")'
 python3 -B evals/drupal_review.py --verify-drupal
 ddev composer test -- web/modules/contrib/ai/tests/src/Unit
+ddev exec bash evals/fixtures/complex-planning/replay/check.sh vendor

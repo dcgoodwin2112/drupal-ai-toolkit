@@ -1,0 +1,5 @@
+services:
+  directory_map.import_subscriber:
+    class: Drupal\directory_map\ImportSubscriber
+    tags:
+      - { name: event_subscriber }

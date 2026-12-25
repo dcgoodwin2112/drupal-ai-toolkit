@@ -134,6 +134,12 @@
    "description": "pinned Drupal planning, read diagnostics and negative controls",
    "check": "command",
    "run": "python3 evals/test_planning.py"
+  },
+  {
+   "id": "R23",
+   "description": "complex planning, scoped consent, import and update controls",
+   "check": "command",
+   "run": "python3 evals/test_complex_planning.py"
   }
  ]
 }

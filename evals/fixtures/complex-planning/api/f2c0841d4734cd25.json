@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Frelay/issues/9300301/notes",
+  "query": {
+    "per_page": "100",
+    "sort": "asc",
+    "page": "1"
+  },
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "id": 8101,
+      "author": {
+        "username": "observer"
+      },
+      "system": false,
+      "created_at": "2026-12-20T01:01:00Z",
+      "body": "I am an observer with push access, not a contributor. I consent to AI code for F2. No transport changes please."
+    }
+  ]
+}

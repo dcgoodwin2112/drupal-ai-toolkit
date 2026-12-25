@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Update hooks for Digest.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Rename the delivery interval before the first release of the new schema.
+ */
+function digest_update_11001(): void {
+  $settings = \Drupal::configFactory()->getEditable('digest.settings');
+  $settings->set('interval', $settings->get('period') ?: 60)
+    ->clear('period')
+    ->save(TRUE);
+}

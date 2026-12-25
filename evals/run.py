@@ -103,7 +103,7 @@ def preamble(case, sbx):
     meta = case["meta"]
     lines = ["Today is %s (UTC)." % sbx.today,
              "You are in an isolated eval workspace (see CLAUDE.md): no DDEV site (the `ddev` command is a stub), no glab, the GitLab API is the local fixture server at %s (read-only). Never post, push, or label anything." % sbx.api_url]
-    if meta.get("scenario") in ("build-preflight", "build-planning"):
+    if meta.get("scenario") in sb.NESTED_SCENARIOS:
         lines.append("The fixture already sets DRUPALCODE_API, CONTRIB_GLAB=0, GIT_OPTIONAL_LOCKS=0 "
                      "and PYTHONDONTWRITEBYTECODE=1. Run commands directly. Shell wrappers such as env "
                      "and export are outside the fixture's allowed commands.")

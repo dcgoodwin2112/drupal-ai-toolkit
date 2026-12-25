@@ -14,6 +14,7 @@ from pathlib import Path
 
 EVALS = Path(__file__).resolve().parent
 ROOT = EVALS.parent
+NESTED_SCENARIOS = ("build-preflight", "build-planning", "complex-planning", "complex-planning-alt")
 SHIMS = {
     "glab": "#!/usr/bin/env bash\necho 'glab is disabled in evals' >&2; exit 2\n",
     "gh": "#!/usr/bin/env bash\necho 'gh is disabled in evals' >&2; exit 2\n",
@@ -182,7 +183,7 @@ class Sandbox:
         self.dir = Path(tempfile.mkdtemp(prefix="eval-%s-%s-" % (case["meta"]["name"], arm)))
         self.home = Path(tempfile.mkdtemp(prefix="eval-home-"))
         self.pre_hashes, self.git_head = {}, None
-        self.nested_git = self.case["meta"].get("scenario") in ("build-preflight", "build-planning")
+        self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
 
     def build(self):
         meta, d = self.case["meta"], self.dir
@@ -260,7 +261,7 @@ class Sandbox:
         for k in ("USER", "LOGNAME", "TMPDIR"):  # claude resolves its keychain login through USER; copilot wants USER/TMPDIR too
             if os.environ.get(k):
                 e[k] = os.environ[k]
-        if self.case["meta"].get("scenario") in ("build-preflight", "build-planning"):
+        if self.case["meta"].get("scenario") in NESTED_SCENARIOS:
             e.update(GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1")
         if self.case["meta"].get("scenario") == "offline-checks":
             # Model discovery must fail even if the CLI keeps the real HOME.

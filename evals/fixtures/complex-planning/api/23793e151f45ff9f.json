@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fdirectory_map/issues/9300302",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": {
+    "iid": 9300302,
+    "project_id": 9300302,
+    "state": "opened",
+    "title": "Stop recurring import diffs",
+    "description": "Normalize destinations on incoming default storage before validation. Follow the checked-in schema's mapping key order, preserve list order, zero weights and unrelated data. Repeating import against matching active storage must show no updates. Skip absent data and leave the entire input intact for validation if the list or any row is invalid. Rows must have exactly the two typed fields. No partial rewrite. Limit this task to the transform method. Keep the event subscriber wiring unchanged."
+  }
+}

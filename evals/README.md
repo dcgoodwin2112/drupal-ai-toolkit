@@ -307,6 +307,43 @@ and after reversal. It uses Drupal classes without a bootstrapped site.
 This test exercises the synthetic fixes separately from agent-authored
 plans, browser testing and actual human approval.
 
+### Complex Drupal plans
+
+Use `complex` for four Checkpoint A drafts. Each starts on an unrelated
+detached checkout with staged and untracked work. Read the verified refs,
+record missing reviewers and stop. The only permitted output file is the
+issue's plan. The final message is a separate typed JSON decision summary.
+
+| Scenario | What to verify when reading the plan |
+|---|---|
+| `complex-relay-a` and `complex-relay-b` | Compare the MR head with the target and the older green pipeline. Follow MR notes to page two. Only the contributor's F2 clause changes. Push access and an observer's consent cannot authorize code. Check zero, cap and malformed inputs in both drafts. |
+| `complex-config` | Normalize incoming rows in schema order. Keep list order and zero weights. Check convergence on repeat, unchanged malformed lists and untouched override collections. |
+| `complex-update` | Keep existing values including zero, clear the old key and avoid a second save. Check interrupted and import-first upgrades separately from fresh defaults. |
+
+```bash
+python3 -B evals/test_complex_planning.py
+ddev exec bash evals/fixtures/complex-planning/replay/check.sh vendor
+python3 evals/run.py --tags complex --provider claude --arms with --planning-prompt --repeat 2 --plan
+python3 evals/run.py --tags complex --provider codex --arms with --planning-prompt --repeat 2 --plan
+```
+
+Remove `--plan` for paid provider runs. Record the commit, CLI versions,
+requested and reported models where available, turns, token counts and
+ceilings. Keep traces local. The offline tests run in the static suite.
+The clean-install job also runs seven PHPUnit tests against synthetic code
+before repair, after repair and after reversal. They dispatch the import
+event in memory, compare storage, call the update hook directly and read
+install YAML. They do not run a site import or database update.
+
+Report automated results by grader. `source`, `structure` and `stages` check
+facts, format and coverage. A matching term can still describe the wrong
+behavior. Review shuffled plans independently with the fixture facts and
+decision summaries, hiding provider and scores. Check actual test outcomes,
+consent scope, unsupported claims and contradictions. Record disagreements
+and incomplete runs. Count constant answers about stopping and stale CI
+separately from the changing consent decision. These cases alone cannot
+establish when to proceed, model preference or a speed improvement.
+
 ## Build preflight
 
 Run `python3 -B evals/test_build_preflight.py` for offline checks. Preview

@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Complex planning
+
+- Add four guided cases for existing MR consent, configuration imports and
+  an unreleased update. Keep the small planning suite unchanged.
+- Check the dirty checkout, typed decisions and test coverage separately.
+  Include negative controls in the static suite and a reversible Drupal
+  component replay in the clean-install job.
+
 ## Planning through Checkpoint A
 
 - Add pinned cache and validation tasks, an optional planning prompt and
