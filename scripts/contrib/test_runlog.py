@@ -269,7 +269,7 @@ class ExtractTests(unittest.TestCase):
             self.assertEqual(runlog.extract(p, out), [])
             p = write(tmp, [human("secret prompt")] + skill_run("ai-contrib-log", n=3), name="t.jsonl")
             rec = json.loads(runlog.extract(p, out)[0].read_text())
-            self.assertEqual(set(rec), {"run_id", "skill", "started", "ended", "truncated", "turns", "tool_calls", "subagent_records", "files_written", "items_touched", "tokens", "interruptions", "budget",
+            self.assertEqual(set(rec), {"schema", "live", "run_id", "skill", "started", "ended", "truncated", "turns", "tool_calls", "subagent_records", "files_written", "items_touched", "tokens", "interruptions", "budget",
                                         "model", "models", "model_switches", "fallbacks", "first_fallback", "effort", "tokens_by_model", "subagents", "cost_usd_nominal"})
             self.assertEqual((rec["model"], rec["models"], rec["effort"], rec["subagents"], rec["cost_usd_nominal"]), (None, {}, {}, [], None))  # a transcript without the model fields degrades to empty, cost unknown
             self.assertNotIn(SID, json.dumps(rec)); self.assertNotIn("secret", json.dumps(rec))
@@ -308,30 +308,30 @@ class ByItemTests(unittest.TestCase):
 
     def test_runs_joined_by_review_dir_and_unattributed_listed(self):
         recs = [
-            self._rec("a", "ai-contrib-review", ["contributions/issues/9100007/PLAN.md"], 50, 39, "2026-09-08T17:45:00.000Z", "2026-09-08T19:15:00.000Z"),
-            self._rec("b", "ai-contrib-review", ["contributions/issues/9100007/LEDGER.md", "contributions/issues/9100007/scripts/seed.php"], 22, 20, "2026-09-09T03:45:00.000Z", "2026-09-09T04:15:00.000Z"),
+            self._rec("a", "ai-contrib-review", ["contributions/issues/3500007/PLAN.md"], 50, 39, "2026-09-08T17:45:00.000Z", "2026-09-08T19:15:00.000Z"),
+            self._rec("b", "ai-contrib-review", ["contributions/issues/3500007/LEDGER.md", "contributions/issues/3500007/scripts/seed.php"], 22, 20, "2026-09-09T03:45:00.000Z", "2026-09-09T04:15:00.000Z"),
             self._rec("c", "ai-contrib-log", ["contributions/2026-sprint-18.md"], 8, 7, "2026-09-09T04:20:00.000Z", "2026-09-09T04:30:00.000Z"),
-            self._rec("d", "ai-contrib-review", ["contributions/issues/9100008/GOAL.md"], 4, 3, "2026-09-07T10:00:00.000Z", "2026-09-07T10:10:00.000Z"),
+            self._rec("d", "ai-contrib-review", ["contributions/issues/3500008/GOAL.md"], 4, 3, "2026-09-07T10:00:00.000Z", "2026-09-07T10:10:00.000Z"),
         ]
         s = runlog.by_item(recs)
         self.assertIn("item\truns\tskills\tturns\ttool_calls", s)
-        self.assertRegex(s, r"(?m)^9100007\t2\tai-contrib-review\t72\t59\t200\t20\t10\t10\.5\t2026-09-08T17:45\t2026-09-09T04:15\t-\t0\t-$")  # records older than the model fields: no model, no cost
-        self.assertRegex(s, r"(?m)^9100008\t1\t")
+        self.assertRegex(s, r"(?m)^3500007\t2\tai-contrib-review\t72\t59\t200\t20\t10\t10\.5\t2026-09-08T17:45\t2026-09-09T04:15\t-\t0\t-\t-\t0\t-\trun$")  # records older than the model fields: no model, no cost
+        self.assertRegex(s, r"(?m)^3500008\t1\t")
         self.assertRegex(s, r"(?m)^\(unattributed\)\t1\tai-contrib-log\t8\t7\t")
-        self.assertLess(s.index("9100008"), s.index("9100007"))  # ordered by first run
-        recs[2]["items_touched"] = {"9100007": 4, "9100008": 1}  # a log run that mostly edited this review dir, read another once
-        self.assertRegex(runlog.by_item(recs), r"(?m)^9100007\t3\tai-contrib-log,ai-contrib-review\t80\t66\t")
-        self.assertRegex(runlog.by_item(recs), r"(?m)^9100008\t1\t")  # the passing mention did not add a run there
-        self.assertEqual(runlog.dominant_items({"items_touched": {"7": 2, "9": 2}}), ["7", "9"])  # ties share
-        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/issues/5/x.md"]}), ["5"])
-        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/reviews/5/x.md"]}), ["5"])
+        self.assertLess(s.index("3500008"), s.index("3500007"))  # ordered by first run
+        recs[2]["items_touched"] = {"3500007": 4, "3500008": 1}  # a log run that mostly edited this review dir, read another once
+        self.assertRegex(runlog.by_item(recs), r"(?m)^3500007\t3\tai-contrib-log,ai-contrib-review\t80\t66\t")
+        self.assertRegex(runlog.by_item(recs), r"(?m)^3500008\t1\t")  # the passing mention did not add a run there
+        self.assertEqual(runlog.dominant_items({"items_touched": {"3500007": 2, "3500009": 2}}), ["3500007", "3500009"])  # ties share
+        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/issues/3500005/x.md"]}), ["3500005"])
+        self.assertEqual(runlog.dominant_items({"items_touched": [], "files_written": ["contributions/reviews/3500005/x.md"]}), ["3500005"])
 
     def test_summarize_by_item_flag(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "runs"; d = out / "2026-sprint-18"; d.mkdir(parents=True)
-            (d / "a.json").write_text(json.dumps(self._rec("a", "ai-contrib-review", ["contributions/issues/1/PLAN.md"], 3, 3, "2026-09-08T10:00:00.000Z", "2026-09-08T10:30:00.000Z")))
+            (d / "a.json").write_text(json.dumps(self._rec("a", "ai-contrib-review", ["contributions/issues/3500001/PLAN.md"], 3, 3, "2026-09-08T10:00:00.000Z", "2026-09-08T10:30:00.000Z")))
             s = runlog.summarize(18, out, items=True)
-            self.assertRegex(s, r"(?m)^1\t1\tai-contrib-review\t3\t3\t")
+            self.assertRegex(s, r"(?m)^3500001\t1\tai-contrib-review\t3\t3\t")
             self.assertIn("0 run records", runlog.summarize(19, out, items=True))
 
 
@@ -359,7 +359,7 @@ class ModelTests(unittest.TestCase):
             rec = self.record([human("go")] + with_model(skill_run("ai-contrib-review", n=3), "claude-opus-5-5"), tmp)
             self.assertEqual((rec["model"], rec["models"], rec["effort"]), ("claude-opus-5-5", {"claude-opus-5-5": 4}, {"high": 4}))
             self.assertEqual((rec["model_switches"], rec["fallbacks"], rec["first_fallback"]), (0, 0, None))
-            self.assertEqual(rec["tokens_by_model"], {"claude-opus-5-5": {"input": 4, "output": 40, "cache_read": 400, "cache_write": 20}})
+            self.assertEqual(rec["tokens_by_model"], {"claude-opus-5-5": {"input": 4, "output": 40, "cache_read": 400, "cache_write": 20, "cache_write_1h": 0}})
             self.assertEqual(rec["tokens_by_model"]["claude-opus-5-5"], rec["tokens"])
             # 4 in x $4 + 40 out x $20 + 400 cache read x $0.20 + 20 cache write x $5, per MTok
             self.assertEqual(rec["cost_usd_nominal"], round((4 * 4 + 40 * 20 + 400 * 0.20 + 20 * 5) / 1e6, 2))
@@ -404,7 +404,7 @@ class ModelTests(unittest.TestCase):
                 "agent-a3": ({"agentType": "general-purpose", "toolUseId": "toolu_other"}, sub(40)),                 # another run's subagent
             })
             self.assertEqual([(a["agent_type"], a["model"], a["replies"]) for a in rec["subagents"]], [("general-purpose", "claude-opus-5-5", 2), ("Explore", "claude-opus-5-5", 2)])
-            self.assertEqual(rec["subagents"][0]["tokens"], {"input": 2, "output": 20, "cache_read": 200, "cache_write": 10})
+            self.assertEqual(rec["subagents"][0]["tokens"], {"input": 2, "output": 20, "cache_read": 200, "cache_write": 10, "cache_write_1h": 0})
             self.assertNotIn("tool_use_id", rec["subagents"][0])
             self.assertEqual(rec["subagent_records"], 0)  # the old in-transcript count stays as it was
 
@@ -412,10 +412,10 @@ class ModelTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rd = lambda iid, req, i: tool("Read", {"file_path": "/x/contributions/issues/%s/LEDGER.md" % iid}, req=req, i=i)
             spawn = tool("Agent", {"prompt": "audit"}, req="a3", i=3)
-            recs = [human("review 111")] + with_model([rd("111", "a1", 1), tool("Bash", req="a2", i=2), spawn], "claude-fable-5-2", "medium") \
+            recs = [human("review 3500111")] + with_model([rd("3500111", "a1", 1), tool("Bash", req="a2", i=2), spawn], "claude-fable-5-2", "medium") \
                 + with_model([tool("Bash", req="x1", skill="ai-sprint-radar", i=4)], "claude-fable-5-2", "medium") \
                 + with_model([tool("Bash", req="x2", i=5)], "claude-fable-5-2", "medium") \
-                + with_model([rd("222", "b1", 6), tool("Bash", req="b2", i=7)], "claude-opus-5-5")
+                + with_model([rd("3500222", "b1", 6), tool("Bash", req="b2", i=7)], "claude-opus-5-5")
             sub_recs = with_model([tool("Read", req="s1", i=3, sidechain=True)], "claude-opus-5-5")
             p = write(tmp, recs)
             d = Path(tmp) / "s" / "subagents"; d.mkdir(parents=True)
@@ -424,14 +424,14 @@ class ModelTests(unittest.TestCase):
             out = Path(tmp) / "runs"
             self.assertEqual([json.loads(f.read_text())["skill"] for f in runlog.extract(p, out)], ["ai-sprint-radar"])  # no review skill run in this session
             recs_out = {r["item"]: r for r in (json.loads(f.read_text()) for f in out.rglob("items/*.json"))}
-            self.assertEqual(sorted(recs_out), ["111", "222"])
-            self.assertEqual((recs_out["111"]["models"], recs_out["111"]["effort"]), ({"claude-fable-5-2": 3}, {"medium": 3}))  # the radar reply and the one after it are left out
-            self.assertEqual([a["model"] for a in recs_out["111"]["subagents"]], ["claude-opus-5-5"])
-            self.assertEqual((recs_out["222"]["model"], recs_out["222"]["subagents"]), ("claude-opus-5-5", []))
+            self.assertEqual(sorted(recs_out), ["3500111", "3500222"])
+            self.assertEqual((recs_out["3500111"]["models"], recs_out["3500111"]["effort"]), ({"claude-fable-5-2": 3}, {"medium": 3}))  # the radar reply and the one after it are left out
+            self.assertEqual([a["model"] for a in recs_out["3500111"]["subagents"]], ["claude-opus-5-5"])
+            self.assertEqual((recs_out["3500222"]["model"], recs_out["3500222"]["subagents"]), ("claude-opus-5-5", []))
             self.assertNotIn(SID, json.dumps(recs_out))
             s = runlog.drivers(18, out)
-            self.assertRegex(s, r"(?m)^111\tclaude-fable-5-2\tclaude-fable-5-2 x3\tmedium\t1\t30\t300\tclaude-opus-5-5 x1\t0\t")
-            self.assertRegex(s, r"(?m)^222\tclaude-opus-5-5\t")
+            self.assertRegex(s, r"(?m)^3500111\tclaude-fable-5-2\tclaude-fable-5-2 x3\tmedium\t1\t30\t300\tclaude-opus-5-5 x1\t0\t")
+            self.assertRegex(s, r"(?m)^3500222\tclaude-opus-5-5\t")
             self.assertIn("0 item records", runlog.drivers(19, out))
             self.assertIn("records\t1\t", runlog.summarize(18, out))  # item records never enter the run summaries
 
@@ -466,6 +466,120 @@ class ModelTests(unittest.TestCase):
             quiet = write(tmp, [human("go")] + with_model(skill_run("ai-contrib-review", n=3, req_prefix="q"), "claude-fable-5-2"), name="q.jsonl")
             p = quiet
             self.assertEqual(fire(), "")  # high effort, one model: nothing to say
+
+
+def spend(recs, at, write=5, read=100, hour=False):
+    """Give each reply a timestamp, a message id and cache usage."""
+    for o in recs:
+        o["timestamp"] = at
+        if o["type"] == "assistant":
+            o["message"]["usage"].update(cache_creation_input_tokens=write, cache_read_input_tokens=read,
+                                         cache_creation={"ephemeral_1h_input_tokens": write if hour else 0, "ephemeral_5m_input_tokens": 0 if hour else write})
+    return recs
+
+
+class TelemetryTests(unittest.TestCase):
+    A, B = "3500111", "3500222"
+    OTHER = "99999999-2222-3333-4444-555555555555"
+
+    def doc(self, iid, req, skill=None):
+        return tool("Read", {"file_path": "/x/contributions/issues/%s/LEDGER.md" % iid}, req=req, skill=skill)
+
+    def items(self, tmp, recs, name="s.jsonl"):
+        runlog.extract(write(tmp, recs, name), Path(tmp) / "runs")
+        return {r["item"]: r for r in (json.loads(f.read_text()) for f in (Path(tmp) / "runs").rglob("items/*.json"))}
+
+    def test_item_budget_covers_work_after_the_next_user_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            recs = [human("review"), load("ai-contrib-review")] + [self.doc(self.A, "a%d" % i, "ai-contrib-review") for i in range(3)] + [text("a9", "ai-contrib-review")]
+            recs += [human("go on")] + [tool("Bash", req="b%d" % i) for i in range(5)] + [human("<task-notification>done"), tool("Bash", req="c1")]
+            recs += [human("[Request interrupted by user]"), human("now the other one"), self.doc(self.B, "d1")]
+            got = self.items(tmp, with_model(recs, "claude-opus-5-6"))
+            self.assertEqual((sum(got[self.A]["tool_calls"].values()), got[self.A]["prompts"], got[self.A]["interruptions"]), (9, 2, 1))
+            self.assertEqual((got[self.A]["skills"], got[self.B]["prompts"], got[self.B]["interruptions"]), (["ai-contrib-review"], 1, 0))
+            run = runlog.load_records(18, Path(tmp) / "runs")[1]
+            self.assertEqual([sum(r["tool_calls"].values()) for r in run], [3])
+            table = runlog.summarize(18, Path(tmp) / "runs", items=True)
+            self.assertRegex(table, r"(?m)^%s\t1\tai-contrib-review\t\d+\t9\t.*\t2\t1\t0\titem$" % self.A)  # the skill run is not added again
+            log = {"run_id": "l", "skill": "ai-contrib-log", "started": "2026-09-08T12:00:00Z", "turns": 2, "tool_calls": {"Bash": 2}, "items_touched": {self.A: 1}, "interruptions": 0}
+            table = runlog.by_item([log], runlog.load_items(18, Path(tmp) / "runs"))
+            self.assertRegex(table, r"(?m)^%s\t2\tai-contrib-log,ai-contrib-review\t\d+\t11\t.*\t2\t1\t0\titem$" % self.A)
+
+    def test_interrupt_marker_after_a_run_counts_once(self):
+        recs = [human("a")] + skill_run("ai-contrib-review", stop="tool_use") + [human("[Request interrupted by user for tool use]"), human("stop")]
+        self.assertEqual([r["interruptions"] for r in runlog.runs(recs)], [1])
+        recs = [human("a")] + skill_run("ai-contrib-review") + [human("thanks")]
+        self.assertEqual([r["interruptions"] for r in runlog.runs(recs)], [0])
+
+    def test_item_without_tool_counts_falls_back_to_its_runs(self):
+        run = {"run_id": "a", "skill": "ai-contrib-review", "started": "2026-09-08T10:00:00Z", "ended": "2026-09-08T11:00:00Z", "turns": 3,
+               "tool_calls": {"Bash": 3}, "items_touched": {self.A: 2}, "tokens": {}}
+        old = {"item": self.A, "models": {}, "subagents": [], "started": "2026-09-08T10:00:00Z", "cost_usd_nominal": 9}
+        self.assertRegex(runlog.by_item([run], [old]), r"(?m)^%s\t1\tai-contrib-review\t3\t3\t.*\trun$" % self.A)
+
+    def test_cache_writes_are_priced_by_ttl(self):
+        t = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 1_000_000}
+        self.assertEqual(runlog.nominal_cost({"claude-opus-5-6": t}), 5.0)
+        self.assertEqual(runlog.nominal_cost({"claude-opus-5-6": dict(t, cache_write_1h=1_000_000)}), 8.0)
+        self.assertEqual(runlog.nominal_cost({"claude-sonnet-5-6": dict(t, cache_write_1h=400_000)}), 3.1)
+        with tempfile.TemporaryDirectory() as tmp:
+            recs = spend(with_model([self.doc(self.A, "a1")], "claude-opus-5-6"), _ts(1), write=70, hour=True)
+            tokens = self.items(tmp, recs)[self.A]["tokens"]
+            self.assertEqual((tokens["cache_write"], tokens["cache_write_1h"]), (70, 70))
+
+    def test_resume_rewrite_needs_a_long_pause_and_a_mostly_rewritten_context(self):
+        big, m = 200_000, "claude-opus-5-6"
+        def one(req, at, **k):
+            return spend(with_model([self.doc(self.A, req)], m), "2026-09-08T%s:00.000Z" % at, **k)
+        recs = one("a1", "10:00", write=big) + one("a2", "10:50", write=big) + one("a3", "12:00", write=big) + one("a4", "14:00", write=9, read=big) + one("a5", "16:00", write=9, read=0)
+        dup = json.loads(json.dumps(recs[2])); dup["uuid"] = "dup"
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.items(tmp, recs[:3] + [dup] + recs[3:])[self.A]["resume_rewrites"], {"count": 1, "tokens": big})
+
+    def fork(self):
+        shared = with_model([human("a"), load("ai-contrib-review")] + [self.doc(self.A, "a%d" % i, "ai-contrib-review") for i in range(3)] + [text("a9", "ai-contrib-review")], "claude-opus-5-6")
+        mine = lambda n, req: with_model([tool("Bash", req=req + str(i), skill="ai-contrib-review") for i in range(n)], "claude-opus-5-6")
+        return shared, mine(1, "o"), [dict(o, sessionId=self.OTHER) for o in mine(4, "f")]
+
+    def test_fork_history_counts_once_and_the_branch_is_kept(self):
+        shared, orig, branch = self.fork()
+        for order in ((SID, self.OTHER), (self.OTHER, SID)):
+            with tempfile.TemporaryDirectory() as tmp:
+                body = {SID: shared + orig, self.OTHER: shared + branch}
+                paths = {sid: write(tmp, recs, sid + ".jsonl") for sid, recs in body.items()}
+                for sid in order:
+                    runlog.extract(paths[sid], Path(tmp) / "runs")
+                recs = [json.loads(f.read_text()) for f in (Path(tmp) / "runs").rglob("items/*.json")]
+                self.assertEqual(sorted(sum(r["tool_calls"].values()) for r in recs), [4, 4])  # 3 shared + 1, and 4 on the branch
+                self.assertEqual(sorted(sum(r["tool_calls"].values()) for r in runlog.load_records(18, Path(tmp) / "runs")[1]), [4, 4])
+
+    def test_fork_keeps_its_history_when_the_original_is_gone(self):
+        shared, _, branch = self.fork()
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(sum(self.items(tmp, shared + branch, self.OTHER + ".jsonl")[self.A]["tool_calls"].values()), 7)
+
+    def test_a_newer_schema_replaces_a_record_that_ended_later(self):
+        old = {"ended": "2026-09-08T12:00:00Z", "truncated": None}
+        self.assertFalse(runlog.stale(old, {"schema": 2, "ended": "2026-09-08T11:00:00Z"}))
+        self.assertTrue(runlog.stale(dict(old, schema=2), {"schema": 2, "ended": "2026-09-08T11:00:00Z"}))
+
+    def test_toolkit_development_is_kept_out_of_the_summaries(self):
+        self.assertTrue(runlog.is_live("ai-contrib-build", {self.A: 1}, 2, 25))
+        self.assertTrue(runlog.is_live("ai-contrib-build", {self.A: 1, "9300301": 5}))
+        self.assertFalse(runlog.is_live("ai-contrib-build", {"9300301": 2}))
+        self.assertFalse(runlog.is_live("ai-contrib-review", {self.A: 1}, 41, 88))
+        self.assertFalse(runlog.is_live("ai-sprint-radar", {}, 1, 30))
+        self.assertTrue(runlog.is_live("ai-sprint-retro", {}, 3, 5))
+        for path, hit in (("python3 evals/run.py --static", True), ("/x/drupal-ai-toolkit/evals/cases/a", True), ("web/modules/contrib/ai/evals/run.php", False)):
+            self.assertEqual(bool(runlog.EVALS_RE.search(json.dumps({"command": path}))), hit, path)
+        with tempfile.TemporaryDirectory() as tmp:
+            recs = [human("a"), load("ai-contrib-build")] + [tool("Bash", {"command": "python3 evals/run.py"}, req="r%d" % i, skill="ai-contrib-build") for i in range(3)]
+            out = Path(tmp) / "runs"
+            self.assertEqual(self.items(tmp, with_model(recs + [self.doc("9300301", "x")], "claude-opus-5-6")), {})
+            self.assertFalse(runlog.load_records(18, out)[1][0]["live"])
+            self.assertIn("1 not live", runlog.summarize(18, out))
+            runlog.extract(write(tmp, [human("b")] + skill_run("ai-contrib-log", req_prefix="q"), "t.jsonl"), out)
+            self.assertIn("records\t1\tin_progress\t0\tcompaction_truncated\t0\tnot_live\t1\t", runlog.summarize(18, out))
 
 
 if __name__ == "__main__":

@@ -19,7 +19,8 @@ NAMED = re.compile(r"(?:^|\s)[/$](" + SKILLS + r")\b")
 HELPERS = {"hours": "ai-sprint-hours", "harvest": "ai-contrib-log", "sprint": "ai-sprint-radar",
            "lookup": "ai-sprint-radar", "refresh": "ai-contrib-log", "runlog": "ai-sprint-retro"}
 HELPER = re.compile(r"""(?:^|[\s/;&|`'"])scripts/contrib/([a-z-]+)\.sh(?=$|[\s;&|`'"})\\])""")
-KEYS = {"input": "input_tokens", "output": "output_tokens", "cache_read": "cached_input_tokens"}
+KEYS = {"input": "input_tokens", "output": "output_tokens", "cache_read": "cached_input_tokens", "cache_write": "cache_write_input_tokens"}
+LONG_REQUEST = 272_000  # above this many input tokens a whole request is billed at higher rates than log.PRICES holds
 
 
 def current_model(root=log.ROOT):
@@ -67,7 +68,7 @@ def turns(events):
                 yield classify(turn)
             turn = dict(id=data.get("turn_id"), started=stamp, skill=None, skills=set(), helpers=set(), calls=Counter(),
                         items=Counter(), effort=Counter(), models=Counter(), tokens=Counter(),
-                        fallbacks=0, interrupted=False, completed=False)
+                        fallbacks=0, interrupted=False, completed=False, evals=0, long=False)
         if not turn:
             continue
         turn["ended"] = stamp or turn["started"]
@@ -88,13 +89,15 @@ def turns(events):
             turn["calls"][name] += 1
             raw = str(data.get("input") or data.get("arguments") or data.get("action") or "")
             turn["items"].update(log.ITEM_RE.findall(raw))
+            turn["evals"] += bool(log.EVALS_RE.search(raw))
             turn["skills"].update(FILE.findall(raw))
             turn["helpers"].update(HELPER.findall(raw))
         elif kind == "token_count":
             now = (data.get("info") or {}).get("total_token_usage") or {}
             if now:
                 for key, field in KEYS.items():
-                    turn["tokens"][key] += max(0, now.get(field, 0) - totals.get(field, 0))
+                    turn["tokens"][key] += max(0, (now.get(field) or 0) - (totals.get(field) or 0))
+                turn["long"] |= ((data["info"].get("last_token_usage") or {}).get("input_tokens") or 0) > LONG_REQUEST
                 totals = now
         elif kind in ("task_complete", "turn_aborted"):
             turn["completed"] = True
@@ -132,22 +135,21 @@ def extract(path, out=log.OUT, root=log.ROOT, active=None, model=None):
             t["models"][model] = 1
         uid = hashlib.sha256(("codex:" + t["id"]).encode()).hexdigest()[:12]
         tokens = {k: t["tokens"][k] for k in KEYS}
-        tokens["input"] = max(0, tokens["input"] - tokens["cache_read"])
-        tokens["cache_write"] = 0
+        tokens["input"] = max(0, tokens["input"] - tokens["cache_read"] - tokens["cache_write"])
         mid = log.dominant(t["models"]) if t["models"] else None
+        by_model = {mid: tokens} if mid and len(t["models"]) == 1 else {}
         budget, count = log.declared_budget(t["skill"]), sum(t["calls"].values())
-        rec = dict(client="codex", run_id=uid, skill=t["skill"], started=t["started"], ended=t["ended"],
+        rec = dict(schema=log.SCHEMA, live=log.is_live(t["skill"], t["items"], t["evals"], sum(t["calls"].values())), client="codex", run_id=uid, skill=t["skill"], started=t["started"], ended=t["ended"],
                    truncated=None if active or t["completed"] else "eof", turns=count + 1, tool_calls=t["calls"],
                    files_written=[], items_touched=t["items"], tokens=tokens, interruptions=int(t["interrupted"]),
                    model=mid, models=t["models"], effort=t["effort"], fallbacks=t["fallbacks"], subagents=[],
-                   tokens_by_model={mid: tokens} if mid and len(t["models"]) == 1 else {},
-                   cost_usd_nominal=None, budget=dict(declared=budget, observed=count,
-                                                     breach=budget is not None and count > budget))
+                   tokens_by_model=by_model, cost_usd_nominal=None if t["long"] else log.nominal_cost(by_model),
+                   budget=dict(declared=budget, observed=count, breach=budget is not None and count > budget))
         folder = out / log.sprint_dir(dt.date.fromisoformat(t["started"][:10]), root)
         dest = folder / (uid + ".json")
         if log.write_atomic(dest, rec):
             written.append(dest)
-        if t["skill"] in log.WARN_SKILLS and mid:
+        if t["skill"] in log.WARN_SKILLS and mid and rec["live"]:
             for iid in log.dominant_items(rec):
                 log.write_atomic(folder / "items" / (iid + "-" + uid + ".json"), dict(rec, item=iid, session=session))
     return written

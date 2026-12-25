@@ -34,13 +34,22 @@ TRACKED = ("ai-sprint-radar", "ai-contrib-review", "ai-contrib-build", "ai-contr
 SPRINT1_START = dt.date(2026, 1, 12)  # same anchor as contrib.py; only used before the first ledger header
 MIN_TOOL_CALLS = 3
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-# Nominal API prices, USD per MTok: (input, output, cache read); cache write = 1.25 x input. Runs are subscription-billed,
-# so this is a comparison unit across models, not spend. An id missing here makes the run's cost null.
-PRICES = {"claude-fable-5-2": (8, 40, 0.20), "claude-fable-5-1": (10, 50, 0.25), "claude-opus-5-5": (4, 20, 0.20),
-          "claude-sonnet-5-5": (2, 10, 0.10), "claude-haiku-5-5": (0.10, 0.50, 0.01)}
+SCHEMA = 2  # 2: whole-item records, cache writes split by TTL, copied fork history left out
+# Nominal API prices, USD per MTok: (input, output, cache read). Runs are subscription-billed, so this is a comparison unit
+# across models, not spend. An id missing here makes the run's cost null. Checked 2026-12-25 against
+# platform.claude.com/docs/en/about-claude/pricing (Haiku: prompts up to 100k tokens) and
+# developers.openai.com/api/docs/pricing (standard tier, requests up to 272k input tokens).
+PRICES = {"claude-fable-5-2": (8, 40, 0.20), "claude-fable-5-1": (10, 50, 0.25), "claude-fable-5": (10, 50, 1),
+          "claude-opus-5-6": (4, 20, 0.20), "claude-opus-5-5": (4, 20, 0.20), "claude-opus-5": (5, 25, 0.50),
+          "claude-sonnet-5-6": (2, 10, 0.10), "claude-sonnet-5-5": (2, 10, 0.10),
+          "claude-haiku-5-5": (0.10, 0.50, 0.01), "gpt-6.3-astra": (8, 40, 0.40), "gpt-6.2-sol": (2, 10, 0.10),
+          "gpt-6.1-sol": (2, 10, 0.10), "gpt-6-sol": (2, 10, 0.20)}
+CACHE_WRITE, CACHE_WRITE_1H = 1.25, 2  # x input price; OpenAI's shortest-lived write is also 1.25
+RESUME_GAP_S, RESUME_MIN_TOKENS = 3600, 50_000  # the main thread's cache lives one hour
 EFFORT_RANK = {"low": 0, "medium": 1, "high": 2, "xhigh": 3, "max": 4}
 WARN_SKILLS = ("ai-contrib-review", "ai-contrib-build")  # runs whose model or effort drift is worth a Stop-hook line
-TOKEN_KEYS = (("input", "input_tokens"), ("output", "output_tokens"), ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens"))
+TOKEN_KEYS = (("input", "input_tokens"), ("output", "output_tokens"), ("cache_read", "cache_read_input_tokens"), ("cache_write", "cache_creation_input_tokens"),
+              ("cache_write_1h", "ephemeral_1h_input_tokens"))  # the 1h part of cache_write, not an addition to it
 
 
 # --------------------------------------------------------------------------- transcript reading
@@ -73,6 +82,15 @@ def is_human_prompt(o):
     if isinstance(c, str):
         return True
     return isinstance(c, list) and not any(b.get("type") == "tool_result" for b in blocks(o))
+
+
+def prompt_kind(o):
+    """interrupt | prompt | None. Task notifications, slash commands and shell echoes are also stored as user text."""
+    if o.get("isSidechain") or not is_human_prompt(o):
+        return None
+    c = o["message"]["content"]
+    text = (c if isinstance(c, str) else " ".join(b.get("text", "") for b in blocks(o))).lstrip()
+    return "interrupt" if text.startswith("[Request interrupted") else None if text.startswith("<") else "prompt"
 
 
 LOAD_RE = re.compile(r"Base directory for this skill:\s*\S*/\.claude/skills/([\w-]+)\s*$", re.M)
@@ -151,6 +169,8 @@ def runs(records):
         if boundary == "compaction":
             close("compaction")
         if skill is None:
+            if cur and prompt_kind(recs[0]) == "interrupt":
+                cur["interruptions"] += 1
             close()
             continue
         fresh = boundary == "reinvoke" or any(record_marker(o)[1] for o in recs if not o.get("isSidechain"))  # a load marker = a new invocation
@@ -207,7 +227,18 @@ def sprint_dir(day, root=ROOT):
 
 
 # The folder was `reviews/` until 2026-12-01; older transcripts and run records carry that name.
-ITEM_RE = re.compile(r"contributions/(?:issues|reviews)/(\d+)/")
+ITEM_RE = re.compile(r"contributions/(?:issues|reviews)/(\d{7})/")
+FIXTURE_RE = re.compile(r"1000001|9\d{6}")  # ids the evals and tests use; real issue ids start at 3
+EVALS_RE = re.compile(r"(?:^|[\s\"'=(:]|drupal-ai-(?:toolkit|dev)/)evals/(?:run|sandbox|test_|cases|fixtures|baselines|static)")
+
+
+def is_live(skill, items, evals=0, calls=0):
+    """False for toolkit development: only fixture ids; or eval files with no real item, or in a quarter of the calls
+    beside one. The retro may run evals."""
+    real = [i for i in items or () if not FIXTURE_RE.fullmatch(i)]
+    if items and not real:
+        return False
+    return skill == "ai-sprint-retro" or not evals or bool(real) and evals * 4 < calls
 
 
 def repo_relative(p, root=ROOT):
@@ -219,6 +250,15 @@ def repo_relative(p, root=ROOT):
         return None
 
 
+def usage_tokens(u):
+    u = dict(u, **(u.get("cache_creation") or {}))
+    return {k: int(u.get(src) or 0) for k, src in TOKEN_KEYS}
+
+
+def message_id(o):
+    return (o.get("message") or {}).get("id") or o.get("requestId") or o.get("uuid")
+
+
 def model_usage(assistant):
     """Per-reply model facts from assistant records (one reply = one message id, however many content-block records):
     replies and tokens per served model, effort levels, model changes between consecutive replies, and replies whose
@@ -228,7 +268,7 @@ def model_usage(assistant):
     for o in assistant:
         m = o.get("message") or {}
         model = m.get("model")
-        mid = m.get("id") or o.get("requestId") or o.get("uuid")
+        mid = message_id(o)
         if not model or model == "<synthetic>" or mid in seen:
             continue
         seen.add(mid)
@@ -247,8 +287,8 @@ def model_usage(assistant):
             first = first or {"requested": req, "served": model, "at": o.get("timestamp")}
         if isinstance(m.get("usage"), dict):
             t = by_model.setdefault(model, {k: 0 for k, _ in TOKEN_KEYS})
-            for k, src in TOKEN_KEYS:
-                t[k] += int(m["usage"].get(src) or 0)
+            for k, n in usage_tokens(m["usage"]).items():
+                t[k] += n
     return {"models": models, "effort": effort, "tokens_by_model": by_model, "model_switches": switches,
             "fallbacks": fallbacks, "first_fallback": first}
 
@@ -266,7 +306,9 @@ def nominal_cost(by_model):
         price = PRICES.get(model)
         if not price:
             return None
-        total += (t["input"] * price[0] + t["output"] * price[1] + t["cache_read"] * price[2] + t["cache_write"] * price[0] * 1.25) / 1e6
+        hour = t.get("cache_write_1h", 0)
+        write = (t["cache_write"] - hour) * CACHE_WRITE + hour * CACHE_WRITE_1H
+        total += (t["input"] * price[0] + t["output"] * price[1] + t["cache_read"] * price[2] + write * price[0]) / 1e6
     return round(total, 2)
 
 
@@ -297,19 +339,19 @@ def load_subagents(transcript):
 def build_record(run, session_id, root=ROOT, subagents=()):
     recs = [o for o in run["records"] if not o.get("isSidechain")]
     assistant = [o for o in recs if o.get("type") == "assistant"]
-    tool_calls, files, items, seen_msgs, messages, tool_ids = {}, [], {}, {}, 0, set()
-    tokens = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+    tool_calls, files, items, seen_msgs, messages, tool_ids, evals = {}, [], {}, {}, 0, set(), 0
+    tokens = {k: 0 for k, _ in TOKEN_KEYS}
     for o in assistant:
         # `claude -p` num_turns (what evals/run.py stores as turns) = assistant tool-call and text messages minus one,
         # calibrated on two eval transcripts (24 → 23, 12 → 11); thinking-only records do not count, request ids do not either
         if any(b.get("type") in ("tool_use", "text") for b in blocks(o)):
             messages += 1
         m = o.get("message") or {}
-        mid = m.get("id") or o.get("requestId") or o.get("uuid")
+        mid = message_id(o)
         if mid not in seen_msgs and isinstance(m.get("usage"), dict):
-            u = m["usage"]; seen_msgs[mid] = True
-            tokens["input"] += int(u.get("input_tokens") or 0); tokens["output"] += int(u.get("output_tokens") or 0)
-            tokens["cache_read"] += int(u.get("cache_read_input_tokens") or 0); tokens["cache_write"] += int(u.get("cache_creation_input_tokens") or 0)
+            seen_msgs[mid] = True
+            for k, n in usage_tokens(m["usage"]).items():
+                tokens[k] += n
         for b in blocks(o):
             if b.get("type") != "tool_use":
                 continue
@@ -321,7 +363,9 @@ def build_record(run, session_id, root=ROOT, subagents=()):
                 rel = repo_relative(inp["file_path"], root)
                 if rel and rel not in files:
                     files.append(rel)
-            for iid in ITEM_RE.findall(json.dumps(inp) if isinstance(inp, (dict, list)) else str(inp)):
+            raw = json.dumps(inp) if isinstance(inp, (dict, list)) else str(inp)
+            evals += bool(EVALS_RE.search(raw))
+            for iid in ITEM_RE.findall(raw):
                 items[iid] = items.get(iid, 0) + 1
     stamps = [o["timestamp"] for o in run["records"] if o.get("timestamp")]
     first_uuid = next((o.get("uuid") for o in run["records"] if o.get("uuid")), "")
@@ -333,7 +377,8 @@ def build_record(run, session_id, root=ROOT, subagents=()):
     subs = [{k: v for k, v in a.items() if k != "tool_use_id"} for a in subagents
             if a.get("tool_use_id") in tool_ids or (lo and lo <= a["started"] <= hi)]
     costs = [nominal_cost(usage["tokens_by_model"])] + [a["cost_usd_nominal"] for a in subs]
-    return {"run_id": hashlib.sha256((session_id + first_uuid).encode()).hexdigest()[:12], "skill": run["skill"],
+    return {"schema": SCHEMA, "live": is_live(run["skill"], items, evals, observed),
+            "run_id": hashlib.sha256((session_id + first_uuid).encode()).hexdigest()[:12], "skill": run["skill"],
             "started": min(stamps) if stamps else None, "ended": max(stamps) if stamps else None, "truncated": run.get("truncated"),
             "turns": max(messages - 1, 0), "tool_calls": dict(sorted(tool_calls.items())),
             "subagent_records": sum(1 for o in run["records"] if o.get("isSidechain")),
@@ -345,18 +390,42 @@ def build_record(run, session_id, root=ROOT, subagents=()):
             "budget": {"declared": declared, "observed": observed, "breach": bool(declared is not None and observed > declared)}}
 
 
-def item_records(records, session_id, subagents=()):
+def resume_rewrites(records):
+    """message id → tokens, for main-thread replies that wrote most of their context to the cache again after a pause
+    longer than the cache lifetime."""
+    out, prev = {}, None
+    for o in records:
+        u = (o.get("message") or {}).get("usage")
+        if o.get("isSidechain") or o.get("type") != "assistant" or not isinstance(u, dict) or not o.get("timestamp"):
+            continue
+        at, t = dt.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00")), usage_tokens(u)
+        if prev and (at - prev).total_seconds() > RESUME_GAP_S and t["cache_write"] > max(RESUME_MIN_TOKENS, t["cache_read"]):
+            out[message_id(o)] = t["cache_write"]
+        prev = at
+    return out
+
+
+def item_records(records, session_id, subagents=(), copied=()):
     """One record per review item worked in a session, skill invocation or not: every main-thread reply is attributed
     to the `contributions/issues/<iid>/` its tool inputs name, and replies that name none inherit the last one.
     Replies inside another tracked skill's run (radar, log, retro) are left out. A heuristic: it answers "which model
-    and effort did this item's work", not exact token accounting."""
+    and effort did this item's work", not exact token accounting. Tool calls cover the whole item, so tier budgets are
+    checked here, not on skill runs, which end at the next user message. `copied` holds the uuids of fork history that
+    belongs to another transcript: it still says which item is current but is not counted. A prompt counts for the item
+    worked next, an interruption for the item it stopped."""
     per, marks, cur, seen_ids = {}, [], None, {}
+    prompts, stops, waiting, rewrites = {}, {}, 0, resume_rewrites(records)
     for o in records:
+        kind = None if o.get("uuid") in copied else prompt_kind(o)
+        if kind == "prompt":
+            waiting += 1
+        elif kind and cur:
+            stops[cur] = stops.get(cur, 0) + 1
         if o.get("isSidechain") or o.get("type") != "assistant":
             continue
         skill = o.get("attributionSkill")
         if skill in TRACKED and skill not in WARN_SKILLS:
-            cur = None
+            cur, waiting = None, 0
             continue
         found = {}
         for b in blocks(o):
@@ -366,8 +435,9 @@ def item_records(records, session_id, subagents=()):
                     found[iid] = found.get(iid, 0) + 1
         if found:
             cur = dominant(found)
-        if cur is None:
+        if cur is None or FIXTURE_RE.fullmatch(cur) or o.get("uuid") in copied:
             continue
+        prompts[cur], waiting = prompts.get(cur, 0) + waiting, 0
         per.setdefault(cur, []).append(o)
         marks.append((o.get("timestamp") or "", cur))
         for b in blocks(o):
@@ -386,10 +456,18 @@ def item_records(records, session_id, subagents=()):
             if owner == iid:
                 subs.append({k: v for k, v in a.items() if k != "tool_use_id"})
         costs = [nominal_cost(u["tokens_by_model"])] + [a["cost_usd_nominal"] for a in subs]
-        out.append({"item": iid, "session": hashlib.sha256(session_id.encode()).hexdigest()[:12],
+        calls = [b.get("name") or "?" for o in recs for b in blocks(o) if b.get("type") == "tool_use"]
+        messages = sum(any(b.get("type") in ("tool_use", "text") for b in blocks(o)) for o in recs)
+        again = [rewrites[i] for i in {message_id(o) for o in recs} if i in rewrites]
+        out.append({"schema": SCHEMA, "item": iid, "session": hashlib.sha256(session_id.encode()).hexdigest()[:12],
                     "started": min(stamps) if stamps else None, "ended": max(stamps) if stamps else None,
                     "model": dominant(u["models"]), "models": u["models"], "model_switches": u["model_switches"],
                     "fallbacks": u["fallbacks"], "first_fallback": u["first_fallback"], "effort": u["effort"],
+                    "skills": sorted({o["attributionSkill"] for o in recs if o.get("attributionSkill") in WARN_SKILLS}),
+                    "turns": max(messages - 1, 0), "tool_calls": {n: calls.count(n) for n in sorted(set(calls))},
+                    "tokens": {k: sum(t[k] for t in u["tokens_by_model"].values()) for k, _ in TOKEN_KEYS},
+                    "prompts": prompts.get(iid, 0), "interruptions": stops.get(iid, 0),
+                    "resume_rewrites": {"count": len(again), "tokens": sum(again)},
                     "tokens_by_model": u["tokens_by_model"], "subagents": subs,
                     "cost_usd_nominal": None if any(c is None for c in costs) else round(sum(costs), 2)})
     return out
@@ -398,7 +476,7 @@ def item_records(records, session_id, subagents=()):
 def stale(existing, new):
     """True when the record on disk comes from a later transcript snapshot than the one being written (hook and scan may
     extract the same transcript concurrently): a later `ended`, or the same `ended` already recorded as complete."""
-    if not existing:
+    if not existing or existing.get("schema", 1) < new.get("schema", 1):
         return False
     a, b = existing.get("ended") or "", new.get("ended") or ""
     return a > b or (a == b and existing.get("truncated") is None and new.get("truncated") is not None)
@@ -424,13 +502,21 @@ def write_atomic(path, data):
     return True
 
 
+def fork_copies(records, transcript):
+    """uuids of the history a forked session copied from a transcript that still exists beside it."""
+    path = Path(transcript)
+    others = {o.get("sessionId") for o in records} - {None, path.stem}
+    others = {s for s in others if path.with_name(s + ".jsonl").exists()}
+    return {o.get("uuid") for o in records if o.get("sessionId") in others} - {None}
+
+
 def extract(transcript, out=OUT, root=ROOT, items=None):
     """Write one record per skill run found in the transcript and one per review item worked; returns the run paths
     written. `items`, when a list, receives the item records."""
     records = read_records(transcript)
     session_id = next((o.get("sessionId") for o in records if o.get("sessionId")), Path(transcript).stem)
-    written, subagents = [], load_subagents(transcript)
-    for run in runs(records):
+    written, subagents, copied = [], load_subagents(transcript), fork_copies(records, transcript)
+    for run in runs([o for o in records if o.get("uuid") not in copied]):
         rec = build_record(run, session_id, root, subagents)
         if sum(rec["tool_calls"].values()) < MIN_TOOL_CALLS:
             continue
@@ -438,7 +524,7 @@ def extract(transcript, out=OUT, root=ROOT, items=None):
         path = out / sprint_dir(day, root) / ("%s.json" % rec["run_id"])
         if write_atomic(path, rec):
             written.append(path)
-    for rec in item_records(records, session_id, subagents):
+    for rec in item_records(records, Path(transcript).stem if copied else session_id, subagents, copied):
         if rec["models"] and rec["started"]:
             if items is not None:
                 items.append(rec)
@@ -493,6 +579,16 @@ def load_records(sprint, out=OUT):
     return dirs, recs
 
 
+def counted(r):
+    """Leave out toolkit development, also in records written before the `live` field."""
+    return r.get("live", True) and is_live(r.get("skill"), r.get("items_touched")) and not FIXTURE_RE.fullmatch(r.get("item") or "")
+
+
+def load_items(sprint, out=OUT):
+    recs = [json.loads(f.read_text()) for d in out.glob("*-sprint-%02d" % int(sprint)) for f in sorted((d / "items").glob("*.json"))]
+    return [r for r in recs if counted(r)]
+
+
 def dominant_items(r):
     """The item(s) a run belongs to: the `contributions/issues/<iid>/` mentioned most across its tool inputs
     (`items_touched`, iid → count); ties share the run. A run that only reads another review's docs as an
@@ -527,23 +623,39 @@ def per_client(recs, render):
     return "\n".join(lines)
 
 
-def by_item(recs):
-    return per_client(recs, _by_item)
+def by_item(recs, items=()):
+    return per_client([*recs, *items], _by_item)
 
 
 def _by_item(recs):
-    """Agent effort per ledger item: each run counted for the item its tool inputs name most (`dominant_items`).
-
-    A run that wrote under several items counts for each; a run that wrote none is listed as unattributed
-    by skill. Tokens are summed per item; span is first `started` to last `ended` in hours."""
-    items, unattributed = {}, {}
+    """Agent effort per ledger item. Review and build work comes from the item records (scope `item`: all of the work,
+    across user messages); an item with a record from before those held tool calls falls back to its skill runs (scope
+    `run`: a lower bound). Other skills' runs count for the item their tool inputs name most (`dominant_items`): for each
+    on a tie, as unattributed when they name none. Tokens are summed per item; span is first `started` to last `ended`
+    in hours."""
+    items, unattributed, whole = {}, {}, {}
     for r in recs:
+        if "item" in r:
+            whole.setdefault(r["item"], []).append(r)
+    whole = {iid: rs for iid, rs in whole.items() if all("tool_calls" in r for r in rs)}
+    for r in recs:
+        if "item" in r:
+            if r["item"] in whole:
+                items.setdefault(r["item"], []).append(r)
+            continue
         iids = dominant_items(r)
         if not iids:
             unattributed.setdefault(r["skill"], []).append(r)
             continue
         for iid in iids:
-            items.setdefault(iid, []).append(r)
+            if iid not in whole or r["skill"] not in WARN_SKILLS:
+                items.setdefault(iid, []).append(r)
+
+    def skills(rs):
+        return ",".join(sorted({s for r in rs for s in ([r["skill"]] if r.get("skill") else r.get("skills") or [])})) or "-"
+
+    def total(rs, k):
+        return sum(int(r.get(k) or 0) for r in rs)
 
     def span_hours(rs):
         starts = [r["started"] for r in rs if r.get("started")]
@@ -564,21 +676,24 @@ def _by_item(recs):
                 models[m] = models.get(m, 0) + n
         costs = [r.get("cost_usd_nominal") for r in rs]
         sub_out = sum(int(a["tokens"]["output"]) for r in rs for a in r.get("subagents") or [])
-        return "%s\t%d\t%s" % (dominant(models) or "-", sub_out, "-" if any(c is None for c in costs) else "%.2f" % sum(costs))
+        known = [r for r in rs if "resume_rewrites" in r]
+        prompts, again = (total(known, "prompts"), sum(r["resume_rewrites"]["count"] for r in known)) if known else ("-", "-")
+        return "%s\t%d\t%s\t%s\t%d\t%s" % (dominant(models) or "-", sub_out, "-" if any(c is None for c in costs) else "%.2f" % sum(costs),
+                                           prompts, total(rs, "interruptions"), again)
 
-    lines = ["item\truns\tskills\tturns\ttool_calls\ttokens_in\ttokens_out\tcache_read\tspan_h\tfirst\tlast\tmodel\tsubagent_out\tcost_usd"]
+    lines = ["item\truns\tskills\tturns\ttool_calls\ttokens_in\ttokens_out\tcache_read\tspan_h\tfirst\tlast\tmodel\tsubagent_out\tcost_usd\tprompts\tinterruptions\tresume_rewrites\tscope"]
     for iid in sorted(items, key=lambda i: min(r.get("started") or "" for r in items[i])):
         rs = items[iid]
         lines.append("%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t" % (
-            iid, len(rs), ",".join(sorted({r["skill"] for r in rs})), sum(r["turns"] for r in rs),
+            iid, len(rs), skills(rs), sum(r["turns"] for r in rs),
             sum(sum(r["tool_calls"].values()) for r in rs), tok(rs, "input"), tok(rs, "output"), tok(rs, "cache_read"),
-            span_hours(rs), (min(r.get("started") or "" for r in rs) or "")[:16], (max(r.get("ended") or r.get("started") or "" for r in rs) or "")[:16]) + extra(rs))
+            span_hours(rs), (min(r.get("started") or "" for r in rs) or "")[:16], (max(r.get("ended") or r.get("started") or "" for r in rs) or "")[:16]) + extra(rs) + ("\titem" if iid in whole else "\trun"))
     for skill in (*TRACKED, "ai-sprint-hours"):
         rs = unattributed.get(skill)
         if rs:
             lines.append("(unattributed)\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t-\t-\t" % (
                 len(rs), skill, sum(r["turns"] for r in rs), sum(sum(r["tool_calls"].values()) for r in rs),
-                tok(rs, "input"), tok(rs, "output"), tok(rs, "cache_read"), span_hours(rs)) + extra(rs))
+                tok(rs, "input"), tok(rs, "output"), tok(rs, "cache_read"), span_hours(rs)) + extra(rs) + "\trun")
     return "\n".join(lines)
 
 
@@ -608,8 +723,7 @@ def by_model(recs):
 def drivers(sprint, out=OUT):
     """Per review item, over every session that worked it: the driver (model with most main-thread replies), all served
     models, effort, subagents by model, fallbacks and nominal cost. Reads `<sprint>/items/*.json`."""
-    recs = [json.loads(f.read_text()) for d in out.glob("*-sprint-%02d" % int(sprint))
-            for f in sorted((d / "items").glob("*.json"))]
+    recs = load_items(sprint, out)
     if not recs:
         return "0 item records for sprint %s under %s" % (sprint, out)
     return per_client(recs, _drivers)
@@ -644,15 +758,18 @@ def _drivers(recs):
 
 def summarize(sprint, out=OUT, root=ROOT, items=False, models=False):
     dirs, recs = load_records(sprint, out)
+    found, recs = len(recs), [r for r in recs if counted(r)]
+    whole = load_items(sprint, out) if items else []
     if items or models:
-        return (by_item(recs) if items else by_model(recs)) if recs else "0 run records for sprint %s under %s" % (sprint, out)
+        return (by_item(recs, whole) if items else by_model(recs)) if recs or whole else "0 run records for sprint %s under %s" % (sprint, out)
     lines = []
     if not recs:
-        lines.append("0 run records for sprint %s under %s (hook missing, or no skill run on this machine)" % (sprint, out))
+        lines.append("0 run records for sprint %s under %s (%s)" % (
+            sprint, out, "%d not live: toolkit development" % found if found else "hook missing, or no skill run on this machine"))
         return "\n".join(lines)
     # a run still writing (typically the retro itself, scanned mid-run) is listed but kept out of the medians
     done = [r for r in recs if r.get("truncated") != "eof"]
-    lines.append("records\t%d\tin_progress\t%d\tcompaction_truncated\t%d\tdir\t%s" % (len(recs), len(recs) - len(done), sum(1 for r in recs if r.get("truncated") == "compaction"), ", ".join(d.name for d in dirs)))
+    lines.append("records\t%d\tin_progress\t%d\tcompaction_truncated\t%d\tnot_live\t%d\tdir\t%s" % (len(recs), len(recs) - len(done), sum(1 for r in recs if r.get("truncated") == "compaction"), found - len(recs), ", ".join(d.name for d in dirs)))
     lines.append("run_id\tskill\tstarted\tturns\ttool_calls\tbreach\tinterruptions\ttruncated\tmodel\teffort\tfallbacks")
     for r in sorted(recs, key=lambda r: r.get("started") or ""):
         lines.append("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s" % (r["run_id"], r["skill"], r.get("started"), r["turns"], sum(r["tool_calls"].values()),
@@ -734,7 +851,7 @@ def main(argv=None):
     e = sub.add_parser("extract"); e.add_argument("transcript"); e.add_argument("--out", default=str(OUT))
     s = sub.add_parser("scan"); s.add_argument("--since"); s.add_argument("--out", default=str(OUT))
     m = sub.add_parser("summarize"); m.add_argument("--sprint", required=True); m.add_argument("--out", default=str(OUT))
-    m.add_argument("--by-item", action="store_true", help="agent effort per ledger item (runs joined by contributions/issues/<iid>/ writes)")
+    m.add_argument("--by-item", action="store_true", help="agent effort per ledger item (whole item, across user messages)")
     m.add_argument("--by-model", action="store_true", help="runs, turns, tokens and nominal cost per (skill, served model, effort)")
     m.add_argument("--drivers", action="store_true", help="served model, effort, subagents and nominal cost per review item, skill run or not")
     t = sub.add_parser("transcript"); t.add_argument("workspace")

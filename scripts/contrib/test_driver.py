@@ -414,6 +414,30 @@ class DriverTests(unittest.TestCase):
             self.assertIn("1234567", runlog.summarize(1, out, root, items=True))
             self.assertIn("client\tcodex", runlog.summarize(1, out, root))
 
+    def test_codex_cost_and_development_turns(self):
+        def rollout(root, command, last=1000, model="gpt-6.3-astra"):
+            def event(kind, **payload):
+                return json.dumps(dict(timestamp="2026-01-13T00:00:00Z", type=kind, payload=payload))
+            usage = {"input_tokens": 1_000_000, "cached_input_tokens": 500_000, "cache_write_input_tokens": 100_000, "output_tokens": 10_000}
+            path = root / "rollout.jsonl"
+            path.write_text("\n".join([
+                event("session_meta", cwd=str(root)), event("event_msg", type="task_started", turn_id="1"),
+                event("turn_context", model=model), event("event_msg", type="user_message", message="$ai-contrib-build"),
+                event("response_item", type="function_call", name="exec_command", arguments=command),
+                event("event_msg", type="token_count", info={"total_token_usage": usage, "last_token_usage": {"input_tokens": last}}),
+                event("event_msg", type="task_complete")]))
+            return json.loads(codex.extract(path, root / "out", root)[0].read_text())
+        doc = "cat contributions/issues/3500111/PLAN.md"
+        for args, cost in (({}, 4.8), ({"last": 272_001}, None), ({"model": "gpt-example"}, None)):
+            with tempfile.TemporaryDirectory() as tmp:
+                # 400k input x $8 + 500k cached x $0.40 + 100k written x $10 + 10k output x $40, per MTok
+                rec = rollout(Path(tmp), doc, **args)
+                self.assertEqual((cost, 400_000, True), (rec["cost_usd_nominal"], rec["tokens"]["input"], rec["live"]))
+        for command in ("python3 evals/run.py --static", "cat contributions/issues/9300301/PLAN.md"):
+            with tempfile.TemporaryDirectory() as tmp:
+                self.assertFalse(rollout(Path(tmp), command)["live"])
+                self.assertFalse(list(Path(tmp).rglob("items/*.json")))
+
 
 if __name__ == "__main__":
     unittest.main()
