@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Matched evidence and handoff benchmarks
+
+- Add sixteen read-only cases across eight matched pairs. Include a mixed
+  five-ticket queue and a policy-only comparator for the approval cases.
+- Score the decision, cited source IDs, copied value and success on both
+  variants. Reject changed inputs and preserve incomplete observations.
+- Add deterministic isolation, grading and shortcut tests to static CI.
+
 ## MariaDB replay and fix-round approvals
 
 - Run the same imports, update failures, retries and fresh installs on SQLite

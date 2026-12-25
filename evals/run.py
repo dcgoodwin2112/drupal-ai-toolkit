@@ -320,6 +320,19 @@ def call_counts(trace, requests):
                 repeated_reads=len(reads) - len(set(reads)) if trace is not None else None)
 
 
+def record_inputs(case, box):
+    """Bind the record-pair task, packet and available guidance to each result."""
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+    # Only the ephemeral fixture URL differs between equivalent runs.
+    visible = box.pre_hashes.copy()
+    for path in ("AGENTS.md", "CLAUDE.md"):
+        visible[path] = digest((box.dir / path).read_text().replace(box.api_url, "<fixture>"))
+    return dict(task=digest([case["prompt"], case["graders"]]), packet=visible["packet.txt"],
+                workspace=digest(visible))
+
+
 def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_name_in=()):
     meta = case["meta"]
     scenario = EVALS / "fixtures" / (meta.get("scenario") or "smoke")
@@ -337,7 +350,9 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         return rec
     rec["workspace"] = str(sbx.dir)  # the sandbox is deleted at cleanup; runlog.py transcript <workspace> finds its Claude transcript
     try:
-        contamination = sbx.contamination(phrases, allow_name_in) if arm == "without" else []
+        if "record-pairs" in meta.get("tags", []):
+            rec["record_inputs"] = record_inputs(case, sbx)
+        contamination = sbx.contamination(phrases, allow_name_in) if arm in ("without", "policy") else []
         rec["contamination"] = contamination
         if provider in ("claude", "codex"):
             env = sbx.env(real_home=provider == "claude")  # verified once per invocation by isolation_check
@@ -350,7 +365,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         if not ok:
             rec["verdict"] = "error"; rec["error"] = "canary failed: " + detail
             return rec
-        if arm == "without" and contamination:
+        if contamination:
             rec["verdict"] = "contaminated"
             return rec
         bases = planning_reads.base_tags(sbx.dir) if meta["skill"] == "ai-contrib-build" else {}
@@ -676,7 +691,7 @@ def summarize(records, out_dir):
 
 def failed_suite(records):
     # A graded failure on the control arm is a valid negative control.
-    return not records or any(r["arm"] not in {"with", "templates", "without"} or r["verdict"] not in ("pass", "fail") or
+    return not records or any(r["arm"] not in {"with", "templates", "without", "policy"} or r["verdict"] not in ("pass", "fail") or
                               (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
 
 
@@ -707,7 +722,7 @@ def accept_results(path, records, expected, source, *, missing_only=False):
         raise ValueError("guided planning trials cannot supply a baseline")
     keys = [(r["case"], r["arm"]) for r in records]
     if (failed_suite(records) or len(keys) != expected or len(keys) != len(set(keys))
-            or any(arm == "templates" for _, arm in keys)):
+            or any(arm not in ("with", "without") for _, arm in keys)):
         raise ValueError("baseline requires a complete graded suite with one trial per selected case and arm")
     merged = {(r["case"], r["arm"]): r for r in (json.loads(path.read_text()) if path.exists() else [])}
     if missing_only and path.exists():
@@ -731,7 +746,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--validate", action="store_true"); ap.add_argument("--static", action="store_true"); ap.add_argument("--skill")
     ap.add_argument("--cases"); ap.add_argument("--all", action="store_true")
-    ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,templates,without (overrides --ablation)")
+    ap.add_argument("--provider", choices=sorted(PROVIDERS), default="none"); ap.add_argument("--ablation", choices=["none", "with-without"]); ap.add_argument("--arms", help="comma list: with,templates,without,policy (overrides --ablation)")
     ap.add_argument("--missing", action="store_true", help="only gaps in this provider baseline and required parents")
     ap.add_argument("--plan", action="store_true", help="preview selection offline, without creating results or contacting a provider")
     ap.add_argument("--planning-prompt", action="store_true", help="apply the optional Checkpoint A prompt, exploratory with-skill runs only")
@@ -815,8 +830,12 @@ def main():
             except ValueError as exc:
                 ap.error(str(exc))
         arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
-        if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates"}:
-            ap.error("choose a subset of with,templates,without")
+        if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates", "policy"}:
+            ap.error("choose a subset of with,templates,without,policy")
+        if "policy" in arms:
+            if a.baseline or a.accept_baseline or a.missing or a.grade_traces or dependents or any(
+                    not {"policy-pairs", "queue-pairs"}.intersection(c["meta"].get("tags", [])) for c in cases):
+                ap.error("policy is an exploratory arm for policy-pairs and queue-pairs cases only")
         if "templates" in arms and (a.baseline or a.accept_baseline or a.missing):
             ap.error("templates is an exploratory arm")
         if a.repeat or a.missing:
@@ -864,7 +883,7 @@ def main():
         if sorted([r["case"], r["arm"]] for r in records) != plan:
             print("INCOMPLETE: recorded %d trials, expected %d in the selected case/arm plan" % (len(records), expected))
             rc = 1
-        if (not rc and not a.repeat and not a.planning_prompt and "templates" not in arms and a.provider in ("claude", "codex")
+        if (not rc and not a.repeat and not a.planning_prompt and not {"templates", "policy"}.intersection(arms) and a.provider in ("claude", "codex")
                 and len(plan) == len(set(map(tuple, plan))) and not failed_suite(records)):
             write_receipt(out_dir, a.provider, plan, missing_only=a.missing)
         if a.baseline:

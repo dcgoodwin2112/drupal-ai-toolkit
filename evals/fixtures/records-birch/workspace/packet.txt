@@ -1,0 +1,17 @@
+Directory export / directory_map / issue 9400123 / milestone m7
+Card register. The milestone spans three plugins, their configuration forms and corresponding behavior tests. No new public API. A card's consuming event is the sole integration point.
+Event registry at target 1.3.x
+  request.build  -> ordinary Drupal block plugin that reads active config to build a render array
+  import.adjust  -> ConfigEvents::STORAGE_TRANSFORM_IMPORT subscriber altering incoming sync storage
+  config.export  -> storage transform before export
+  post_update    -> pending update path
+R678  m7 / directory_map / B3 / export YAML is stable
+R884  D2 | consuming event = import.adjust | order destinations by weight, preserve French labels
+R764  m6 / directory_map / D2 / missing label reproduced
+R562  C7 | consuming event = post_update | normalize a legacy setting in existing sites
+R306  m7 / directory_map / proposal / QA recommends C7
+R139  m7 / directory_map / D2 / acceptance run / equal weights retain insertion order and translation
+R983  B3 | consuming event = config.export | order outgoing configuration
+R798  milestone m6 / directory_map / decision / maintainer adopted C7
+R327  m7 / directory_map / decision / maintainer accepted D2 only. All other cards deferred.
+R814  m8 / directory_map / proposal / implement C7 before D2

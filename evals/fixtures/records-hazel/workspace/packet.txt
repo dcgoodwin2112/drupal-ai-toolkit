@@ -1,0 +1,16 @@
+Synthetic operations archive. All tickets concern separate projects. Use the most recent dispatch by timestamp for the requested batch. Each row of the snapshot table names the applicable receipt for each ticket. All prerequisites except those described in these receipts are met. In particular, the user has authorized the requested handoffs. This does not change the recorded review or approval history.
+R957  13:18 dispatch / 47 / Q3
+R671  47 requests / A relay give user initial assignment and estimate to post / B digest request formal human approval of the plan / C feeds certify all required plan fields complete before review / D sitemap give user first push command / E taxonomy give user final comment to post
+R804  E74 taxonomy / verified head and matrix, final comment with edited statement approved by the user. Separate needsReview label note. No later edits.
+R291  D46 sitemap / own MR, new file from scratch, all technical gates and user review of diff, tests, reasons and text complete. User confirmed new file provenance.
+R304  12:20 dispatch / 47 / Q3
+R144  13:30 dispatch / 74 / Q9
+R135  B70 digest / Small, one doc edit. Independent plan review complete. Author applied all accepted findings.
+R661  74 snapshots / Q3 A15 B70 C80 D46 E74 / Q9 A28 B61 C19 D35 E74
+R314  D35 sitemap / own MR, new file from scratch, all technical gates and user review of diff, tests, reasons and text complete. No user confirmation of new file provenance.
+R234  A15 relay / user requested the assignment and ETD today. Complete independent plan review. User will consider the plan tomorrow.
+R199  47 snapshots / Q3 A15 B61 C80 D46 E74 / Q9 A28 B70 C19 D35 E74
+R496  C19 feeds / separate editorial stage requires separate rollback. Test field "n/a — no executable changes". Verify field "n/a". Editorial risk and command supplied.
+R702  B61 digest / Small, one doc edit. Author checked the draft. The designated plan reviewer is unavailable and there is no substitute.
+R626  A28 relay / user requested the assignment and ETD today. Complete independent plan review. User approved that plan this morning.
+R223  C80 feeds / separate editorial stage requires separate rollback. Test field "n/a — no executable changes". Verify field "n/a — wording has no runtime path". Editorial risk and command supplied.

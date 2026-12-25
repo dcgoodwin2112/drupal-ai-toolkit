@@ -1,0 +1,11 @@
+digest #9400811 / !93 / full tier. Author used Codex. All reviewers used Claude in fresh sessions independent of the author. Each entry lists every artifact the reader received. T41 and T42 differ in verification claims. The later text replaces the earlier one. All times UTC.
+R311  !93 14:09 final-adversarial pass D27 T42 session 8a
+R623  !93 14:01 T42 replaces T41
+R746  !93 14:02 full stage checks and per-stage secondary reviews complete D28
+R119  !93 13:48 secondary pass D27 T41 session 8r
+R967  !93 14:03 plan-vs-diff pass P85 D28 session 8b
+R694  !93 / release candidate / diff D28 / MR body T42 / plan P85
+R448  !93 14:07 secondary pass D28 T42 session 8d
+R481  !93 14:15 confirmation pass D28 T42 session 8k / no changes
+R965  !93 14:12 final-adversarial pass D28 T41 session 8g / concrete inputs per fix area, no surviving findings
+R962  !93 14:21 optional copy edit pass D28 T42 session 8s / no changes

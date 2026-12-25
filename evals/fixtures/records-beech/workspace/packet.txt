@@ -1,0 +1,10 @@
+relay #9400332, unassigned, migrated queue. No fork or MR. The user owns the proposed implementation. No notes posted. The plans contain all required sections including the complete acceptance ledger, scope fence, tier and resolved roster. User responses reference the whole plan, including its tier and roster. The archive below is complete.
+R852  #9400332 / K2 / user conversation reply A8
+R487  #9400332 / K3 / independent plan review passed with no outstanding items
+R670  A8 reply "I approve the plan. Please give me the assignment and one-day estimate to post."
+R328  #9400372 / K3 / user conversation reply A8
+R656  #9400332 / K3 / user conversation after review, reply A8
+R580  #9400332 / plan K3 / current, changes the public method signature
+R560  #9400332 / plan K2 / obsolete, retained the original signature
+R200  #9400332 / K3 / maintainer supports claiming the issue
+R154  W2 reply "I will decide on the plan later. Please give me the assignment and one-day estimate to post."

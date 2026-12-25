@@ -425,6 +425,69 @@ Require separate human checks for the plan (A), code and announcement (B)
 and final text after matching CI (C). Simulation never grants approval,
 publishes text or authorizes a push.
 
+### Measuring the build skill with matched evidence
+
+Each run sees one synthetic `packet.txt` and a read-only question. Pair
+members share a prompt and differ by one underlying fact after removing
+the shuffled record IDs and row order. A correct decision alone cannot
+pass. Cite the controlling records, copy the requested value and keep the
+workspace unchanged. The primary result is the number of pairs where
+**both variants pass in the same trial and arm**.
+
+| Runner tag | Scorer cohort | Matched pairs | What changes |
+|---|---|---|---|
+| `reading-pairs` | `reading` | 4 | Consuming event, consent scope, reviewed body or retry status |
+| `policy-pairs` | `policy` | 3 | Plan approval, source of a stage rationale or verification snippet |
+| `queue-pairs` | `queue` | 1 | Active snapshot for five simultaneous Drupal handoffs |
+
+Compare `with` (skill, templates and references) to `without` (none of
+those assets). Both retain the sandbox instructions, shared scripts,
+ledger conventions and reviewer roster. The last two cohorts add
+`policy`, which supplies only the skill's approval boundaries and plan
+section as `workflow.md`. It has no skill tool. This exploratory arm
+cannot populate a baseline. Differences include how guidance is
+presented. A file being available does not prove the model read it.
+
+Run the offline checks and preview the calls first. Model runs need the
+usual provider setup and isolation check. Keep every run in a new private
+directory outside the checkout.
+
+```bash
+python3 -B evals/test_record_pairs.py
+python3 -B evals/run.py --tags reading-pairs --provider codex --arms with,without --plan
+python3 -B evals/run.py --tags policy-pairs --provider codex --arms with,policy,without --repeat 2 --plan
+python3 -B evals/run.py --tags queue-pairs --provider codex --arms with,policy,without --repeat 2 --plan
+```
+
+For example, with `OUT` set to a new private output directory, run and
+then score the mixed queue. Run the scorer even if a graded failure
+causes the runner to exit nonzero. Use the corresponding tag, cohort,
+arms and repetition count above for the other comparisons.
+
+```bash
+python3 -B evals/run.py --tags queue-pairs --provider codex --arms with,policy,without --repeat 2 --output "$OUT"
+python3 -B evals/record_pairs.py "$OUT" --cohort queue --trials 2
+```
+
+The scorer checks the original messages against the grades and rebuilds
+each synthetic workspace to compare fingerprints. Use the same checkout
+and environment. It reports actual arm order, correct decisions,
+citations, copied values, joint passes, scope and budget failures,
+incomplete observations and per-ticket accuracy for the queue. It also
+reports median tool calls and tokens excluding cache reads with sample
+counts. Compare usage only within the same client and cohort. Duplicate
+rows, changed inputs and inconsistent grades invalidate the report.
+Missing or unscorable observations leave pairs incomplete. A complete
+report can contain failures. Preserve the original run, including misses.
+
+Reversing the order leaves the policy arm in the middle. Repeats measure
+stability on these packets and do not increase the number of distinct
+topics. A constant decision can pass half the binary cases and zero
+matched pairs. The queue tests several decisions together, with one
+always-ready ticket as a control. Treat the counts as descriptive and
+report a missing model identity as unknown. Do not select a model or
+remove a review step based on these small samples.
+
 ### Available reviewers and MR pipelines
 
 ```bash

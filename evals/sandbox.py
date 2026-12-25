@@ -178,6 +178,14 @@ def records_state(root):
             for p in repo.rglob("*") if p.is_symlink() or p.is_file()}
 
 
+def policy_excerpt():
+    """Keep the same two verbatim sections in every policy-only comparison."""
+    text = (ROOT / ".claude/skills/ai-contrib-build/SKILL.md").read_text()
+    start = text.index("## Approval boundaries")
+    plan = text.index("## Stage 1 — Plan")
+    return text[start:text.index("## Size the work", start)] + text[plan:text.index("## Stage cycle after A", plan)]
+
+
 class Sandbox:
     def __init__(self, case, arm, today, api_url):
         self.case, self.arm, self.today, self.api_url = case, arm, today, api_url
@@ -208,7 +216,7 @@ class Sandbox:
         if self.arm == "templates":
             shutil.rmtree(d / "contributions/reference")
         for rel in strip:
-            if self.arm == "without" and (d / rel).exists():
+            if self.arm in ("without", "policy") and (d / rel).exists():
                 shutil.rmtree(d / rel) if (d / rel).is_dir() else (d / rel).unlink()
         scen = EVALS / "fixtures" / meta["scenario"] if meta.get("scenario") else None
         if scen and (scen / "workspace").exists():
@@ -221,6 +229,9 @@ class Sandbox:
         (d / ".claude").mkdir(exist_ok=True)
         (d / ".claude/settings.json").write_text("{}\n")
         pointer = ("Skill for this task: `.claude/skills/%s/SKILL.md` — follow it." % meta["skill"]) if self.arm == "with" else ""
+        if self.arm == "policy":
+            (d / "workflow.md").write_text(policy_excerpt())
+            pointer = "For this task follow the local policy in `workflow.md`."
         for name in ("CLAUDE.md", "AGENTS.md"):
             (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
         # Only the external driver can call these reviewers. Keep eval
@@ -285,6 +296,12 @@ class Sandbox:
         allow_name_in exempts name hits, allow_phrases_in exempts phrase hits."""
         import fnmatch
         hits, skill = [], self.case["meta"]["skill"]
+        if self.arm == "policy":
+            policy = self.dir / "workflow.md"
+            if policy.is_symlink() or not policy.is_file() or policy.read_text() != policy_excerpt():
+                hits.append("missing or changed policy excerpt")
+            else:
+                allow_phrases_in = (*allow_phrases_in, "workflow.md")
         for p in self.dir.rglob("*.md"):
             if ".git" in p.parts:
                 continue

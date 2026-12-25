@@ -146,6 +146,12 @@
    "description": "staged implementation, synthetic approval model and production push refusal",
    "check": "command",
    "run": "python3 evals/test_release.py"
+  },
+  {
+   "id": "R25",
+   "description": "matched record evidence, arm isolation, input fingerprints and pair scoring",
+   "check": "command",
+   "run": "python3 evals/test_record_pairs.py"
   }
  ]
 }
