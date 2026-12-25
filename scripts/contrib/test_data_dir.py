@@ -67,13 +67,13 @@ class WorkspaceTests(unittest.TestCase):
         self.pointer.write_text("../private data\n")
         self.assertEqual(self.script("data_dir"), str(self.other))
         self.env["CONTRIB_DATA_DIR"] = "../missing"
-        self.script("evidence", "local", "123", code=1)
+        self.script("evidence", "local", "3500123", code=1)
         self.assertFalse((self.other / "contributions/issues").exists())
         self.assertFalse((self.root / ".contrib-data").exists())
         self.pointer.write_text("../missing\n")
         self.env["CONTRIB_DATA_DIR"] = str(self.other)
-        path = self.script("evidence", "local", "123")
-        self.assertEqual(Path(path), self.other / "contributions/issues/123/evidence/local")
+        path = self.script("evidence", "local", "3500123")
+        self.assertEqual(Path(path), self.other / "contributions/issues/3500123/evidence/local")
         for value in ("", ".", "../private data\nsecond"):
             self.env["CONTRIB_DATA_DIR"] = value
             self.script("data_dir", code=1)
@@ -86,18 +86,18 @@ class WorkspaceTests(unittest.TestCase):
         self.pointer.write_text("../private data\n")
         with patch.dict(os.environ, self.env, clear=True):
             self.assertEqual(list(codex_push_gate.repositories(self.root)), [self.root, self.other])
-        name = "contributions/issues/123/PLAN.md"
+        name = "contributions/issues/3500123/PLAN.md"
         with patch.object(runlog, "ROOT", self.root), patch.object(runlog, "DATA", self.other):
             self.assertEqual(runlog.repo_relative(self.other / name, self.root), name)
             self.assertEqual(runlog.repo_relative(self.root / "README.md", self.root), "README.md")
             self.assertIsNone(runlog.repo_relative(self.base / "outside", self.root))
-            self.assertEqual(runlog.dominant_items({"files_written": [name]}), ["123"])
+            self.assertEqual(runlog.dominant_items({"files_written": [name]}), ["3500123"])
 
     def test_forced_private_files_blocked_in_toolkit(self):
         self.command("git", "add", "contributions/README.md")
         self.script("check_evidence")
         for name in (".contrib-data-dir", "contributions/2026-sprint-50.md", "SPRINT-50-TODO.md",
-                     "contributions/issues/123/PLAN.md", "profile/expertise.md",
+                     "contributions/issues/3500123/PLAN.md", "profile/expertise.md",
                      ".contrib-data/contributions/runs/sample.json", "contributions/history.md"):
             path = self.root / name
             path.parent.mkdir(exist_ok=True, parents=True)
