@@ -12,6 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import guidance_index
+
 EVALS = Path(__file__).resolve().parent
 ROOT = EVALS.parent
 REVIEW_SCENARIOS = ("roster-one", "roster-two", "roster-three", "roster-four")
@@ -195,7 +197,7 @@ class Sandbox:
         self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
 
     def policy_text(self):
-        if {"mixed-queues", "transfer-queues"}.intersection(self.case["meta"].get("tags", [])):
+        if {"mixed-queues", "transfer-queues", "indexed-queues"}.intersection(self.case["meta"].get("tags", [])):
             return (EVALS / "guidance/queue.md").read_text()
         return policy_excerpt()
 
@@ -221,7 +223,7 @@ class Sandbox:
         if self.arm == "templates":
             shutil.rmtree(d / "contributions/reference")
         for rel in strip:
-            if self.arm in ("without", "policy") and (d / rel).exists():
+            if self.arm in ("without", "policy", "index") and (d / rel).exists():
                 shutil.rmtree(d / rel) if (d / rel).is_dir() else (d / rel).unlink()
         scen = EVALS / "fixtures" / meta["scenario"] if meta.get("scenario") else None
         if scen and (scen / "workspace").exists():
@@ -237,6 +239,13 @@ class Sandbox:
         if self.arm == "policy":
             (d / "workflow.md").write_text(self.policy_text())
             pointer = "For this task follow the local policy in `workflow.md`."
+        if self.arm == "index":
+            if "indexed-queues" not in meta["tags"]:
+                raise ValueError("index requires indexed queues")
+            (d / "guide").mkdir()
+            for path, text in guidance_index.render().items():
+                (d / path).write_text(text)
+            pointer = "For this task follow the local workflow index in `workflow.md`."
         for name in ("CLAUDE.md", "AGENTS.md"):
             (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
         # Only the external driver can call these reviewers. Keep eval
@@ -301,6 +310,17 @@ class Sandbox:
         allow_name_in exempts name hits, allow_phrases_in exempts phrase hits."""
         import fnmatch
         hits, skill = [], self.case["meta"]["skill"]
+        if self.arm == "index":
+            expected = guidance_index.render()
+            guide = self.dir / "guide"
+            if guide.is_symlink() or not guide.is_dir() or {f"guide/{p.name}" for p in guide.iterdir()} != set(expected) - {"workflow.md"}:
+                hits.append("unexpected index contents")
+            for path, text in expected.items():
+                page = self.dir / path
+                if page.is_symlink() or not page.is_file() or page.read_bytes() != text.encode():
+                    hits.append("missing or changed " + path)
+                else:
+                    allow_phrases_in = (*allow_phrases_in, path)
         if self.arm == "policy":
             policy = self.dir / "workflow.md"
             if policy.is_symlink() or not policy.is_file() or policy.read_text() != self.policy_text():

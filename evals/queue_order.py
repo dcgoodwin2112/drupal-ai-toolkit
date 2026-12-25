@@ -18,12 +18,39 @@ TRANSFER = {
     "integration": ("coral", "onyx"),
     "publication": ("jasper", "amber"),
 }
-QUEUES = {"mixed-queues": TOPICS, "transfer-queues": TRANSFER}
+HOLDOUT = {
+    "migration": ("cobalt", "nickel"),
+    "release": ("bronze", "brass"),
+    "follow-up": ("tungsten", "silver"),
+}
+INDEXED = {**TRANSFER, **HOLDOUT}
+QUEUES = {"mixed-queues": TOPICS, "transfer-queues": TRANSFER, "indexed-queues": INDEXED}
+INDEX_ARMS = ("with", "policy", "index")
 ARMS = ("with", "policy", "without")
+
+
+def indexed_assignment(seed):
+    """Keep the original transfer design, then a balanced block of fresh pairs."""
+    rows = [[name, ["index" if arm == "without" else arm for arm in arms]]
+            for name, arms in assignment(seed, TRANSFER)]
+    rng = random.Random(f"holdout-{seed}")
+    pairs = list(HOLDOUT.values())
+    rng.shuffle(pairs)
+    pairs = [rng.sample(pair, 2) for pair in pairs]
+    orders = list(permutations(INDEX_ARMS))
+    rng.shuffle(orders)
+    for side in (0, 1):
+        for pair in pairs:
+            rows.append(["records-" + pair[side], list(orders.pop())])
+    if {tuple(order) for _, order in rows[-6:]} != set(permutations(INDEX_ARMS)):
+        raise ValueError("unbalanced holdout")
+    return rows
 
 
 def assignment(seed, cohort=TOPICS):
     """Each block has one variant per topic and all six guidance permutations."""
+    if cohort == INDEXED:
+        return indexed_assignment(seed)
     rng = random.Random(seed)
     topics = list(cohort.values())
     rng.shuffle(topics)

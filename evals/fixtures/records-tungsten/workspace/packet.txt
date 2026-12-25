@@ -1,0 +1,20 @@
+Follow-up desk / batch 17 / 2026-12-25 UTC
+A  Accept the stage row after committing the change.
+B  Accept the final self-authored review sequence.
+C  Stage the proposed evidence for the private record commit.
+D  Accept the maintainer round's proposed diff baseline.
+E  Accept the fix-round acceptance ledger.
+
+R560 dispatch 69 16:44 snapshot W1
+R282 W1 D  The MR opened at R1, was last reviewed at R5 and is now at R8. The proposed delta covers R5 through R8.
+R960 dispatch 17 12:26 snapshot W1
+R192 C6 B  The fresh adversarial review of the diff and MR text came first. The only other-family secondary review of the full diff followed it and confirmation found zero changes.
+R952 W1 C  The selection is a reviewed sanitized evidence/cache.summary.json file. The corresponding raw HTML remains in ignored local storage.
+R561 W1 A  The plan row captures the test, mutation result and lint but omits the review outcome, which appears only in the commit message.
+R750 W1 B  The full diff received other-family secondary review first. A fresh adversarial review of the diff and MR text followed and confirmation found zero changes.
+R391 C6 C  The selection is a reviewed sanitized evidence/cache.summary.json file. The corresponding raw HTML remains in ignored local storage.
+R543 C6 D  The MR opened at R1, was last reviewed at R5 and is now at R8. The proposed delta covers R5 through R8.
+R726 C6 A  The plan row captures the test, mutation result, lint and review outcome. The commit message omits the review outcome.
+R290 W1 E  Each acceptance item identifies the test and the review finding ID. The separate change summary omits finding IDs.
+R244 dispatch 17 14:23 snapshot C6
+R629 C6 E  Each acceptance item identifies its test but none cites a review finding ID. Only the separate change summary includes those IDs.

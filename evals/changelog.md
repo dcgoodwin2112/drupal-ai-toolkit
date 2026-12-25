@@ -2,6 +2,15 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Compact index and targeted reading
+
+- Add a benchmark-only index and nine reference pages extracted from
+  frozen workflow sections. Audit completed page requests separately
+  from decision and evidence grades.
+- Compare the full skill, short card and index on the transfer queues
+  and three additional pairs combining rules from different stages.
+  Report the new pairs and their matched token counts separately.
+
 ## Transfer beyond the short card
 
 - Add six independent pairs of synthetic queues with opposing decisions

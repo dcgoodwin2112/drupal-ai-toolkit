@@ -164,6 +164,12 @@
    "description": "frozen transfer rules, opposing decisions and paired usage",
    "check": "command",
    "run": "python3 evals/test_transfer.py"
+  },
+  {
+   "id": "R28",
+   "description": "compact reference index, isolation and trace integrity",
+   "check": "command",
+   "run": "python3 evals/test_guidance_index.py"
   }
  ]
 }

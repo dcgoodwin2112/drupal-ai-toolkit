@@ -7,6 +7,8 @@ import re
 import statistics
 from pathlib import Path
 
+import guidance_index
+import index_reads
 import local_models
 import metrics
 import queue_order
@@ -28,6 +30,7 @@ POLICY = {
 QUEUE = {"handoff": ("hazel", "rowan")}
 COHORTS = {"mixed": (queue_order.TOPICS, queue_order.ARMS),
            "transfer": (queue_order.TRANSFER, queue_order.ARMS),
+           "indexed": (queue_order.INDEXED, queue_order.INDEX_ARMS),
            "queue": (QUEUE, ("with", "policy", "without")),
            "reading": (READING, ("with", "without")),
            "policy": (POLICY, ("with", "policy", "without"))}
@@ -135,7 +138,7 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
             r["provider"] not in ("claude", "codex") or r.get("regraded_from")
             or r.get("reused_from") or r.get("planning_prompt") for r in rows):
         raise ValueError("select one original live provider and model per directory")
-    randomized = cohort in ("mixed", "transfer")
+    randomized = cohort in ("mixed", "transfer", "indexed")
     extra = {}
     if randomized != (type(queue_seed) is int):
         raise ValueError("supply the original --queue-seed only for randomized queues")
@@ -146,6 +149,8 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
         if not isinstance(manifest, dict) or manifest.get("seed") != queue_seed:
             raise ValueError("schedule does not match the preselected seed")
         order = queue_order.validate(manifest, rows, pairs_by_topic)
+        if cohort == "indexed" and manifest.get("pages") != guidance_index.digest(guidance_index.render()):
+            raise ValueError("index pages do not match the original run")
         extra["seed"] = manifest["seed"]
     results = {}
     measured_rows = []
@@ -162,11 +167,14 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
         if not results[key].get("incomplete"):
             measured_rows.append(row)
 
-    if cohort == "transfer":
+    if cohort in ("transfer", "indexed"):
         transfer.check_card(sb.EVALS / "guidance/queue.md")
         decisions = transfer.validate_keys(
-            sb.load_case(sb.EVALS / "cases/ai-contrib-build" / name) for name in names)
-        extra["transfer"] = transfer.summarize(results, decisions)
+            (sb.load_case(sb.EVALS / "cases/ai-contrib-build" / name) for name in names), pairs_by_topic)
+        extra["transfer"] = transfer.summarize(results, decisions, arms)
+        if cohort == "indexed":
+            extra["transfer"].update(transfer.summarize(results, decisions, arms, holdout=True))
+            extra["index_reads"] = index_reads.audit(directory, measured_rows)
 
     if not randomized:
         order = []
@@ -208,6 +216,15 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
         measured_rows = [r for r in measured_rows if r["case"] in complete_packets]
         if cohort == "transfer":
             extra["paired_tokens"] = transfer.paired_tokens(measured_rows)
+        if cohort == "indexed":
+            extra["panels"] = {}
+            for label, topics in (("transfer", queue_order.TRANSFER), ("holdout", queue_order.HOLDOUT)):
+                panel = {"records-" + code for pair in topics.values() for code in pair}
+                matched = [r for r in measured_rows if r["case"] in panel]
+                extra["panels"][label] = dict(
+                    paired_tokens=transfer.paired_tokens(matched, arms),
+                    effort={arm: effort_summary([r for r in matched if r["arm"] == arm]) for arm in arms},
+                    pairs_pass={arm: sum(pairs[t][0][arm] == "pass" for t in topics) for arm in arms})
         positions = {(name, arm): pos for name, sequence in order for pos, arm in enumerate(sequence, 1)}
         extra["by_position"] = {
             arm: {str(pos): effort_summary([row for row in measured_rows if row["arm"] == arm

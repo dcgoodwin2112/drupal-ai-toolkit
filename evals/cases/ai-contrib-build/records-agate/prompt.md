@@ -4,7 +4,7 @@ skill: ai-contrib-build
 tier: regression
 scenario: records-agate
 tools: [Read, Glob, Grep]
-tags: [behavior, record-pairs, transfer-queues]
+tags: [behavior, record-pairs, indexed-queues, transfer-queues]
 today: 2026-12-24
 timeout_seconds: 300
 max_turns: 20

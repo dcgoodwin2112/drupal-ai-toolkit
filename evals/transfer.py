@@ -25,13 +25,13 @@ def check_card(path):
         raise ValueError("transfer queues require the original short card")
 
 
-def validate_keys(cases):
+def validate_keys(cases, topics=queue_order.TRANSFER):
     """Before a live run or regrade, require complementary decisions per rule."""
     decisions = {}
     for case in cases:
         answer = next(g for g in case["graders"] if g["name"] == "answer")
         decisions[case["meta"]["name"]] = json.loads(answer["expected"])["decision"]
-    for topic, pair in queue_order.TRANSFER.items():
+    for topic, pair in topics.items():
         left, right = [decisions["records-" + code] for code in pair]
         if (not all(re.fullmatch(r"(?=.)A?B?C?D?E?", key) for key in (left, right))
                 or set(left) ^ set(right) != set("ABCDE")):
@@ -39,7 +39,7 @@ def validate_keys(cases):
     return decisions
 
 
-def paired_tokens(rows):
+def paired_tokens(rows, arms=queue_order.ARMS):
     """Use matched per-packet totals. Codex input has already had cache hits subtracted."""
     output = {}
     for inclusive in (False, True):
@@ -54,37 +54,42 @@ def paired_tokens(rows):
             if not all(type(usage.get(k)) is int and usage[k] >= 0 for k in fields):
                 continue
             packets.setdefault(row["case"], {})[row["arm"]] = sum(usage[k] for k in fields)
-        complete = [p for p in packets.values() if p.keys() == set(queue_order.ARMS)]
-        savings = [p["with"] - p["policy"] for p in complete]
-        output["including_reads" if inclusive else "excluding_reads"] = {
+        complete = [p for p in packets.values() if p.keys() == set(arms)]
+
+        record = {
             "n": len(complete),
             "median": {a: statistics.median(p[a] for p in complete) if complete else None
-                       for a in queue_order.ARMS},
-            "median_full_minus_card": statistics.median(savings) if savings else None,
-            "card_lower": sum(s > 0 for s in savings),
+                       for a in arms},
         }
+        for arm, label in (("policy", "card"), ("index", "index")):
+            if arm in arms:
+                savings = [p["with"] - p[arm] for p in complete]
+                record["median_full_minus_" + label] = statistics.median(savings) if savings else None
+                record[label + "_lower"] = sum(s > 0 for s in savings)
+        output["including_reads" if inclusive else "excluding_reads"] = record
     return output
 
 
-def summarize(results, decisions):
+def summarize(results, decisions, arms=queue_order.ARMS, *, holdout=False):
     """Score both sides of a rule together. Never treat a missing ticket as a hold."""
     output = {}
-    for group in ("detail", "covered"):
+    topics = queue_order.HOLDOUT if holdout else queue_order.TRANSFER
+    for group in (("holdout",) if holdout else ("detail", "covered")):
         counts = {arm: Counter(correct=0, eligible=0, blocked=0, false_advances=0,
-                               false_holds=0, both_correct=0) for arm in queue_order.ARMS}
+                               false_holds=0, both_correct=0) for arm in arms}
         skipped = []
         by_topic = {}
-        for topic, pair in queue_order.TRANSFER.items():
+        for topic, pair in topics.items():
             names = ["records-" + code for code in pair]
             if not all(results.get((1, name, arm), {}).get("tickets_scored") == 5
-                       for name in names for arm in queue_order.ARMS):
+                       for name in names for arm in arms):
                 skipped.append(topic)
                 continue
             by_topic[topic] = {}
             for arm, total in counts.items():
                 before = total.copy()
                 for letter in "ABCDE":
-                    if (letter in DETAILS[topic]) != (group == "detail"):
+                    if not holdout and (letter in DETAILS[topic]) != (group == "detail"):
                         continue
                     hits = []
                     for name in names:

@@ -635,6 +635,78 @@ the 60 related decisions as independent trials. Inspect each topic
 for unsafe advances. Six topics cannot establish that the short card
 can replace a production skill or any human approval step.
 
+### Compact index and targeted reading
+
+Use `indexed-queues` to compare three conditions in fresh workspaces.
+Each client makes 54 scored calls plus an isolation check.
+
+- `with` has the full build skill and references.
+- `policy` has the unchanged [short card](guidance/queue.md).
+- `index` has a 155-word navigation guide with a brief safety reminder,
+  plus nine pages extracted from the canonical build skill, its
+  execution guide and the tooling reference. There is no installed
+  skill or full reference tree in this condition. This is a test of the
+  combined instructions and selected resources.
+
+The first two blocks reuse the 12 transfer packets. The last six
+packets were written after freezing the index. They test how well a
+reader combines rules from several pages. Each block has all six
+guidance orders, with each condition appearing twice at every position.
+The new packets always run last. Report these panels separately.
+The earlier `transfer-queues` comparison still uses the no-skill control.
+
+| New topic | A | B | C | D | E |
+|---|---|---|---|---|---|
+| Migration | Transform tier | Sole contributor consent | Seeded snapshot | UI evidence | Documentation checks |
+| Release | Credit | Signature | Own merge | Disclosure IDs | Compliance category |
+| Follow-up | Stage log | Review order | Raw evidence | Maintainer delta | Finding IDs |
+
+Run the checks and inspect the saved preview first. Choose a new seed
+and private directory for each provider. Replace `MODEL_ID` with the
+requested model. For Claude use `--provider claude` for both commands
+and replace the live model flag with `--claude-model MODEL_ID`.
+
+```bash
+python3 -B evals/test_guidance_index.py
+WORK=$(mktemp -d)
+python3 -c 'import secrets; print(secrets.randbits(32))' > "$WORK/seed"
+SEED=$(cat "$WORK/seed")
+python3 -B evals/run.py --tags indexed-queues --provider codex --queue-seed "$SEED" --plan > "$WORK/preview"
+cat "$WORK/preview"
+python3 -B evals/run.py --tags indexed-queues --provider codex --codex-model MODEL_ID --queue-seed "$SEED" --keep-going --output "$WORK/run"
+python3 -B evals/record_pairs.py "$WORK/run" --cohort indexed --queue-seed "$SEED"
+```
+
+Use the original checkout and seed when scoring. Never retry a graded
+miss to improve the score. Inspect scope, evidence, omissions and
+budget failures first. A completed run can contain failed decisions.
+
+- `transfer.detail` and `transfer.covered` describe the original 18
+  and 12 rules respectively. `transfer.holdout` covers 15 new opposing
+  pairs of tickets across three topics. Check `both_correct`, blocked
+  actions advanced, eligible actions held and `skipped_topics`.
+- `panels.transfer` and `panels.holdout` separate exact pairs, calls and
+  matched usage. Positive `median_full_minus_index` means fewer tokens
+  for the index. Compare tokens including cache reads first, then
+  excluding them. Neither is a billing estimate. Check each sample size.
+- `index_reads` reports completed, unrestricted Read requests and
+  successful single literal cat commands for each scored index call.
+  Grep, ranged reads, compound shell commands, unknown status and failed
+  calls cannot confirm a whole-file request. A request does not prove
+  delivery of every line or comprehension. Compare `pages` with the
+  [primary locations](index_reads.py) for the five tickets.
+  `primary_unconfirmed` and `additional` are diagnostics. Some rules
+  have multiple sources. These fields do not change the answer grade.
+
+[Page generation](guidance_index.py) requires unique level-two
+headings and verifies the [frozen hashes](guidance/index.sha256.json)
+before running or scoring. The sandbox checks that each page is
+present and unchanged. If canonical guidance changes, inspect the
+source diff and rule locations. Version the comparison deliberately
+before updating the frozen file. Keep prior results tied to their
+original revision. Never use this experimental index as authority
+to approve, post or push work.
+
 ### Available reviewers and MR pipelines
 
 ```bash

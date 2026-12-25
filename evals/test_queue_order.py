@@ -67,7 +67,7 @@ class Design(unittest.TestCase):
 
     def test_dispatch_and_receipt_keys(self):
         seen = set()
-        for case in cohort() + cohort(qo.TRANSFER):
+        for case in cohort() + cohort(qo.INDEXED):
             name = case["meta"]["scenario"]
             packet = sb.EVALS / "fixtures" / name / "workspace/packet.txt"
             header, data = packet.read_text().split("\n\n")
