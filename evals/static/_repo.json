@@ -170,6 +170,12 @@
    "description": "compact reference index, isolation and trace integrity",
    "check": "command",
    "run": "python3 evals/test_guidance_index.py"
+  },
+  {
+   "id": "R29",
+   "description": "review findings format, totals and pending replies",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_findings.py"
   }
  ]
 }

@@ -52,13 +52,14 @@ Round 2 (only if round 1 produced a reproduced should-fix): …
 
 # FINDINGS ROSTER (triaged at the Phase 5 ⏸, posted at Checkpoint C)
 
-One card per finding; a card without all four lines does not enter the roster.
+One card per finding; a card without the first four lines does not enter the roster.
 
 ### F1 — <headline>
 - Evidence: <reproduced live: sanitized command → observed result | test totals | tag/source-verified | read at file:line>
 - Reachability: <how a real site gets here>
 - Fix: <verified — suite green, scenario passes | direction only, untested>
 - Severity: <blocker | should-fix | note> — <why the maintainer acts before the next tag>
+- Passes: <driver | cold-read | secondary | …>: <found | duplicate | promoted | corrected> (reference/findings.md)
 
 Notes (N1…): <pre-existing / out-of-scope / release-note material>
 
