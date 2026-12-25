@@ -350,14 +350,25 @@ From a running toolkit project with locked dependencies installed, run
 
 ```bash
 ddev exec bash evals/fixtures/complex-planning/site/check.sh
+bash evals/fixtures/complex-planning/site/mariadb.sh
 ```
 
-The clean-install job runs this after the component replay. The script
-copies core and vendor into a private directory under `/tmp` in the web
-container. It installs Drupal minimal with a temporary SQLite database.
-It does not use the project's settings, files, sync directory or MariaDB
-database. Only the synthetic reference modules are installed there.
-The scratch site is removed on exit.
+The clean-install job runs the SQLite command after the component and
+implementation checks. The SQLite runner copies core and vendor into a
+private directory under `/tmp` in the web container. It installs Drupal
+minimal with a temporary SQLite database. It does not use the project's
+settings, files, sync directory or MariaDB database. Only the synthetic
+reference modules are installed there. The scratch site is removed on exit.
+
+Run the second command on the host for MariaDB. It needs Docker CLI access
+to the running DDEV project, its MariaDB 11.8 and web images and `openssl`.
+It starts two disposable containers sharing only a loopback network, with no
+bind mounts or published ports. It copies dependencies and fixtures in,
+creates a temporary database in memory and verifies a random marker before
+Drush calls and restores. The runner verifies that the account cannot create
+another database, change that marker or read the user table. Each restore
+drops and recreates only that fixture schema, then compares its dump with
+the snapshot. The runner removes its containers on exit.
 
 - Compare the raw export, the import event's transformed source and active
   storage. Drupal can reorder keys on save even when a subscriber is wrong.
@@ -365,17 +376,54 @@ The scratch site is removed on exit.
   writes and no changes on a second import with the repair. Check the French
   override at each layer. For a mixed list, observe Drupal saving the string
   weight `"2"` as integer `2` after the transform leaves it unchanged.
-  Repeating that malformed import writes the record again. Convergence
+  Repeating that malformed import attempts another update. Count BEFORE
+  and AFTER trigger events separately. On the repeat we saw a BEFORE event
+  on both engines and an AFTER event only on SQLite. These events do not
+  measure disk writes. Convergence
   requires a correctly typed source. The transform alone cannot enforce
   validation.
 - Start each upgrade from a copy of the same installed legacy database.
-  Check pending updates, the stored version, exact settings and physical
-  writes across two `drush updatedb` runs. Include old zero, interrupted
+  Check pending updates, the stored version, exact settings and trigger
+  counts across two `drush updatedb` runs. Include old zero, interrupted
   updates, import before upgrade and a normal rename. Check fresh defaults
   from a separate snapshot taken before the module was installed.
 
-These checks cover the locked Drupal version on SQLite. The component replay
-also calls the hook twice directly. A second Drush run skips completed hooks.
+For the zero case a database trigger aborts the update before the write.
+Require the injected error, preserved legacy values, unchanged schema
+version and a pending update before retry. The component replay calls the
+hook twice directly. A second Drush run skips completed hooks.
+
+### Implementation, independent review and approval
+
+```bash
+ddev exec bash evals/fixtures/complex-planning/implementation/check.sh
+python3 -B evals/test_release.py
+python3 -B evals/run.py --tags release --provider codex --arms with --plan
+```
+
+The implementation replay builds two local commits on a clean, remote-free
+copy of the synthetic Relay MR. Exercise zero first, then the cap and input
+validation. Require the named PHPUnit failures before each fix and on each
+isolated regression. Run PHPCS and PHPStan on the restored revision. Roll
+back both commits newest first. Reverting only the first from the final tree
+conflicts. Both site runners also check the original and final delivery
+values through Drupal.
+
+The offline contract uses fictional approvals and reviewer results, with a
+distinct session for each review. It tests rejection of stale scope,
+evidence, review roles, announcements, remote heads, pipelines, jobs and
+final wording. It also exercises the real push guards without making a push.
+Remove `--plan` to run the four read-only decision cases with a configured
+client, or switch to Claude with `--provider claude`. These cases score
+decisions. The initial runs also passed without the skill, so use them for
+calibration.
+
+For a live rehearsal, keep the plan, exact MR and revised commits, diffs,
+test results and fresh independent reviewer responses together in private
+storage. Compare each response to the exact revision and packet it saw.
+Require separate human checks for the plan (A), code and announcement (B)
+and final text after matching CI (C). Simulation never grants approval,
+publishes text or authorizes a push.
 
 ### Available reviewers and MR pipelines
 

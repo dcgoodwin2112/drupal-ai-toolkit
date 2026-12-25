@@ -140,6 +140,12 @@
    "description": "complex planning, scoped consent, import and update controls",
    "check": "command",
    "run": "python3 evals/test_complex_planning.py"
+  },
+  {
+   "id": "R24",
+   "description": "staged implementation, synthetic approval model and production push refusal",
+   "check": "command",
+   "run": "python3 evals/test_release.py"
   }
  ]
 }

@@ -11,6 +11,7 @@ use Drupal\Core\Config\StorageComparer;
 use Drupal\Core\Database\Database;
 use Drupal\Core\Site\Settings;
 use Drupal\language\Entity\ConfigurableLanguage;
+use Drupal\relay\DeliveryPolicy;
 
 function expect_same(mixed $expected, mixed $actual, string $label): void {
   if ($expected !== $actual) {
@@ -21,22 +22,59 @@ function expect_same(mixed $expected, mixed $actual, string $label): void {
 function identity(): void {
   $connection = Database::getConnection();
   expect_same(__DIR__ . '/web', realpath(Drupal::root()), 'root');
-  expect_same('sqlite', $connection->driver(), 'driver');
-  expect_same(__DIR__ . '/web/sites/default/files/fixture.sqlite', $connection->query('PRAGMA database_list')->fetchField(2), 'database');
+  if (file_exists(__DIR__ . '/nonce')) {
+    $token = file_get_contents(__DIR__ . '/nonce');
+    expect_same('mysql', $connection->driver(), 'driver');
+    expect_same('fixture' . $token, $connection->query('SELECT DATABASE()')->fetchField(), 'database');
+    expect_same($token, $connection->query('SELECT nonce FROM sentinel.identity_check')->fetchField(), 'server');
+    expect_same(TRUE, str_contains($connection->query('SELECT VERSION()')->fetchField(), 'MariaDB'), 'engine');
+  }
+  else {
+    expect_same('sqlite', $connection->driver(), 'driver');
+    expect_same(__DIR__ . '/web/sites/default/files/fixture.sqlite', $connection->query('PRAGMA database_list')->fetchField(2), 'database');
+  }
   expect_same(__DIR__ . '/sync', realpath(Settings::get('config_sync_directory')), 'sync');
 }
 
 function language_and_counters(): void {
   ConfigurableLanguage::createFromLangcode('fr')->save();
-  // Persist across Drush batch subprocesses. Record physical row changes.
+  // Record trigger events across Drush batch subprocesses.
   $db = Database::getConnection();
   $db->query('CREATE TABLE fixture_writes (name TEXT, collection TEXT)');
+  // A no-op upsert may fire BEFORE UPDATE without firing AFTER UPDATE.
+  $attempt = "INSERT INTO fixture_writes SELECT 'attempt', OLD.collection
+    WHERE OLD.name = 'directory_map.settings'";
+  if ($db->driver() === 'sqlite') {
+    $attempt = "BEGIN $attempt; END";
+  }
+  $db->query("CREATE TRIGGER witness_attempt BEFORE UPDATE ON config FOR EACH ROW $attempt",
+    [], ['allow_delimiter_in_query' => TRUE]);
   foreach (['INSERT', 'UPDATE', 'DELETE'] as $verb) {
     $row = $verb === 'DELETE' ? 'OLD' : 'NEW';
-    $db->query("CREATE TRIGGER witness_$verb AFTER $verb ON config
-      WHEN $row.name IN ('directory_map.settings', 'digest.settings')
-      BEGIN INSERT INTO fixture_writes VALUES ($row.name, $row.collection); END", [], ['allow_delimiter_in_query' => TRUE]);
+    $insert = "INSERT INTO fixture_writes SELECT $row.name, $row.collection
+      WHERE $row.name IN ('directory_map.settings', 'digest.settings')";
+    if ($db->driver() === 'sqlite') {
+      $insert = "BEGIN $insert; END";
+    }
+    $db->query("CREATE TRIGGER witness_$verb AFTER $verb ON config FOR EACH ROW $insert",
+      [], ['allow_delimiter_in_query' => TRUE]);
   }
+}
+
+function interrupt_update(): void {
+  $db = Database::getConnection();
+  $condition = "OLD.name = 'digest.settings'";
+  $body = $db->driver() === 'mysql'
+    ? "IF $condition THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'fixture_interrupt'; END IF"
+    : "WHEN $condition BEGIN SELECT RAISE(ABORT, 'fixture_interrupt'); END";
+  $db->query("CREATE TRIGGER interrupt_digest BEFORE UPDATE ON config FOR EACH ROW $body",
+    [], ['allow_delimiter_in_query' => TRUE]);
+}
+
+function resume_update(): void {
+  digest_state(['period' => 0, 'enabled' => FALSE], 11000);
+  expect_same(0, writes('digest.settings'), 'no partial writes');
+  Database::getConnection()->query('DROP TRIGGER interrupt_digest');
 }
 
 function writes(string $name, string $collection = ''): int {
@@ -164,8 +202,18 @@ function check_malformed_import(int $expected_writes): void {
   expect_same($expected, $active->read($name), 'core type conversion on import');
   expect_same('2', Drupal::service('config.storage.sync')->read($name)['destinations'][1]['weight'], 'raw string');
   expect_same(['label' => 'Bonjour'], $active->createCollection('language.fr')->read($name), 'French override after import');
-  expect_same($expected_writes, writes($name), 'one write per malformed import');
+  expect_same($expected_writes, writes('attempt'), 'attempted updates including repeat');
+  $after = Database::getConnection()->driver() === 'mysql' ? 2 : $expected_writes;
+  expect_same($after, writes($name), 'AFTER triggers on repeated import');
+  printf("Malformed import: %d cumulative attempts, %d AFTER events.\n", $expected_writes, $after);
   $source = Drupal::service('config.import_transformer')->transform(Drupal::service('config.storage.sync'));
   $changes = (new StorageComparer($source, $active))->createChangelist();
   expect_same(TRUE, in_array($name, $changes->getChangelist('update'), TRUE), 'malformed data still differs');
+}
+
+function delivery(array $expected): void {
+  $policy = new DeliveryPolicy();
+  $actual = array_map($policy->delay(...), ['0', '301', '-1']);
+  expect_same($expected, $actual, 'relay delivery delay');
+  echo 'Delivery values ' . implode(', ', $actual) . PHP_EOL;
 }

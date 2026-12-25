@@ -2,6 +2,15 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## MariaDB replay and fix-round approvals
+
+- Run the same imports, update failures, retries and fresh installs on SQLite
+  and isolated MariaDB. Track attempted and completed SQL events separately.
+- Add a two-commit synthetic MR replay with PHPUnit regression controls,
+  static analysis, installed-site checks and paired rollback.
+- Add four `release` decision cases and offline approval invalidation tests.
+  Review and CI signals in these fixtures are synthetic.
+
 ## Drupal site replay and reviewer availability
 
 - Exercise actual Drush imports and database updates on a temporary DDEV
