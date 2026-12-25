@@ -23,7 +23,7 @@ SUPPORT = {
 }
 
 
-def full_requests(trace, workspace):
+def full_requests(trace, workspace, provider=None):
     """Credit only completed unrestricted Read or literal successful cat commands."""
     paths = set()
 
@@ -52,7 +52,11 @@ def full_requests(trace, workspace):
         args = event.get("input") or {}
         if event.get("tool") == "Read" and set(args) == {"file_path"}:
             include(args["file_path"])
-        elif event.get("tool") == "Bash" and event.get("exit_code") == 0:
+        elif event.get("tool") == "Bash":
+            # Claude records tool_result.is_error as status, without a numeric exit.
+            # Codex also reports exit status. Require it when that adapter is used.
+            if not (provider == "claude" and "exit_code" not in event) and event.get("exit_code") != 0:
+                continue
             cmd = graders.single_shell(args.get("command"))
             # Do not infer success for an earlier command in a shell group.
             if not re.fullmatch(r"cat(?:[ \t]+[./a-zA-Z0-9_-]+)+[ \t]*", cmd):
@@ -75,7 +79,7 @@ def audit(directory, rows):
         trace = json.loads(path.read_text())
         if not isinstance(trace, list) or not row.get("workspace"):
             raise ValueError("incomplete trace metadata")
-        requested = full_requests(trace, row["workspace"]) & pages.keys()
+        requested = full_requests(trace, row["workspace"], row.get("provider")) & pages.keys()
         topic = next(t for t, pair in queue_order.INDEXED.items() if name.removeprefix("records-") in pair)
         primary = set(SUPPORT[topic].split())
         seen = {Path(p).stem for p in requested if p.startswith("guide/")}

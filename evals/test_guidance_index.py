@@ -152,6 +152,19 @@ class Guidance(unittest.TestCase):
                     "sed -n 1p guide/stage.md", "cat guide/stage.md | head"):
             self.assertFalse(shell(cmd))
 
+    def test_claude_shell_status(self):
+        for failed in (True, False):
+            call = dict(type="tool_use", name="Bash", id="read", input=dict(command="cat guide/plan.md"))
+            result = dict(type="tool_result", tool_use_id="read", is_error=failed)
+            events = [dict(type=role, message=dict(content=[item]))
+                      for role, item in (("assistant", call), ("user", result))]
+            trace = run.parse_claude_events("\n".join(map(json.dumps, events)))["trace"]
+            self.assertEqual(index_reads.full_requests(trace, "/tmp", "claude"),
+                             set() if failed else {"guide/plan.md"})
+            self.assertFalse(index_reads.full_requests(trace, "/tmp", "codex"))
+            trace[0]["exit_code"] = 1
+            self.assertFalse(index_reads.full_requests(trace, "/tmp", "claude"))
+
     def test_trace_integrity(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

@@ -112,6 +112,7 @@ Choose the narrowest [Drupal test type](https://classic.drupal.org/docs/develop/
 
 ## Review tooling
 
+- `review_snapshot.py` checks checkout state before reading pinned objects. It stops for an in-progress Git operation, hidden index flags, submodules, partial clones or local clean/process filters. Preserve the checkout and inspect the reported condition with the user before continuing.
 - codex `review_diff` in range mode with the working tree on the BASE branch → mass false positives ("class missing"). Check out the head branch first, or use `verify_claim` with `context_globs`.
 - Model names for the AI disclosure: read the real id from the session log (`~/.codex/sessions/<date>/rollout-*.jsonl` → `"model"`), not from plugin docs (they said GPT-5.4; the CLI ran gpt-5.6-sol).
 - Local models (`local` roster id): identifiers, the Qwen3.8-27B reasoning-effort rule, access paths, and delegation boundaries are in [local-models.md](local-models.md). The disclosure id is the HF repo id from `REVIEWERS.md` "Disclosure ids", never the LM Studio identifier.

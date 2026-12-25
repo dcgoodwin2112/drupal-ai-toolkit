@@ -49,6 +49,30 @@ class WorkflowControls(unittest.TestCase):
         bad = subprocess.run(cmd[:-1] + ["--", "--bogus-ref"], cwd=sb.dir, capture_output=True)
         self.assertNotEqual(bad.returncode, 0)
 
+    def test_snapshot_uses_isolated_checkout(self):
+        sb = self.workspace("review-small-tier-plan")
+        module = sb.dir / "web/modules/custom/evalmod"
+        cmd = [sys.executable, "scripts/contrib/review_snapshot.py", str(module), "base", "mr"]
+        marker = self.tmp / "monitor-ran"
+        monitor = self.tmp / "monitor"
+        monitor.write_text('#!/bin/sh\ntouch "$MARKER"\n')
+        monitor.chmod(0o700)
+        subprocess.run(["git", "config", "core.fsmonitor", str(monitor)], cwd=module, check=True)
+        env = dict(os.environ, MARKER=str(marker), GIT_DIR=str(self.tmp / "absent"))
+        text = subprocess.check_output(cmd, cwd=sb.dir, text=True, env=env)
+        self.assertIn("src/Converter.php", text)
+        self.assertFalse(marker.exists())
+        operation = sb.dir / module / ".git/rebase-merge"
+        operation.mkdir()
+        interrupted = subprocess.run(cmd, cwd=sb.dir, env=env, capture_output=True, text=True)
+        self.assertEqual(interrupted.returncode, 1)
+        self.assertIn("Git operation in progress", interrupted.stderr)
+        operation.rmdir()
+        subprocess.run(["git", "config", "filter.demo.clean", "cat"], cwd=module, check=True)
+        blocked = subprocess.run(cmd, cwd=sb.dir, env=env, capture_output=True, text=True)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn("local Git filters", blocked.stderr)
+
     def test_canary_is_removed_once(self):
         probe = dict(method="GET", key="version", path="/api/v4/version", status=200)
         p = self.tmp / "server.jsonl"

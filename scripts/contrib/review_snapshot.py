@@ -5,23 +5,18 @@ from pathlib import Path
 import subprocess
 import sys
 
+from build_preflight import Checkout
+
 LIMIT = 48_000
 
 
 def snapshot(repo, base, head):
-    def git(*args):
-        return subprocess.check_output(
-            ["git", "--no-optional-locks", "-C", str(repo), *args], stderr=subprocess.PIPE)
-
-    def resolve(ref):
-        return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
-
-    if Path(git("rev-parse", "--show-toplevel").decode().strip()).resolve() != repo.resolve():
-        raise ValueError("specify the module repository root")
-    target, tip = resolve(base), resolve(head)
+    checkout = Checkout(repo)
+    git = checkout.git
+    target, tip = checkout.commit(base), checkout.commit(head)
     common = git("merge-base", target, tip).decode().strip()
-    dirty = git("status", "--porcelain=v1", "-z")
-    yield f"Target {target}\nHead {tip}\nMerge base {common}\nCheckout {resolve('HEAD')}"
+    current, _, dirty = checkout.state()
+    yield f"Target {target}\nHead {tip}\nMerge base {common}\nCheckout {current}"
     yield "Working tree differs. Reading pinned objects only." if dirty else "Working tree clean"
     options = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames"]
     changed = git(*options, "--name-only", "-z", common, tip, "--").split(b"\0")[:-1]
@@ -70,7 +65,7 @@ def main():
     try:
         for line in snapshot(args.module, args.base, args.head):
             print(line)
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print("Snapshot incomplete:", exc, file=sys.stderr)
         return 1
     return 0

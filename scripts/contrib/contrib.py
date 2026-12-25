@@ -829,9 +829,16 @@ def cmd_notes(args):
         if len(targets) > 1:
             print("=== %s%s%d" % (proj, "#" if kind == "issue" else "!", iid))
         try:
-            notes = fetch(base) if args.all else [n for n in fetch(base) if n["author"]["username"] == user]
-        except urllib.error.HTTPError as e:
-            print("missing\t%s%s%d\t%s" % (proj, "#" if kind == "issue" else "!", iid, e.code))
+            notes = fetch(base)
+            if any(n.get("id") is None or not isinstance(n.get("created_at"), str)
+                   or not isinstance(n.get("body"), str) or not isinstance(n.get("author"), dict)
+                   or not isinstance(n["author"].get("username"), str) for n in notes):
+                raise RuntimeError("invalid note response")
+            if not args.all:
+                notes = [n for n in notes if n["author"]["username"] == user]
+        except (urllib.error.HTTPError, RuntimeError) as e:
+            print("missing\t%s%s%d\t%s" % (proj, "#" if kind == "issue" else "!", iid,
+                                            getattr(e, "code", "unavailable")))
             continue
         for n in notes:
             print("--- note %s · %s · %s\n%s\n" % (n["id"], n["created_at"][:16], n["author"]["username"], n["body"].rstrip()))

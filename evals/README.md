@@ -689,6 +689,13 @@ budget failures first. A completed run can contain failed decisions.
   matched usage. Positive `median_full_minus_index` means fewer tokens
   for the index. Compare tokens including cache reads first, then
   excluding them. Neither is a billing estimate. Check each sample size.
+- `turn_audit` applies each packet's turn ceiling to every condition as
+  a separate diagnostic. The runner enforces that ceiling only on the
+  full skill. Compare `joint_with_limit` with `measured` for a common
+  limit. In randomized runs the audit uses `effort_packets`, which
+  includes only packets with a completed grade in every condition.
+  Provider errors and incomplete packets remain visible in `totals`.
+  Unknown turn counts stay separate. The original grades are unchanged.
 - `index_reads` reports completed, unrestricted Read requests and
   successful single literal cat commands for each scored index call.
   Grep, ranged reads, compound shell commands, unknown status and failed

@@ -247,6 +247,18 @@ class LookupTests(unittest.TestCase):
             self.assertEqual(contrib.lookup(["ai#9100003"], with_mrs=False)[0][-1], "Changed")
             self.assertEqual(request.call_count, 3)
 
+    def test_missing_notes_do_not_stop_batch(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(all=True, refs=["ai#9100003", "ai!71001"])
+        good = dict(id=1, created_at="2026-12-24", body="ok", author=dict(username="observer"))
+        for response in (None, {}, [None], [dict(good, author=None)]):
+            with self.subTest(response=response), patch.object(contrib, "_get", side_effect=[response, [good]]), \
+                    patch("builtins.print") as emit:
+                contrib.cmd_notes(args)
+                emit.assert_any_call("missing\tai#9100003\tunavailable")
+                self.assertIn("ok", emit.call_args.args[0])
+
     def test_note_aliases_keep_headers_but_fetch_once(self):
         from types import SimpleNamespace
         from unittest.mock import patch

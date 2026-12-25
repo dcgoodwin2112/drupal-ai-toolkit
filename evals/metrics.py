@@ -21,7 +21,7 @@ def describe(rows):
     incomplete_times = [r.get("duration") for r in primary if r["verdict"] not in ("pass", "fail")]
     metrics = {
         "grades": len(rows), "passes": scores["pass"], "failures": scores["fail"],
-        "errors": scores["error"], "unscorable": scores["n/a"],
+        "errors": scores["error"], "unscorable": scores["unscorable"] + scores["n/a"],
         "incomplete": len(rows) - scores["pass"] - scores["fail"],
         "primary_trials": len(primary), "distinct_primary_cases": len({r["case"] for r in primary}),
         "primary_passes": sum(r["verdict"] == "pass" for r in primary),

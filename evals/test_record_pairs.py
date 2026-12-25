@@ -170,6 +170,17 @@ class Results(unittest.TestCase):
         (self.root / "results.json").write_text(json.dumps(self.rows))
         return rp.report(self.root, "policy")
 
+    def test_symmetric_turn_audit(self):
+        name = "records-amber"
+        limit = load(name)["meta"]["max_turns"]
+        arms = rp.COHORTS["indexed"][1]
+        rows = [dict(case=name, arm=a, trial=i, turns=n)
+                for a in arms for i, n in enumerate((limit, limit + 1, None), 1)]
+        grades = {(r["trial"], name, r["arm"]): {"joint": True} for r in rows}
+        result = rp.turn_audit(rows, grades, arms)
+        for a in arms:
+            self.assertEqual(result[a], dict(measured=2, over_limit=1, unknown=1, joint_with_limit=1))
+
     def test_joint_and_incomplete(self):
         result = self.report()
         self.assertTrue(result["complete"])

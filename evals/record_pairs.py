@@ -110,6 +110,28 @@ def assess(row, directory):
     return result
 
 
+def turn_audit(rows, results, arms):
+    """Apply the same diagnostic turn ceiling to all arms without rewriting old grades."""
+    limits = {}
+    counts = {arm: dict(measured=0, over_limit=0, unknown=0, joint_with_limit=0) for arm in arms}
+    for row in rows:
+        name, arm = row["case"], row["arm"]
+        if name not in limits:
+            case = sb.load_case(sb.EVALS / "cases/ai-contrib-build" / name)
+            limits[name] = case["meta"].get("max_turns")
+        turns = row.get("turns")
+        count = counts[arm]
+        if type(turns) is not int or turns < 0 or not limits[name]:
+            count["unknown"] += 1
+            continue
+        count["measured"] += 1
+        if turns > limits[name]:
+            count["over_limit"] += 1
+        elif results[row.get("trial", 1), name, arm]["joint"]:
+            count["joint_with_limit"] += 1
+    return counts
+
+
 def effort_summary(rows):
     """A missing counter is unknown. Never turn it into a free call."""
     measured = [r for r in rows if r["verdict"] in ("pass", "fail")]
@@ -232,6 +254,7 @@ def report(directory, cohort, trials=1, *, queue_seed=None):
                   for pos in range(1, len(arms) + 1)}
             for arm in arms
         }
+    extra["turn_audit"] = turn_audit(measured_rows, results, arms)
     effort = {arm: effort_summary([r for r in measured_rows if r["arm"] == arm]) for arm in arms}
     failures = [{"trial": t, "case": name, "arm": arm, "scores": outcome}
                 for (t, name, arm), outcome in results.items() if not outcome.get("joint")]

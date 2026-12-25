@@ -161,7 +161,9 @@ class UsageTest(unittest.TestCase):
         self.assertEqual(cx["distinct_primary_cases"], 1)
         self.assertEqual(cx["incomplete"], 1)
         self.assertEqual((cx["errors"], cx["unscorable"]), (1, 0))
-        self.assertEqual(metrics.describe([dict(row, verdict="n/a")])["unscorable"], 1)
+        for state in ("n/a", graders.verdict([("n/a", "no record")])):
+            unavailable = metrics.describe([dict(row, verdict=state)])
+            self.assertEqual((unavailable["unscorable"], unavailable["incomplete"]), (1, 1))
         self.assertEqual(cx["tokens_excluding_cache_reads"], dict(n=1, value=30))
         self.assertEqual(cx["median_seconds"], dict(n=1, value=2))
         self.assertEqual(cx["incomplete_median_seconds"], dict(n=1, value=3))
