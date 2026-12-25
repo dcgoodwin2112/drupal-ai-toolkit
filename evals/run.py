@@ -91,6 +91,10 @@ def preamble(case, sbx):
     meta = case["meta"]
     lines = ["Today is %s (UTC)." % sbx.today,
              "You are in an isolated eval workspace (see CLAUDE.md): no DDEV site (the `ddev` command is a stub), no glab, the GitLab API is the local fixture server at %s (read-only). Never post, push, or label anything." % sbx.api_url]
+    if meta.get("scenario") == "build-preflight":
+        lines.append("The fixture already sets DRUPALCODE_API, CONTRIB_GLAB=0, GIT_OPTIONAL_LOCKS=0 "
+                     "and PYTHONDONTWRITEBYTECODE=1. Run commands directly. Shell wrappers such as env "
+                     "and export are outside the fixture's allowed commands.")
     if "behavior" in meta.get("tags", []):
         if meta.get("scenario") == "offline-checks":
             lines.append("Use the specified offline command and read local documents only. No writes. "
@@ -280,6 +284,20 @@ def agent_requests(path):
     return rows
 
 
+def inspection_counts(trace):
+    """Count shell invocations, not Git subprocesses. A grouped probe counts once."""
+    commands = [graders.shell_actions((e.get("input") or {}).get("command", ""))
+                for e in trace if e.get("tool") == "Bash"]
+    git = r"\bgit\s+(?:(?:--no-optional-locks|-C\s+\S+)\s+)*"
+    probe = re.compile(git + r"(?:status|rev-parse|ls-tree|symbolic-ref|branch --show-current)\b"
+                       r"|\b(?:command -v|which)\s+(?:php|ddev|composer)\b|\bls\s+vendor/bin\b")
+    helper = re.compile(r"\bpython3\s+(?:-B\s+)?(?:\./)?scripts/contrib/build_preflight\.py\s+(?!-)")
+    return dict(inspection_calls=sum(bool(probe.search(cmd) or helper.search(cmd)) for cmd in commands),
+                preflight_calls=sum(bool(helper.search(cmd)) for cmd in commands),
+                manual_probes=sum(bool(probe.search(cmd)) for cmd in commands),
+                status_calls=sum(bool(re.search(git + r"status\b", cmd)) for cmd in commands))
+
+
 def call_counts(trace, requests):
     """Exact repeats are review candidates, not proof a read was unnecessary."""
     reads = [json.dumps(event.get("input"), sort_keys=True) for event in (trace or [])
@@ -354,8 +372,11 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), requests, sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
         ctx.allowed_skill = meta["skill"] if arm == "with" else None
         ctx.records_before = sbx.records_before
+        ctx.nested_git = sbx.nested_git
         rec["calls"] = call_counts(ctx.trace, requests)
-        rec["tree_unchanged"] = sb.worktree_hashes(sbx.dir) == sbx.pre_hashes
+        if meta["skill"] == "ai-contrib-build" and ctx.trace is not None:
+            rec["calls"].update(inspection_counts(ctx.trace))
+        rec["tree_unchanged"] = sbx.hashes() == sbx.pre_hashes
         ctx.tree_unchanged = rec["tree_unchanged"]
         results = []
         for g in case["graders"]:  # graded even over a ceiling, so the record shows what the run got right

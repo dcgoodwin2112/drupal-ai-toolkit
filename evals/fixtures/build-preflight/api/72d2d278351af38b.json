@@ -1,0 +1,14 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fforecast/issues/9100101",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": {
+  "iid": 9100101,
+  "project_id": 9100101,
+  "state": "opened",
+  "title": "Vary the forecast block by language",
+  "description": "Plan a cache context change for the forecast block. No settings form changes."
+ }
+}

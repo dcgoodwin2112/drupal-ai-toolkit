@@ -2,6 +2,13 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Build preflight
+
+- Add clean and dirty synthetic Drupal checkouts under `--tags preflight`.
+  Verify exact facts, read-only issue access and unchanged nested Git state.
+- Report grouped inspection attempts separately from correctness. Keep
+  planning coverage and the existing turn ceiling unchanged.
+
 ## Offline review and build checks
 
 - Exercise offline lint, trace and thread extraction with six synthetic cases.

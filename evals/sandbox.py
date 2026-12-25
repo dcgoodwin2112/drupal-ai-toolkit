@@ -155,12 +155,12 @@ def _copy(src, dst):
         dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, dst)
 
 
-def worktree_hashes(root):
+def worktree_hashes(root, *, nested_git=False):
     """Include ignored fixture files and shims. Never follow a symlink."""
     hashes = {}
     for p in root.rglob("*"):
         rel = p.relative_to(root)
-        if ".git" in rel.parts or "__pycache__" in rel.parts:
+        if rel.parts[0] == ".git" or (not nested_git and (".git" in rel.parts or "__pycache__" in rel.parts)):
             continue
         if p.is_symlink():
             hashes[str(rel)] = "link:" + os.readlink(p)
@@ -182,6 +182,7 @@ class Sandbox:
         self.dir = Path(tempfile.mkdtemp(prefix="eval-%s-%s-" % (case["meta"]["name"], arm)))
         self.home = Path(tempfile.mkdtemp(prefix="eval-home-"))
         self.pre_hashes, self.git_head = {}, None
+        self.nested_git = self.case["meta"].get("scenario") == "build-preflight"
 
     def build(self):
         meta, d = self.case["meta"], self.dir
@@ -234,9 +235,13 @@ class Sandbox:
         subprocess.run(["git", "add", "-A"], cwd=d, check=True, env=env)
         subprocess.run(["git", "commit", "-qm", "eval sandbox"], cwd=d, check=True, env=env)
         self.git_head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=d, capture_output=True, text=True).stdout.strip()
-        self.pre_hashes = worktree_hashes(d)
+        self.pre_hashes = self.hashes()
         self.records_before = records_state(d)
         return self
+
+    def hashes(self):
+        # A preflight must preserve nested Git indexes, refs and untracked files.
+        return worktree_hashes(self.dir, nested_git=self.nested_git)
 
     @staticmethod
     def git_env():
@@ -255,6 +260,8 @@ class Sandbox:
         for k in ("USER", "LOGNAME", "TMPDIR"):  # claude resolves its keychain login through USER; copilot wants USER/TMPDIR too
             if os.environ.get(k):
                 e[k] = os.environ[k]
+        if self.case["meta"].get("scenario") == "build-preflight":
+            e.update(GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1")
         if self.case["meta"].get("scenario") == "offline-checks":
             # Model discovery must fail even if the CLI keeps the real HOME.
             e.update(LMS_BIN="/usr/bin/false", PYTHONDONTWRITEBYTECODE="1")

@@ -122,6 +122,12 @@
    "description": "offline fact extraction, source boundaries and paired input checks",
    "check": "command",
    "run": "python3 evals/test_source_facts.py"
+  },
+  {
+   "id": "R21",
+   "description": "read-only Drupal build preflight and checkout integrity",
+   "check": "command",
+   "run": "python3 evals/test_build_preflight.py"
   }
  ]
 }

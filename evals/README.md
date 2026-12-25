@@ -265,6 +265,28 @@ while withholding model labels and timings. The goals and output shapes
 differ, so compare usefulness by task and report token counts for the entire
 option. The two success rates measure different tasks.
 
+## Build preflight
+
+Run `python3 -B evals/test_build_preflight.py` for offline checks. Preview
+`python3 evals/run.py --tags preflight --provider claude --plan` before
+a provider run. Substitute `codex` for Codex. Remove `--plan` to run both
+arms. Keep provider traces and helper output local.
+
+The two synthetic inspections cover a clean branch ahead of its base and
+a dirty detached checkout. Each asks for facts without naming a helper.
+Check the exact answer, a single shell call for context, distinct fixture
+GETs and unchanged files, including the nested Git index and refs. Both
+arms have access to toolkit scripts. To compare versions, use the same
+prompts, runner and fixtures with the earlier skill, guide and scripts
+in a separate copy. Keep the planning task and its turn budget separate.
+
+For build cases, `calls.inspection_calls` counts shell attempts matching
+the helper or common manual Git and tool probes. `preflight_calls` and
+`manual_probes` can overlap in a grouped command. `status_calls` tracks
+explicit Git status checks. These trace heuristics include failed attempts
+and can miss wrappers. Inspect traces before attributing a change. None
+of these counts affect the verdict.
+
 ## Offline checks in review and build
 
 Run `python3 evals/run.py --tags offline-checks --provider claude` or substitute

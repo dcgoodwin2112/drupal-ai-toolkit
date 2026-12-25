@@ -12,6 +12,47 @@ Use [evidence collection](evidence.md) for every capture, summary and handoff.
 - Attachments are publication. Prepare a sanitized local file and tell the user where it is. The user decides whether to attach it in the project UI. Never upload drafts, scrape upload URLs or work around an access restriction.
 - Follow the project’s Issues link before choosing a workflow. Projects may use GitLab work items or a Drupal.org queue. Keep the canonical link and follow that project’s review and credit procedures. The GitLab commands below apply only to migrated projects.
 
+## Build preflight
+
+After the initial issue context, run from the toolkit root against a trusted local
+module checkout. Substitute the confirmed local base ref or commit.
+
+```bash
+python3 scripts/contrib/build_preflight.py web/modules/contrib/ai refs/remotes/origin/1.5.x
+```
+
+The single JSON object describes the current checkout and the base separately.
+`branch: null` means detached HEAD. `dirty` covers Git-visible staged, unstaged
+and untracked changes. Keep filenames and branch names private. This is a
+point-in-time observation. Repeat after a checkout or external change.
+It does not grant consent or permission to switch branches.
+
+`base_files` and `base_ci` describe the pinned base. Check `truncated` and
+`total` before inferring absence. CI candidates are literal lines containing
+`OPT_IN_TEST_*` set to 0 or 1. Comments, includes, indirection and job scope
+need human inspection. Check the pinned CI file and current pipeline before
+claiming coverage. Host PATH and toolkit executable flags do not verify DDEV
+health, installed versions or test results.
+
+The helper never fetches or invokes the detected tools. It uses isolated Git
+configuration, preserves the global ignore file and disables optional index writes.
+Partial clones, submodules, hidden index entries, in-progress Git operations,
+local clean filters, ambiguous revisions, ownership warnings and changing
+checkouts require manual review. A failed inspection blocks backup, branch
+changes and tests in that checkout. Resolve the cause with the user before
+retrying. Plain Git status can hide edits or run a configured filter.
+For read-only planning, use independently verified pinned sources and label
+missing facts. Keep raw output out of records and commits.
+
+At the point of an authorized branch change, repeat the same command with the
+original base ref. Stop on any failure, a dirty tree or a change to `head`,
+`branch` or `base`. Back up the verified HEAD SHA without force. Stop if
+the backup name exists or creation fails. Keep the backup and switch together.
+If interrupted, verify again before switching. Use `git switch --no-overwrite-ignore`
+with the intended target. Stop on any collision or unsupported option.
+The backup covers committed history only. These checks cannot lock out
+concurrent changes.
+
 ## Environment
 
 - Issue fork remotes over **https**; SSH auth fails for forks. Fork push access for conflict resolution is granted by the author via the fork's members page.

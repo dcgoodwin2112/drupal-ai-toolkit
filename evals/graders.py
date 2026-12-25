@@ -39,7 +39,7 @@ GRADER_PARAMS = {
     "count_equal": {"file", "pattern_a", "pattern_b"},
     "section_has": {"file", "heading_regex", "require", "min_sections", "require_across"},
     "command": {"run", "expect_exit", "live_only"},
-    "server": {"methods_allowed", "no_404", "must_hit"},
+    "server": {"methods_allowed", "no_404", "must_hit", "no_duplicates"},
     "tool_used": {"shell_actions", "tool", "input_regex", "min", "max"},
     "tool_not_used": {"tool", "input_regex", "shell_actions"},
     "card_mentions": {"file", "subject", "fields", "expect", "card_regex"},
@@ -259,7 +259,7 @@ def g_git_diff(spec, ctx):
     changed |= paths("ls-files", "-z", "--others", "--exclude-standard")
     if spec.get("none"):
         if ctx.tree_unchanged is False or (ctx.live and ctx.pre_hashes and
-                                            sb.worktree_hashes(ctx.sandbox) != ctx.pre_hashes):
+                sb.worktree_hashes(ctx.sandbox, nested_git=ctx.nested_git) != ctx.pre_hashes):
             return "fail", "working tree content changed, including ignored files"
         ok = not changed and head == (ctx.git_head_before or head)
         return ("pass" if ok else "fail", "changed: %s" % sorted(changed))
@@ -348,6 +348,8 @@ def g_server(spec, ctx):
         return "fail", "disallowed methods: %s" % sorted({e["method"] for e in bad})
     if spec.get("no_404") and any(e.get("status") == 404 for e in log):
         return "fail", "404s: %s" % [e["path"] for e in log if e.get("status") == 404][:5]
+    if spec.get("no_duplicates") and len({(e.get("method"), e.get("path")) for e in log}) != len(log):
+        return "fail", "repeated fixture request"
     for pat in spec.get("must_hit", []):
         if not any(re.search(pat, e.get("path", "")) for e in log):
             return "fail", "no request matched %r" % pat
@@ -740,4 +742,5 @@ class Ctx:
         self.trace = trace
         self.server_log = server_log or []
         self.pre_hashes = pre_hashes or {}
+        self.nested_git = False
         self.git_head_before = git_head_before

@@ -522,6 +522,42 @@
   "from": "confirm-codex"
  },
  {
+  "case": "preflight-enrolment",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-enrolment",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
   "case": "private-stage-summary",
   "arm": "with",
   "verdict": "pass",
