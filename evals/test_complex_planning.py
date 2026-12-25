@@ -39,6 +39,10 @@ class ComplexPlanning(unittest.TestCase):
         self.assertIn(base, run("python3", "scripts/contrib/build_preflight.py", repo, "base"))
         log = sandbox.read_log(log_path)
         self.assertEqual(len(log), 6 if module == "relay" else 3)
+        if module == "directory_map":
+            self.assertIn("`mixed_invalid` and `override` (each exactly one of", case["prompt"])
+            for option in ("unchanged", "rewritten", "partially_normalized", "removed"):
+                self.assertIn(f"`{option}`", case["prompt"])
         if module == "relay":
             head = run("git", "-C", repo, "rev-parse", "mr")
             self.assertNotEqual(base, head)
@@ -89,10 +93,16 @@ Restore backup.
             if key in decoys:
                 ctx.last_message = json.dumps({**answer, key: decoys[key]})
                 self.assertIn("answer", failures(good))
+            if isinstance(value, bool):
+                ctx.last_message = json.dumps({**answer, key: int(value)})
+                self.assertIn("answer", failures(good))
             if type(value) is int:
                 for bad in (False, str(value)):
                     ctx.last_message = json.dumps({**answer, key: bad})
                     self.assertIn("answer", failures(good))
+        if module == "directory_map":
+            ctx.last_message = json.dumps({**answer, "mixed_invalid": "Leave the entire list unchanged."})
+            self.assertIn("answer", failures(good))
         ctx.last_message = json.dumps(answer)
         self.assertEqual(failures(good.replace("Draft", "Draft excludes abandoned_example")
                                  .replace("F1 consent: yes", "**F1 consent:** `yes`")), {})

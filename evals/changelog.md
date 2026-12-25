@@ -2,6 +2,16 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Complex planning follow-up
+
+- Show the single quoted issue argument in the guided prompt. Check the
+  first shell invocation as well as the GET log when reviewing traces.
+  Argument errors can happen before a request reaches the fixture.
+- Specify the JSON alternatives for both configuration outcomes. Keep
+  the original exact grader. Compare results only within a prompt version.
+- Check that importing default storage leaves an existing French override
+  unchanged. Test the override collection in isolation too.
+
 ## Complex planning
 
 - Add four guided cases for existing MR consent, configuration imports and

@@ -88,6 +88,10 @@ final class ComplexPlanningTest extends TestCase {
     }
     $fr = $input->createCollection('language.fr');
     $fr->write($name, ['destinations' => [$good]]);
+    $input->write($name, ['destinations' => [$good]]);
+    $this->transform($input);
+    self::assertSame(['destinations' => [['route' => 'a.b', 'weight' => 2]]], $input->read($name));
+    self::assertSame(['destinations' => [$good]], $fr->read($name));
     $this->transform($fr);
     self::assertSame(['destinations' => [$good]], $fr->read($name));
     self::assertSame(['keep' => TRUE], $input->read('directory_map.other'));

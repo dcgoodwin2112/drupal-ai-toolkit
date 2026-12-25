@@ -19,7 +19,7 @@ class Planning(unittest.TestCase):
         case = sandbox.load_case(sandbox.find_cases("*/plan-badge")[0])
         expanded, = run.planning_prompt([case])
         self.assertTrue(expanded["prompt"].endswith(case["prompt"]))
-        self.assertIn("scripts/contrib/context.sh", expanded["prompt"])
+        self.assertRegex(expanded["prompt"], r"scripts/contrib/context\.sh '[a-z_]+#\d+'")
         self.assertEqual(expanded["graders"], case["graders"])
         self.assertNotIn("scripts/contrib/context.sh", case["prompt"])
         with self.assertRaises(ValueError):
