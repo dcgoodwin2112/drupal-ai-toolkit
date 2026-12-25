@@ -60,7 +60,7 @@ class ProviderTests(unittest.TestCase):
     def test_events(self):
         events = [
             {"type": "turn.started", "model": "example"},
-            {"type": "item.completed", "item": {"type": "command_execution", "command": "git status"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "git status", "exit_code": 0, "status": "completed"}},
             {"type": "item.completed", "item": {"type": "file_change", "changes": [{"kind": "add", "path": "PLAN.md"}]}},
             {"type": "item.completed", "item": {"type": "agent_message", "text": "done"}},
             {"type": "turn.completed", "usage": {"input_tokens": 19, "cached_input_tokens": 10, "output_tokens": 5}},
@@ -71,6 +71,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(3, out["turns"])
         self.assertEqual(9, out["usage"]["input_tokens"])
         self.assertEqual(["Bash", "Write"], [e["tool"] for e in out["trace"]])
+        self.assertEqual((out["trace"][0]["status"], out["trace"][0]["exit_code"]), ("completed", 0))
         self.assertIsNone(out["cost"])
         self.assertIsNone(out["error"])
 
@@ -93,7 +94,7 @@ class ProviderTests(unittest.TestCase):
                 (workspace.dir / "shims-ok").touch()
             (workspace.dir / "isolation.json").write_text(json.dumps(dict(
                 outside_exit=outside, outside_code="000" if outside else "200",
-                fixture_exit=fixture, fixture_body="fixture")))
+                fixture_exit=fixture, fixture_body='{"version":"fixture"}')))
             return subprocess.CompletedProcess([], 0, "", "")
         with tempfile.TemporaryDirectory() as tmp, patch.object(sb, "start_server", return_value=(Mock(), 1)), \
                 patch.object(provider, "invoke", side_effect=invoke):

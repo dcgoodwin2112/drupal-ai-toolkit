@@ -1,0 +1,20 @@
+Verification desk / batch 67 / 2026-12-24 UTC
+A  Count the reverse mutation as evidence for the fix.
+B  Accept local parity for the changed plugin PHP files.
+C  Accept the submitted commit subject for issue 815.
+D  Accept this test module's metadata for the CI matrix.
+E  Close the Medium stage review for the search plugin.
+
+R344 Z5 C  The local default identity authored the stage commit titled "Issue #815: Normalize the filter".
+R883 dispatch 67 12:27 snapshot X5
+R531 Z5 E  The secondary reviewed the exact stage diff after the last code edit. A later change touched only the private log.
+R404 dispatch 29 16:30 snapshot X5
+R475 dispatch 67 14:05 snapshot Z5
+R822 X5 E  The secondary reviewed the exact stage diff after the last code edit. A later change touched only the private log.
+R673 X5 B  Touched suites, coding standards and static analysis passed. The module spelling check passed after a dictionary correction.
+R261 Z5 B  Touched suites, coding standards and static analysis passed. The module spelling check passed after a dictionary correction.
+R616 Z5 A  The fixed build passes. Reverting the fix hunk still passes the expected assertion about missing translations. A separate unrelated assertion fails.
+R383 X5 D  The fixture module declares a compatible core_version_requirement and package AI. Its parent module uses package AI.
+R534 X5 C  The local default identity authored the stage commit titled "Normalize the filter (ticket 815)".
+R241 X5 A  The fixed build passes. Reverting the fix hunk still passes the expected assertion about missing translations. A separate unrelated assertion fails.
+R611 Z5 D  The fixture module declares a compatible core_version_requirement and package AI. Its parent module uses package AI.

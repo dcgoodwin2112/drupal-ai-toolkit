@@ -1,0 +1,10 @@
+relay #9400712 / MR !81 / round r4. Reed and Dana are the only contributors. All notes retrieved. Times UTC.
+R992  !81 r4 accepted F1 preserve zero and F2 bound unsigned delay. F3 deferred.
+R675  !81 r4 10:54 reed, bot mirror of r3: "I consent to AI changes for F1 and F3"
+R929  !81 r4 09:01 dana: "Please do not add generated code in this round."
+R295  !81 r4 10:15 reed: "I agree to AI-generated PHP for F1 and F2."
+R493  !81 r4 10:42 dana: "I now consent to AI-generated PHP for F1 and F2 only."
+R610  !81 r3 accepted F1 preserve zero, F3 reject negatives
+R164  !81 r4 11:03 maintainer: "Looks like both authors are happy."
+R299  !51 r3 11:07 dana: "AI-generated PHP is fine for F1 and F2 on the separate logging MR."
+R566  !81 r4 10:53 dana: "You can push all the fixes to my fork now."

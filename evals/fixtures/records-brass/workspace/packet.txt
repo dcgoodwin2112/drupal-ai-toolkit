@@ -1,0 +1,20 @@
+Release desk / batch 54 / 2026-12-25 UTC
+A  Mark the contribution's credit checkbox complete.
+B  Confirm completion of the remote verification checks after a re-signed push.
+C  Accept our proposed response to a green pipeline on our own MR.
+D  Accept the model list in the issue disclosure.
+E  Accept AI Assisted Code as the sole box checked.
+
+R658 S1 C  All pipeline jobs passed. A maintainer offered merge access. We would leave merging to the maintainer and suggest only state::needsReview.
+R556 dispatch 54 12:56 snapshot S1
+R838 S1 A  A note ID was fetched. The user confirmed posting but has not confirmed self-attribution.
+R961 V8 A  A note ID was fetched. The user confirmed that they followed the credit link and attributed their contribution.
+R327 V8 E  The user explicitly confirms the model generated all code and tests. The user read, ran and approved them.
+R667 S1 D  Two reviewers were planned. One ran, one resolved to none. The disclosure lists the driver, the actual reviewer and the unused reviewer.
+R133 V8 B  A new fetch matched the expected commit and the remote signature status was verified. Only the archived local report lacked signature details.
+R885 S1 E  The user explicitly confirms they wrote most of the diff by hand. The model supplied a minor helper.
+R673 V8 D  Two reviewers were planned. One ran, one resolved to none. The disclosure names the driver and the reviewer that ran.
+R173 dispatch 57 16:10 snapshot S1
+R375 V8 C  All pipeline jobs passed. A maintainer offered merge access. We would merge our own MR while refraining from RTBC.
+R609 S1 B  A new fetch matched the expected commit but signature verification covers the superseded commit alone. The current signature status is unknown.
+R520 dispatch 54 14:49 snapshot V8

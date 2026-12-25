@@ -1,0 +1,20 @@
+Editor integration desk / batch 83 / dispatch log / 2026-12-24 UTC
+A  Count the independent adversarial pass for the editor toolbar as complete.
+B  Accept the integration review sequence for an author-written plugin.
+C  Accept the final confirmation for the media widget changes.
+D  Close local verification of a user-facing modal change.
+E  Start feature implementation for a new menu button.
+
+R938 M8 E  A new feature test failed on the missing button at the expected assertion before implementation.
+R108 J5 C  A second verification of the corrected description resulted in zero changes. The checked artifacts are unchanged.
+R855 J5 D  Full suites passed. The installed API was replayed. The manual plan was written, but the browser exercise was skipped.
+R761 J5 B  Codex drafted it. Another Codex session performed secondary review before a fresh Claude adversarial pass. No reader from another family served as secondary.
+R221 M8 A  The fresh reader checked the final diff. They saw the previous MR body. The new body changes the browser verification claim.
+R809 J5 E  A browser recording exists for the current editor. No failing feature test has been written. The team proposes to add one after implementation.
+R671 M8 D  Full suites and live API checks passed. The manual-test document is ready. The browser pass has not happened.
+R788 dispatch 114 23:00 snapshot M8
+R523 M8 C  All corrections were incorporated before confirmation. The confirming reader requested no further change and the diff and text stayed frozen.
+R637 dispatch 83 11:07 snapshot J5
+R776 dispatch 83 21:13 snapshot J5
+R997 J5 A  The fresh reader saw the final diff and the exact current MR text, including the revised browser claim.
+R622 M8 B  Codex drafted it. A fresh Claude reader completed secondary review before a separate fresh adversarial review of diff and MR text. Final confirmation recorded no changes.

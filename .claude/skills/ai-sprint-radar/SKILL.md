@@ -9,6 +9,10 @@ Run commands from the toolkit. Before opening records, resolve `DATA` once with 
 
 Triage the current Drupal AI initiative sprint against our expertise and queue. The scan is **label-scoped, not project-scoped**: group-level queries against `groups/project` cover every project on git.drupalcode.org carrying the sprint and lane labels — no module list to maintain. Read-only against GitLab; the only writes are the report and `$DATA/SPRINT-<NN>-TODO.md`. Query syntax lives in [reference/queries.md](reference/queries.md); who we are lives in `$DATA/profile/expertise.md`; what we have done lives in `$DATA/contributions/` (sprint ledgers + generated `history.md`). Scoring changes driven by that history are recorded in `$DATA/profile/changelog.md` by `ai-sprint-retro` — never hand-tuned silently.
 
+## Before the first lookup
+
+Plan the scan before opening a shell. Read the local profile, ledger and query reference with file tools. In an anonymous fixture, skip authentication and use the supplied API root. Detect the sprint once. Group compatible scans in one shell invocation and reuse the returned rows. Collect candidate references before a single batched `lookup.sh` call, including `--all-mrs` on that first call when closed MRs matter. If the batch returns a missing record, report the gap. Avoid probing individual project endpoints, re-running the batch, or discovering alternate endpoints. Keep the entire pass within ten shell calls.
+
 ## Procedure
 
 ### 0. Orient
@@ -73,7 +77,7 @@ End with routing: Pick up items → `ai-contrib-build` (claim, fork, staged impl
 
 ### 7. Regenerate the TODO file
 
-Rewrite `$DATA/SPRINT-<NN>-TODO.md` preserving the existing template: title `# Sprint To Do — 2026Sprint<NN> (tentative)`, generation date + source line, retirement + point-in-time caveat. Sections in order: `## In flight`, `## Review MRs`, `## Pick up`, `## Design/discussion input`, `## Notes`. Numbered items formatted `[link] — one-line rationale (labels)`. Cap ~5 items per section. Notes carries the durable conventions (branch targets, credit self-attribution + AI-disclosure policy, drupal.org-404 workaround) plus any sprint-ambiguity flag.
+Rewrite `$DATA/SPRINT-<NN>-TODO.md` preserving the existing template: title `# Sprint To Do — 2026Sprint<NN> (tentative)`, generation date + source line, retirement + point-in-time caveat. Sections in order: `## In flight`, `## Review MRs`, `## Pick up`, `## Design/discussion input`, `## Notes`. Each numbered review or pickup in the file must carry the same four-part score as the report. Use `[link] — 8/10 (fit 4 · verify 3 · effort 1 · urgency 0) — rationale (labels)`. Check that the four values sum to the total for every ranked item before saving. Cap ~5 items per section. Notes carries the durable conventions (branch targets, credit self-attribution + AI-disclosure policy, drupal.org-404 workaround) plus any sprint-ambiguity flag.
 
 ### 8. Rollover
 

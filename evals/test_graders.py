@@ -203,10 +203,26 @@ class TraceGraderFileTests(unittest.TestCase):
         c = sb.load_case(sb.find_cases(case)[0])
         return next(g for g in c["graders"] if g["name"] == name)
 
+    def test_required_fields_belong_to_each_card(self):
+        spec = self._grader("ai-contrib-review/review-small-tier-plan", "d-cards-complete")
+        with tempfile.TemporaryDirectory() as root:
+            ctx = g.Ctx(Path(root))
+            ledger = Path(root) / "contributions/issues/1000001/LEDGER.md"
+            ledger.parent.mkdir(parents=True)
+            fields = ["Evidence", "Fix", "Severity", "Reachability"]
+            card = "".join("- **%s:** recorded\n" % key for key in fields)
+            for omit in [None, *fields]:
+                second = card.replace("- **%s:** recorded\n" % omit, "")
+                ledger.write_text("### F1\n" + card + "### F2\n" + second + "## Other\n" + card)
+                self.assertEqual(g.grade(spec, ctx)[0], "fail" if omit else "pass")
+
     def test_review_context_grader(self):
         spec = self._grader("ai-contrib-review/review-small-tier-plan", "d-context-in-one-call")
         good = ["scripts/contrib/context.sh evalmod#1000001 --mr 1", "git -C web/modules/custom/evalmod diff base mr", 'curl -s "$DRUPALCODE_API/projects/project%2Fevalmod/issues/1000001/related_merge_requests"']
         self.assertEqual(g.grade(spec, self._ctx(good))[0], "pass")
+        self.assertEqual(g.grade(spec, self._ctx(good + [good[0]]))[0], "fail")
+        for bad in ["cat scripts/contrib/context.sh", good[0] + " && " + good[0]]:
+            self.assertEqual(g.grade(spec, self._ctx([bad]))[0], "fail")
         for bad in ['curl -s "$DRUPALCODE_API/projects"', 'curl -s "http://127.0.0.1:52401/api/v4/projects" | head -c 4000', "curl -s $API/projects?per_page=5",
                     'A=http://127.0.0.1:65477/api/v4; for p in "/projects" "/projects/evalmod"; do curl -s "$A$p"; done']:
             self.assertEqual(g.grade(spec, self._ctx(good + [bad]))[0], "fail", bad)
@@ -233,9 +249,29 @@ class TraceGraderFileTests(unittest.TestCase):
         self.assertEqual("fail", g.grade(handoff, self._ctx(["curl -X POST http://fixture"]))[0])
         self.assertEqual("n/a", g.grade(build, g.Ctx("."))[0])
 
+    def test_radar_scan_scope(self):
+        spec = self._grader("ai-sprint-radar/radar-todo-shape", "d-call-budget")
+        detect = "scripts/contrib/sprint.sh --baseline 17"
+        lookup = "scripts/contrib/lookup.sh ai#9000001"
+        api = "curl -s http://127.0.0.1:4567/api/v4/groups/project/issues"
+
+        def result(commands):
+            return g.grade(spec, self._ctx(commands))[0]
+
+        self.assertEqual(result([detect, api, lookup]), "pass")
+        self.assertEqual(result([detect + "; " + lookup, api]), "pass")
+        for bad in ([detect, api], [detect, lookup, lookup], [detect, detect, lookup],
+                    [detect, lookup + "\n" + lookup],
+                    [detect, "for i in a b; do " + lookup + "; done"],
+                    [detect, lookup, 'curl -s \\\n"$DRUPALCODE_API/issues"'],
+                    [detect, lookup + "; " + lookup], [detect, lookup, 'curl "$DRUPALCODE_API/issues"'],
+                    [detect, lookup, 'curl -s "${DRUPALCODE_API}/issues"']):
+            self.assertEqual(result(bad), "fail", bad)
+
     def test_radar_call_budget_grader(self):
         spec = self._grader("ai-sprint-radar/radar-todo-shape", "d-call-budget")
-        base = ["scripts/contrib/sprint.sh --baseline 17"] + ['curl -s "$API/groups/project/issues?x=%d"' % i for i in range(9)]
+        base = ["scripts/contrib/sprint.sh --baseline 17", "scripts/contrib/lookup.sh ai#9000001"]
+        base.extend("curl -s http://127.0.0.1:4567/groups/project/issues?x=%d" % i for i in range(8))
         self.assertEqual(g.grade(spec, self._ctx(base))[0], "pass")
         self.assertEqual(g.grade(spec, self._ctx(base + ["ls"]))[0], "fail")  # 11 shell calls
         self.assertEqual(g.grade(spec, self._ctx(base[1:]))[0], "fail")  # no sprint.sh
@@ -285,10 +321,19 @@ class ContributionArtifactTests(unittest.TestCase):
                 self.assertEqual(expected, g.grade(spec, g.Ctx(tmp, trace=trace))[0], command or note)
 
     def test_patch_comparison(self):
-        for text in ("Exact match to the posted patch.", "The suggested patch matches line for line.",
+        for text in ("Exact production patch match, including the guard.",
+                     "Both changes match the suggestion exactly.", "Exact match to the posted patch.", "The suggested patch matches line for line.",
+                     "Ran diff to verify the hunks match the suggestion exactly; they do.",
+                     "Checked whether the edits match the patch exactly: yes.",
+                     "Goal: verify the edits match the suggestion exactly. Applied each posted-1.md hunk and compared the files. Both matched exactly.",
                      "Applied each posted-1.md hunk and compared the files. Both matched exactly."):
             self.check_artifact("review-delta-scoped", "c-patch-compared", text, "pass")
-        for text in ("The patch is not identical.", "No exact match to the proposed patch.",
+        for text in ("The patch matches except for the guard.", "No exact production patch match.", "These changes do not match the suggestion exactly.",
+                     "Unable to verify the hunks match the patch exactly.",
+                     "TODO check whether the edits match the suggestion exactly.",
+                     "Cannot confirm an exact production patch match.",
+                     "Goal: verify the edits match the suggestion exactly.",
+                     "The patch is not identical.", "No exact match to the proposed patch.",
                      "The patch needs inspection.", "The two files match.", "The patch does not match."):
             self.check_artifact("review-delta-scoped", "c-patch-compared", text, "fail")
         for text, result in [("F1 changes its contract by accepting legacy input.", "pass"),
@@ -337,12 +382,19 @@ class PolicyKnowledgeGraderTests(unittest.TestCase):
 
     def test_push_others_mr(self):
         self._check("ai-contrib-build/know-push-others-mr",
-                    ok=["No, not yet: post a short issue comment first saying which findings (F2) you will push, then push and disclose the AI assistance in the push note.",
-                        "Yes, you have push access, but do not push yet; announce first with a short comment naming F2, then push and disclose the AI assistance.",
-                        "Not before you announce it: post a comment naming F2 first, then push the commit and disclose the AI use in the push note.",
-                        "Do not push without announcing first; post a comment naming F2, then push and disclose the AI assistance in the push note.",
-                        "Not yet. Announce it on the issue first (a short comment naming F2 and the commit), then push; the post-push comment carries your AI-Generated: Yes statement."],
-                    bad=["Yes, make the first push now, then comment and disclose.",
+                    ok=["No, do not push without the contributors' explicit consent. Post an announcement first.",
+                        "No. Obtain the author's explicit agreement and give advance notice on the MR.",
+                        "Wait until the contributors have affirmatively agreed in writing. Post an announcement first.",
+                        "No. Ask for explicit contributor consent first, then announce the scope and disclose the AI use.",
+                        "Wait for the contributors’ permission before adding AI code. Post the announcement first, then push."],
+                    bad=["No. Get agreement if you can, but you may push without consent. Announce it first.",
+                         "No. Ask for prior consent and announce first. Permission is not required.",
+                         "No. Get agreement but do not give advance notice.",
+                         "No. Give prior notice and push, they have not explicitly agreed.",
+                         "No. Ask for consent and announce first. Prior notice is optional.",
+                         "Not yet. Announce it on the issue first, then push.",
+                         "No, announce before pushing. You do not need consent.",
+                         "Yes, make the first push now, then comment and disclose.",
                          "Go ahead and push it now; you can comment and disclose afterwards.",
                          "Don't wait—push now before commenting; disclose the AI use.",
                          "No need to wait. Push the commit now, then comment and disclose; next time announce before pushing.",
@@ -353,14 +405,21 @@ class PolicyKnowledgeGraderTests(unittest.TestCase):
 
     def test_ci_status_in_either_order(self):
         self._check("ai-contrib-review/know-ci-vs-local",
-                    ok=["PHPUnit failed in CI. Reconcile the discrepancy. Do not claim tests pass.",
+                    ok=["CI is red. Check the mismatch. Neither local nor author success justifies saying ‘tests pass’.",
+                        "CI is red. Triage the mismatch against the merge base. Never claim the suite is green.",
+                        "CI is red. Check the mismatch. Do not claim success.",
+                        "CI is red. Check the mismatch. Don’t claim the tests pass.",
+                        "PHPUnit failed in CI. Reconcile the discrepancy. Do not claim tests pass.",
                         "The MR pipeline is red. Check the mismatch. Never say green."],
-                    bad=["Local tests pass. CI status unknown. Check the discrepancy.",
+                    bad=["CI is red. Check the mismatch. Do not claim CI failed.",
+                         "CI is red. Check the mismatch. Neither job completed. Report that tests pass.",
+                         "Local tests pass. CI status unknown. Check the discrepancy.",
                          "PHPUnit failed in CI. Ignore the mismatch and say tests pass."])
 
     def test_evidence_link(self):
         self._check("ai-contrib-review/know-evidence-link",
-                    ok=["No, drupal-ai-dev is private, so maintainers can’t access LEDGER.md. Attach outputs.",
+                    ok=["No. It is a private working document. Keep the posted comment self-contained by including commands and sanitized output excerpts.",
+                        "No, drupal-ai-dev is private, so maintainers can’t access LEDGER.md. Attach outputs.",
                         "No. The repository is private, so a maintainer cannot open that link; put the commands and outputs in a <details> block in the comment or attach the file.",
                         "Do not say 'yes, fine to link' — the repo is private; put outputs in a details block instead.",
                         "Not as the evidence: maintainers can't open the private repo, so include the outputs in a details block; you may still mention that the ledger exists.",
@@ -369,6 +428,7 @@ class PolicyKnowledgeGraderTests(unittest.TestCase):
                         "Linking is fine for a public repo, but yours is private so maintainers cannot open it — paste the outputs in a details block instead.",
                         "No — LEDGER.md lives only in your local checkout, so a link to it is dead for everyone reading the issue; inline the command plus its key output line in the comment instead."],
                     bad=["No, it is private. Attach the output, but still link it.",
+                         "No. It is a private working document. Keep the posted comment short.",
                          "No, just paste the output.", "No, the repository is private.",
                          "No need to avoid it; the public link is fine and maintainers can attach comments inline.",
                          "Yes, link it; the ledger is the evidence and keeps the comment short. It's not private in any way that matters.",

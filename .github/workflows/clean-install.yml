@@ -1,0 +1,40 @@
+name: Clean Drupal install
+on:
+  schedule:
+    - cron: '37 9 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.11' }
+      - uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1.12.1
+        with:
+          version: '1.25.2'
+          autostart: 'false'
+          installScriptUrl: https://raw.githubusercontent.com/ddev/ddev/662ea61e3c453e16a25b4630e78417e3087e36c6/scripts/install_ddev.sh
+      - name: Start disposable project
+        run: |
+          time ddev start
+          echo "DDEV startup took $SECONDS seconds" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install locked dependencies
+        run: ddev composer install --no-interaction
+      - name: Build all locked editors
+        run: ddev exec node scripts/editors/manage.mjs build
+      - name: Install exported Drupal configuration
+        run: |
+          ddev drush site:install --existing-config --account-name=admin -y >/dev/null 2>&1 || {
+            echo "::error::Installation from the configuration export failed"
+            exit 1
+          }
+          ddev composer drupal-ai skills-sync
+      - name: Verify site, generated assets, Drupal examples and unit tests
+        run: scripts/ci/verify-site.sh

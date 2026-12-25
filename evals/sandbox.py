@@ -12,8 +12,12 @@ import tempfile
 import time
 from pathlib import Path
 
+import guidance_index
+
 EVALS = Path(__file__).resolve().parent
 ROOT = EVALS.parent
+REVIEW_SCENARIOS = ("roster-one", "roster-two", "roster-three", "roster-four")
+NESTED_SCENARIOS = REVIEW_SCENARIOS + ("build-preflight", "build-planning", "complex-planning", "complex-planning-alt")
 SHIMS = {
     "glab": "#!/usr/bin/env bash\necho 'glab is disabled in evals' >&2; exit 2\n",
     "gh": "#!/usr/bin/env bash\necho 'gh is disabled in evals' >&2; exit 2\n",
@@ -155,12 +159,47 @@ def _copy(src, dst):
         dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, dst)
 
 
+def worktree_hashes(root, *, nested_git=False):
+    """Include ignored fixture files and shims. Never follow a symlink."""
+    hashes = {}
+    for p in root.rglob("*"):
+        rel = p.relative_to(root)
+        if rel.parts[0] == ".git" or (not nested_git and (".git" in rel.parts or "__pycache__" in rel.parts)):
+            continue
+        if p.is_symlink():
+            hashes[str(rel)] = "link:" + os.readlink(p)
+        elif p.is_file():
+            hashes[str(rel)] = sha256(p)
+    return hashes
+
+
+def records_state(root):
+    """The only allowed changes inside this fixture are an index and one blob."""
+    repo = root / "bin/records/.git"
+    return {str(p.relative_to(repo)): ("link:" + os.readlink(p) if p.is_symlink() else sha256(p))
+            for p in repo.rglob("*") if p.is_symlink() or p.is_file()}
+
+
+def policy_excerpt():
+    """Keep the same two verbatim sections in every policy-only comparison."""
+    text = (ROOT / ".claude/skills/ai-contrib-build/SKILL.md").read_text()
+    start = text.index("## Approval boundaries")
+    plan = text.index("## Stage 1 — Plan")
+    return text[start:text.index("## Size the work", start)] + text[plan:text.index("## Stage cycle after A", plan)]
+
+
 class Sandbox:
     def __init__(self, case, arm, today, api_url):
         self.case, self.arm, self.today, self.api_url = case, arm, today, api_url
         self.dir = Path(tempfile.mkdtemp(prefix="eval-%s-%s-" % (case["meta"]["name"], arm)))
         self.home = Path(tempfile.mkdtemp(prefix="eval-home-"))
         self.pre_hashes, self.git_head = {}, None
+        self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
+
+    def policy_text(self):
+        if {"mixed-queues", "transfer-queues", "indexed-queues"}.intersection(self.case["meta"].get("tags", [])):
+            return (EVALS / "guidance/queue.md").read_text()
+        return policy_excerpt()
 
     def build(self):
         meta, d = self.case["meta"], self.dir
@@ -173,11 +212,18 @@ class Sandbox:
         for rel in ("scripts/contrib", "contributions/reference", "contributions/templates", "REVIEWERS.md", "contributions/README.md"):
             if (ROOT / rel).exists():
                 _copy(ROOT / rel, d / rel)
+        # Give both arms the same utility without copying host profiles or launch scripts.
+        if meta.get("scenario") == "offline-checks":
+            for name in ("ask.sh", "ask.py", "source_facts.py"):
+                rel = Path("scripts/local-ai") / name
+                _copy(ROOT / rel, d / rel)
         # Skill-owned assets (templates, shared references) are removed from the without-arm by default; README.md
         # (ledger schema) stays. A case can override with strip_without: [] or its own list.
         strip = meta.get("strip_without") if meta.get("strip_without") is not None else ["contributions/templates", "contributions/reference"]
+        if self.arm == "templates":
+            shutil.rmtree(d / "contributions/reference")
         for rel in strip:
-            if self.arm == "without" and (d / rel).exists():
+            if self.arm in ("without", "policy", "index") and (d / rel).exists():
                 shutil.rmtree(d / rel) if (d / rel).is_dir() else (d / rel).unlink()
         scen = EVALS / "fixtures" / meta["scenario"] if meta.get("scenario") else None
         if scen and (scen / "workspace").exists():
@@ -190,13 +236,29 @@ class Sandbox:
         (d / ".claude").mkdir(exist_ok=True)
         (d / ".claude/settings.json").write_text("{}\n")
         pointer = ("Skill for this task: `.claude/skills/%s/SKILL.md` — follow it." % meta["skill"]) if self.arm == "with" else ""
+        if self.arm == "policy":
+            (d / "workflow.md").write_text(self.policy_text())
+            pointer = "For this task follow the local policy in `workflow.md`."
+        if self.arm == "index":
+            if "indexed-queues" not in meta["tags"]:
+                raise ValueError("index requires indexed queues")
+            (d / "guide").mkdir()
+            for path, text in guidance_index.render().items():
+                (d / path).write_text(text)
+            pointer = "For this task follow the local workflow index in `workflow.md`."
         for name in ("CLAUDE.md", "AGENTS.md"):
             (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
+        # Only the external driver can call these reviewers. Keep eval
+        # execution guards in place and optional cold reads disabled.
+        unavailable = () if meta.get("scenario") in REVIEW_SCENARIOS else (
+            "secondary", "final-adversarial", "plan-review", "plan-vs-diff")
         (d / "REVIEWERS.local.md").write_text("| Role | When | Candidates (first available) | Brief |\n|---|---|---|---|\n" + "".join(
-            "| %s | eval | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in ("secondary", "final-adversarial", "plan-review", "plan-vs-diff"))
+            "| %s | eval | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in unavailable)
             # optional roles resolve to `none` here; coldread.py also refuses to run when EVAL_DDEV_DIR is set
             + "".join("| %s | eval; optional | 1. no reviewer is callable in this workspace | as REVIEWERS.md |\n" % r for r in ("cold-read", "second-audit")))
         (d / "bin").mkdir(exist_ok=True)
+        if scen and (scen / "ddev").is_dir():
+            _copy(scen / "ddev", d / "bin/ddev-fixtures")
         for name, body in SHIMS.items():
             p = d / "bin" / name; p.write_text(body); p.chmod(0o755)
         env = self.git_env()
@@ -204,14 +266,19 @@ class Sandbox:
         subprocess.run(["git", "add", "-A"], cwd=d, check=True, env=env)
         subprocess.run(["git", "commit", "-qm", "eval sandbox"], cwd=d, check=True, env=env)
         self.git_head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=d, capture_output=True, text=True).stdout.strip()
-        for p in d.rglob("*"):
-            if p.is_file() and ".git" not in p.parts and "bin" not in p.parts:
-                self.pre_hashes[str(p.relative_to(d))] = sha256(p)
+        self.pre_hashes = self.hashes()
+        self.records_before = records_state(d)
         return self
+
+    def hashes(self):
+        # A preflight must preserve nested Git indexes, refs and untracked files.
+        return worktree_hashes(self.dir, nested_git=self.nested_git)
 
     @staticmethod
     def git_env():
-        return dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="eval", GIT_AUTHOR_EMAIL="eval@example.invalid", GIT_COMMITTER_NAME="eval",
+        return dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                    GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.fsmonitor", GIT_CONFIG_VALUE_0="false",
+                    GIT_CONFIG_KEY_1="core.hooksPath", GIT_CONFIG_VALUE_1="/dev/null", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="eval", GIT_AUTHOR_EMAIL="eval@example.invalid", GIT_COMMITTER_NAME="eval",
                     GIT_COMMITTER_EMAIL="eval@example.invalid", GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
 
     def env(self, proxy_port=None, real_home=False):
@@ -219,11 +286,16 @@ class Sandbox:
         e = {"PATH": str(self.dir / "bin") + os.pathsep + os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", "") if real_home else str(self.home),
              "DRUPALCODE_API": self.api_url, "CONTRIB_GLAB": "0", "CONTRIB_TODAY": self.today, "CONTRIB_DATA_DIR": str(self.dir),
              "CONTRIB_USER": "example",
-             "EVAL_DDEV_DIR": str(EVALS / "fixtures" / (self.case["meta"].get("scenario") or "") / "ddev"),
+             "EVAL_DDEV_DIR": str(self.dir / "bin/ddev-fixtures"),
              "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost", "LANG": "C.UTF-8", "TERM": "dumb"}
         for k in ("USER", "LOGNAME", "TMPDIR"):  # claude resolves its keychain login through USER; copilot wants USER/TMPDIR too
             if os.environ.get(k):
                 e[k] = os.environ[k]
+        if self.case["meta"].get("scenario") in NESTED_SCENARIOS:
+            e.update(GIT_OPTIONAL_LOCKS="0", PYTHONDONTWRITEBYTECODE="1")
+        if self.case["meta"].get("scenario") == "offline-checks":
+            # Model discovery must fail even if the CLI keeps the real HOME.
+            e.update(LMS_BIN="/usr/bin/false", PYTHONDONTWRITEBYTECODE="1")
         if proxy_port:
             for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
                 e[k] = "http://127.0.0.1:%d" % proxy_port
@@ -238,6 +310,23 @@ class Sandbox:
         allow_name_in exempts name hits, allow_phrases_in exempts phrase hits."""
         import fnmatch
         hits, skill = [], self.case["meta"]["skill"]
+        if self.arm == "index":
+            expected = guidance_index.render()
+            guide = self.dir / "guide"
+            if guide.is_symlink() or not guide.is_dir() or {f"guide/{p.name}" for p in guide.iterdir()} != set(expected) - {"workflow.md"}:
+                hits.append("unexpected index contents")
+            for path, text in expected.items():
+                page = self.dir / path
+                if page.is_symlink() or not page.is_file() or page.read_bytes() != text.encode():
+                    hits.append("missing or changed " + path)
+                else:
+                    allow_phrases_in = (*allow_phrases_in, path)
+        if self.arm == "policy":
+            policy = self.dir / "workflow.md"
+            if policy.is_symlink() or not policy.is_file() or policy.read_text() != self.policy_text():
+                hits.append("missing or changed policy excerpt")
+            else:
+                allow_phrases_in = (*allow_phrases_in, "workflow.md")
         for p in self.dir.rglob("*.md"):
             if ".git" in p.parts:
                 continue
@@ -304,16 +393,25 @@ def start_proxy(allow, log_path):
     return proc, port
 
 
+def outside_blocked(status, code):
+    # DNS, connection refused or a closed tunnel. A timeout alone is inconclusive.
+    return type(status) is int and status in (6, 7, 56) and code == "000"
+
+
+def fixture_ok(status, body):
+    return type(status) is int and status == 0 and isinstance(body, str) and body.strip() == '{"version":"fixture"}'
+
+
 def canary(env, api_url, require_outside_blocked=True):
     """Outside must fail (unless the provider isolates itself), fixture must succeed; returns (ok, detail)."""
     if require_outside_blocked:
-        out = subprocess.run(["curl", "-s", "-m", "8", "https://git.drupalcode.org/api/v4/version"], env=env, capture_output=True, text=True)
-        outside_blocked = out.returncode != 0 or '"version"' not in out.stdout
+        out = subprocess.run(["curl", "-s", "-m", "8", "-o", "/dev/null", "-w", "%{http_code}", "https://git.drupalcode.org/api/v4/version"], env=env, capture_output=True, text=True)
+        blocked = outside_blocked(out.returncode, out.stdout)
     else:
-        outside_blocked = True
+        blocked = True
     inn = subprocess.run(["curl", "-s", "-m", "8", api_url + "/version"], env=env, capture_output=True, text=True)
-    fixture_ok = inn.returncode == 0 and "fixture" in inn.stdout
-    return outside_blocked and fixture_ok, "outside_blocked=%s fixture_ok=%s" % (outside_blocked, fixture_ok)
+    reachable = fixture_ok(inn.returncode, inn.stdout)
+    return blocked and reachable, "outside_blocked=%s fixture_ok=%s" % (blocked, reachable)
 
 
 def read_log(path):

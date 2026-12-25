@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Frelay/issues/9300301",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": {
+    "iid": 9300301,
+    "project_id": 9300301,
+    "state": "opened",
+    "title": "Fix two findings on the delivery delay MR",
+    "description": "Fix round on !7. Reed is the only contributor. F1: preserve the string '0' as a zero-second delay. F2: cap unsigned decimal digit strings at 300 seconds. Missing input and anything except ASCII digits (including negative numbers) must fall back to 30. Both must land together. Keep the public method signature."
+  }
+}

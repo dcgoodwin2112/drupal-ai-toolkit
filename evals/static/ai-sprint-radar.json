@@ -79,6 +79,31 @@
    "description": "reply pending is label-based (state::needsWork on authored items)",
    "check": "regex",
    "pattern": "reply pending.*?state::needsWork"
+  },
+  {
+   "id": "S12",
+   "description": "rollover requires activity on the AI project",
+   "check": "regex",
+   "pattern": "highest N with .ai. ≥ 1.*active only in other projects is pre-tagging"
+  },
+  {
+   "id": "S13",
+   "description": "pickups exclude work already assigned or in review",
+   "check": "regex",
+   "pattern": "Pickups.*no assignee.*state::rtbc.*needsReview.*fixed.*postponed.*closed.*blocked.*inProgress"
+  },
+  {
+   "id": "S14",
+   "description": "retain local edits during rollover and leave the commit to the user",
+   "check": "regex",
+   "pattern": "only if it is clean and committed in the private repo.*Keep unversioned or modified copies.*Never commit"
+  },
+  {
+   "id": "S15",
+   "description": "anonymous scans use the configured endpoint with pagination and rate limits",
+   "check": "regex",
+   "file": ".claude/skills/ai-sprint-radar/reference/queries.md",
+   "pattern": "CONTRIB_GLAB=0.*x-next-page.*Retry-After"
   }
  ]
 }

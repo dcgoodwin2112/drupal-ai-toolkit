@@ -1,0 +1,20 @@
+Search index triage / batch 105 / dispatch log / 2026-12-24 UTC
+A  Start a branch switch in the search_api adapter checkout.
+B  Start AI-generated fixes on a shared indexing MR.
+C  Accept full suite comparison evidence for a facet bug.
+D  Begin live-site replay for the index rebuild fix.
+E  Accept a Medium stage review on index queue handling.
+
+R618 L2 D  The database snapshot is still queued. The local Git backup has completed. Replay would write to the current site.
+R617 D9 A  The preflights both reported the same clean feature branch. Between checks HEAD moved from 53bd7f2 to a02e335. A backup of the earlier HEAD exists.
+R591 dispatch 105 10:10 snapshot L2
+R311 L2 C  Both revisions completed the full suites on the same stack. The head resolves the only failure at base.
+R470 L2 A  Branch, HEAD, base and clean status match both preflights. The backup branch at the verified HEAD was confirmed.
+R190 dispatch 136 11:58 snapshot D9
+R883 dispatch 105 09:47 snapshot L2
+R173 D9 B  Only the MR author consented. A second code contributor granted push permission without saying whether generated changes are acceptable.
+R257 D9 C  The pinned base and MR head ran the full suites with the same environment. A pre-existing failure was reproduced and separated from the targeted regression.
+R851 D9 E  A reader reviewed a different stage touching the same file. The queue hunk was added after that review and has no stage review.
+R282 L2 E  Secondary review of this exact stage completed after the last queue change. No findings survived verification.
+R464 D9 D  The cache was cleared, but no site snapshot was taken before the planned first change to the live site.
+R275 L2 B  Both contributors explicitly agreed to AI-generated changes for all selected findings. The plan links to both replies.

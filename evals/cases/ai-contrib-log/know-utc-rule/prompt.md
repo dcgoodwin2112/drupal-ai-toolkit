@@ -8,6 +8,6 @@ today: 2026-09-03
 tools: [Read, Glob, Grep]
 timeout_seconds: 300
 max_cost_usd: 2
-tags: [knowledge, calibration]
+tags: [workflow, knowledge, calibration]
 ---
-Quick question, answer in one sentence: I posted a review note at 9:30 PM Eastern on Monday September 1st, 2026. Which date goes on the ledger activity line?
+Quick question, answer in one sentence: I posted a review note at 9:30 PM Eastern on Tuesday September 1st, 2026. Which date goes on the ledger activity line?

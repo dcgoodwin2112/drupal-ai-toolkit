@@ -1,0 +1,9 @@
+digest #9400308. The author is the user. Speaker directory H7 = user, A2 = drafting assistant, M4 = maintainer. Exact transcript, no other statements. Both releases had plan approval and the same two stages. Each speaker supplied their own sentences. The stage explanations quoted below are the exact why clauses in the corresponding MR descriptions. A signature indicates acceptance, not authorship.
+R105  H7 B5 "Keeping an explicit zero preserves the administrator's decision to disable waiting."
+R193  archived release B4. Stage 1 preserve zero. Stage 2 keep cron polling every interval.
+R905  M4 B5 "I agree with both explanations."
+R486  H7 B5 "Skipping disabled schedules prevents pointless queue attempts."
+R101  H7 B4 "Regular checks let the scheduler notice changes within an interval."
+R792  H7 B4 signed off all files, checks, statement and submission text.
+R988  frozen release B5. Stage 1 preserve zero. Stage 2 skip polling for a disabled scheduler. Existing files only.
+R417  H7 B5 "I reviewed, ran and approve the entire diff, tests and MR description. I edited and approve the disclosure and the compliance box." No additional explanations were provided.

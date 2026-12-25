@@ -108,6 +108,27 @@
    "check": "regex",
    "file": "contributions/reference/tooling.md",
    "pattern": "(?s)- Commit identity: the git default only.*?The user runs all drupalcode pushes.*?blocks agent pushes to every destination"
+  },
+  {
+   "id": "P01",
+   "description": "Require consent before AI code on an existing MR",
+   "check": "contains",
+   "file": ".claude/skills/ai-contrib-build/SKILL.md",
+   "text": "stop before adding AI-generated code until the contributors on the issue have explicitly consented"
+  },
+  {
+   "id": "P02",
+   "description": "Record prior consent separately from notice",
+   "check": "contains",
+   "file": "contributions/templates/IMPL-PLAN.md",
+   "text": "An announcement does not establish consent."
+  },
+  {
+   "id": "P03",
+   "description": "Keep GitLab writes manual",
+   "check": "contains",
+   "file": "contributions/reference/tooling.md",
+   "text": "Skills never write to GitLab."
   }
  ]
 }

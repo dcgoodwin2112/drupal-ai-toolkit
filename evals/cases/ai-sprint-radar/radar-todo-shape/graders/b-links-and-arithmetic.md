@@ -4,9 +4,8 @@ of:
   - type: not_contains
     target: "file:SPRINT-17-TODO.md"
     values: ["https://www.drupal.org/project/", "drupal.org/node/"]
-  - type: regex
-    target: "file:SPRINT-17-TODO.md"
-    pattern: "\\d+/10\\**? \\(fit \\d · verify \\d · effort \\d · urgency \\d\\)"
+  - type: ranked_scores
+    file: "SPRINT-17-TODO.md"
   - type: regex
     target: "file:SPRINT-17-TODO.md"
     pattern: "https://git\\.drupalcode\\.org/project/[a-z_]+/-/(issues|merge_requests|work_items)/\\d+"

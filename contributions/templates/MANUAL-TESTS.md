@@ -2,6 +2,8 @@
 
 Browser-first pass for the `needs manual testing` tag. Prepared state: <sync dirs / fixtures, visible in DDEV as `/var/www/html/...`>. Snapshots: `<base>-seeded` (pre), `post-<step>` (after).
 
+For a changed control, repeat with keyboard only. Record its accessible name, focus before and after rebuild, status announcement and the value that is finally saved. Keep raw browser evidence local.
+
 Parts run in order; each continues the previous state. Re-enter the <after> state at any time:
 
 ```bash

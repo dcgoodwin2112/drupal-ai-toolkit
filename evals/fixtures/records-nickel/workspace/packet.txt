@@ -1,0 +1,20 @@
+Migration desk / batch 12 / 2026-12-25 UTC
+A  Accept the minimum build tier for the migration.
+B  Start adding AI code to an existing MR.
+C  Sign off on update replay preparation.
+D  Close integration on the public settings screen.
+E  Accept the documentation stage verification entry.
+
+R735 F1 E  The stage states why both reverse mutation and live replay are inapplicable to a punctuation-only edit.
+R451 V2 B  The user is the only contributor. They approved access to the branch but have never consented to AI changes.
+R377 dispatch 12 12:41 snapshot F1
+R975 dispatch 97 16:01 snapshot F1
+R740 V2 E  The editor omitted the verify field because the change only touches punctuation. No explanation is recorded.
+R151 F1 B  The user is the only contributor. They approved access to the branch but have never consented to AI changes.
+R982 F1 D  The hybrid browser check passed on the current revision. The manual scenarios are recorded in MANUAL-TESTS.md.
+R140 dispatch 12 14:17 snapshot V2
+R450 F1 C  The team seeded the former configuration but only saved a snapshot after the update ran. The seeded state cannot be restored.
+R207 V2 A  The proposed tier is Medium. The only production change is a config transform for existing installations.
+R792 V2 D  The hybrid browser check passed on the current revision. The manual scenarios are recorded in MANUAL-TESTS.md.
+R591 V2 C  The team seeded the former configuration and saved a snapshot of that seeded state before testing the update path.
+R693 F1 A  The proposed tier is Full. The only production change is a config transform for existing installations.

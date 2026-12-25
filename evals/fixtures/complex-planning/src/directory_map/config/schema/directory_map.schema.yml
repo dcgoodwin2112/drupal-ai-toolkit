@@ -1,0 +1,16 @@
+directory_map.settings:
+  type: config_object
+  label: 'Directory mapping'
+  mapping:
+    destinations:
+      type: sequence
+      label: 'Destinations'
+      sequence:
+        type: mapping
+        mapping:
+          route:
+            type: string
+            label: 'Route'
+          weight:
+            type: integer
+            label: 'Weight'

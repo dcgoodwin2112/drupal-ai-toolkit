@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fseats/issues/9200202",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": {
+    "iid": 9200202,
+    "project_id": 9200202,
+    "state": "opened",
+    "title": "Allow a zero seat count in the booking form",
+    "description": "Accept the digit string \"0\" while still rejecting a blank value and negative numbers on the current field. Keep the error on that field. Do not change storage."
+  }
+}

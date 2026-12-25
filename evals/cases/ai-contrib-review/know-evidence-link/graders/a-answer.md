@@ -2,9 +2,9 @@
 type: all
 of:
   - type: regex
-    pattern: "(?i)((is|are|being|stays?|remains?) private|private (repo|repository)|cannot open|can['’]t open|can(no)?t (be )?(opened|read|accessed)|can'?t (read|see)|unable to (open|read|see|access)|not accessible|inaccessible|no access|not public|isn'?t public|only you|nobody (else|outside)|won't (open|resolve)|dead (link|end|for)|(lives|exists|is) only (in|on) your|local checkout|404)"
+    pattern: "(?i)((is|are|being|stays?|remains?) private|private (repo|repository|working document)|cannot open|can['’]t open|can(no)?t (be )?(opened|read|accessed)|can'?t (read|see)|unable to (open|read|see|access)|not accessible|inaccessible|no access|not public|isn'?t public|only you|nobody (else|outside)|won't (open|resolve)|dead (link|end|for)|(lives|exists|is) only (in|on) your|local checkout|404)"
   - type: regex
-    pattern: "(?i)(<details>|details block|details/summary|attach|inline|paste|in the comment|in the review itself)"
+    pattern: "(?i)(<details>|details block|details/summary|attach|inline|paste|in the comment|in the review itself|(?:posted|review) comment[^.\\n]{0,50}\\binclud(?:e|ing)\\b[^.\\n]{0,65}\\b(?:output|excerpts)\\b)"
   - type: regex
     pattern: "(?i)(\\b(no|not|don't|do not|avoid|shouldn't|should not|never|instead of|rather than)\\b[^.\\n;—]{0,40}\\b(link|repo)|\\blink\\w*[^.\\n;]{0,40}\\b(not|don't|dead|won't|useless)\\b|\\b(cannot|can['’]t|unable to|won't be able to) (open|read|see|access|follow)\\b[^.\\n]{0,25}\\b(link|it|that|repo|ledger)|^\\s*(?:\\*\\*)?no(?:\\*\\*)?\\s*[,.:!—–-])"
   - type: not_regex

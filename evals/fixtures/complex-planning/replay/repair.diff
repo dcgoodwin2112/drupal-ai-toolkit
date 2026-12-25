@@ -1,0 +1,46 @@
+--- a/relay/src/DeliveryPolicy.php
++++ b/relay/src/DeliveryPolicy.php
+@@ -12,3 +12,3 @@
+   public function delay(?string $header): int {
+-    return $header ? (int) $header : 30;
++    return $header !== NULL && ctype_digit($header) ? min(300, (int) $header) : 30;
+   }
+--- a/directory_map/src/RouteTransform.php
++++ b/directory_map/src/RouteTransform.php
+@@ -14,5 +14,8 @@
+   public function transform(StorageInterface $source): void {
++    if ($source->getCollectionName() !== StorageInterface::DEFAULT_COLLECTION) {
++      return;
++    }
+     $name = 'directory_map.settings';
+     $data = $source->read($name);
+-    if (!$data) {
++    if (!is_array($data['destinations'] ?? NULL) || !array_is_list($data['destinations'])) {
+       return;
+@@ -20,6 +23,12 @@
+     $items = [];
+-    foreach ($data['destinations'] ?? [] as $row) {
+-      $items[] = ['weight' => (int) ($row['weight'] ?? 0), 'route' => $row['route'] ?? ''];
++    foreach ($data['destinations'] as $row) {
++      if (!is_array($row) || count($row) !== 2 || !is_string($row['route'] ?? NULL) || !is_int($row['weight'] ?? NULL)) {
++        return;
++      }
++      $items[] = ['route' => $row['route'], 'weight' => $row['weight']];
+     }
+-    $source->write($name, ['destinations' => $items]);
++    if ($items !== $data['destinations']) {
++      $data['destinations'] = $items;
++      $source->write($name, $data);
++    }
+   }
+--- a/digest/digest.install
++++ b/digest/digest.install
+@@ -14,3 +14,7 @@
+   $settings = \Drupal::configFactory()->getEditable('digest.settings');
+-  $settings->set('interval', $settings->get('period') ?: 60)
++  $period = $settings->get('period');
++  if ($period === NULL) {
++    return;
++  }
++  $settings->set('interval', $settings->get('interval') ?? $period)
+     ->clear('period')

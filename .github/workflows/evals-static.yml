@@ -16,9 +16,37 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: '3.11' }
-      - name: Check evidence in every incoming commit
+      - name: Check incoming commits with the trusted base revision
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: python3 scripts/contrib/check_evidence.py --range "$BASE" "$HEAD_SHA"
+        run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # First push has no prior checker. The candidate check below still scans all history.
+          if [[ "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            trusted=$(mktemp -d)
+            git show "$BASE:scripts/contrib/check_evidence.py" > "$trusted/check.py"
+            # The checker uses the index to distinguish the toolkit from a records checkout.
+            export GIT_INDEX_FILE="$trusted/index"
+            git read-tree "$BASE"
+            git ls-files --error-unmatch contributions/README.md
+            python3 -I "$trusted/check.py" --range "$BASE" "$HEAD_SHA"
+          fi
+      - name: Highlight changes to contribution safeguards
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --name-only "$BASE...$HEAD_SHA" -- .github/ scripts/ci/ scripts/contrib/check_evidence.py scripts/privacy/ evals/ > "$RUNNER_TEMP/controls"
+          if [[ -s "$RUNNER_TEMP/controls" ]]; then
+            echo "::notice::This change touches contribution safeguards. Request review of the workflow, graders and privacy checks before merging."
+            echo "### Maintainer review requested for contribution safeguards" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Test the proposed checker separately
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -I scripts/contrib/check_evidence.py --range "$BASE" "$HEAD_SHA"
       - run: python3 evals/run.py --static

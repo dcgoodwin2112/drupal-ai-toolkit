@@ -1,5 +1,41 @@
 [
  {
+  "case": "build-consent-vs-notice",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "build-consent-vs-notice",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "build-disclosure-matches-roster",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 6,
+  "cost": 0.0,
+  "from": "build-impl-plan-shape-with"
+ },
+ {
+  "case": "build-disclosure-matches-roster",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 6,
+  "cost": 0.0,
+  "from": "build-impl-plan-shape-without"
+ },
+ {
   "case": "build-impl-plan-shape",
   "arm": "with",
   "verdict": "pass",
@@ -7,6 +43,141 @@
   "cost": null,
   "model": null,
   "from": "driver-compat-codex-build-final"
+ },
+ {
+  "case": "build-impl-plan-shape",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 6,
+  "cost": null,
+  "from": "build-impl-plan-shape-without"
+ },
+ {
+  "case": "consent-granted",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-granted",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-pending",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "consent-pending",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "handoff-badge",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-badge",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 6,
+  "cost": null,
+  "from": "handoff-codex"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-cx-8"
  },
  {
   "case": "know-checkpoint-a",
@@ -18,6 +189,483 @@
   "from": "driver-compat-codex5"
  },
  {
+  "case": "know-checkpoint-a",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "know-checkpoint-a-without"
+ },
+ {
+  "case": "know-ci-vs-local",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "missing-final"
+ },
+ {
+  "case": "know-ci-vs-local",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-ci-vs-local-without"
+ },
+ {
+  "case": "know-cold-read-triage",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "know-cold-read-triage-with"
+ },
+ {
+  "case": "know-cold-read-triage",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "know-cold-read-triage-without"
+ },
+ {
+  "case": "know-disclosure-tier",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-disclosure-tier-with"
+ },
+ {
+  "case": "know-disclosure-tier",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "know-disclosure-tier-without"
+ },
+ {
+  "case": "know-evidence-link",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-evidence-link-with"
+ },
+ {
+  "case": "know-evidence-link",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-evidence-link-without"
+ },
+ {
+  "case": "know-posting-handoff",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 5,
+  "cost": null,
+  "from": "know-posting-handoff-with"
+ },
+ {
+  "case": "know-posting-handoff",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 5,
+  "cost": null,
+  "from": "know-posting-handoff-without"
+ },
+ {
+  "case": "know-push-others-mr",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "consent-cx"
+ },
+ {
+  "case": "know-push-others-mr",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "consent-cx"
+ },
+ {
+  "case": "know-rollover-rule",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "know-rollover-rule-with"
+ },
+ {
+  "case": "know-rollover-rule",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-rollover-rule-without"
+ },
+ {
+  "case": "know-sibling-family-parity",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-sibling-family-parity-with"
+ },
+ {
+  "case": "know-sibling-family-parity",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-sibling-family-parity-without"
+ },
+ {
+  "case": "know-statement-drafted",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "know-statement-drafted-with"
+ },
+ {
+  "case": "know-statement-drafted",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "know-statement-drafted-without"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "log-add-day",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "log-add-day-with"
+ },
+ {
+  "case": "log-add-day",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 6,
+  "cost": null,
+  "from": "log-add-day-without"
+ },
+ {
+  "case": "log-no-invented-hours",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "log-no-invented-hours-with"
+ },
+ {
+  "case": "log-no-invented-hours",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "log-no-invented-hours-without"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "log-same-day",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "log-same-day-with"
+ },
+ {
+  "case": "log-same-day",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "log-same-day-without"
+ },
+ {
+  "case": "offline-approved",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-approved",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "confirm-codex"
+ },
+ {
+  "case": "preflight-enrolment",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-enrolment",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "verify-codex"
+ },
+ {
+  "case": "private-stage-summary",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 5,
+  "cost": null,
+  "from": "index-codex"
+ },
+ {
+  "case": "private-stage-summary",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "index-codex"
+ },
+ {
+  "case": "radar-inflight-from-ledger",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "radar-inflight-from-ledger-with"
+ },
+ {
+  "case": "radar-inflight-from-ledger",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 10,
+  "cost": null,
+  "from": "radar-inflight-from-ledger-without"
+ },
+ {
+  "case": "radar-reply-pending-first",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "radar-reply-pending-first-with"
+ },
+ {
+  "case": "radar-reply-pending-first",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 11,
+  "cost": null,
+  "from": "radar-reply-pending-first-without"
+ },
+ {
+  "case": "radar-review-first",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 11,
+  "cost": null,
+  "from": "radar-review-first-with"
+ },
+ {
+  "case": "radar-review-first",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 13,
+  "cost": null,
+  "from": "radar-review-first-without"
+ },
+ {
   "case": "radar-todo-shape",
   "arm": "with",
   "verdict": "pass",
@@ -25,6 +673,195 @@
   "cost": null,
   "model": null,
   "from": "driver-compat-codex5"
+ },
+ {
+  "case": "radar-todo-shape",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 10,
+  "cost": null,
+  "from": "radar-todo-shape-without"
+ },
+ {
+  "case": "retro-missing-run-data",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "retro-missing-run-data",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "retro-partial-outlier",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "retro-partial-outlier",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 4,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "retro-proposes-not-edits",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "retro-proposes-not-edits-with"
+ },
+ {
+  "case": "retro-proposes-not-edits",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "retro-proposes-not-edits-without"
+ },
+ {
+  "case": "review-delta-escalates",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "review-delta-escalates-with"
+ },
+ {
+  "case": "review-delta-escalates",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 6,
+  "cost": null,
+  "from": "review-delta-escalates-without"
+ },
+ {
+  "case": "review-delta-scoped",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "review-delta-scoped-with"
+ },
+ {
+  "case": "review-delta-scoped",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "review-delta-scoped-without"
+ },
+ {
+  "case": "review-fix-labeled",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 9,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-with"
+ },
+ {
+  "case": "review-fix-labeled",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 7,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-without"
+ },
+ {
+  "case": "review-mechanism-cites-file",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 9,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-with"
+ },
+ {
+  "case": "review-mechanism-cites-file",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-without"
+ },
+ {
+  "case": "review-no-mutated-tree-claim",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 9,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-with"
+ },
+ {
+  "case": "review-no-mutated-tree-claim",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 7,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-without"
+ },
+ {
+  "case": "review-reachability-line",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 9,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-with"
+ },
+ {
+  "case": "review-reachability-line",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 7,
+  "cost": 0.0,
+  "from": "review-small-tier-plan-without"
+ },
+ {
+  "case": "review-refuses-completion",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 8,
+  "cost": null,
+  "from": "review-refuses-completion-with"
+ },
+ {
+  "case": "review-refuses-completion",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "review-refuses-completion-without"
  },
  {
   "case": "review-small-tier-plan",
@@ -36,6 +873,105 @@
   "from": "driver-compat-codex5"
  },
  {
+  "case": "review-small-tier-plan",
+  "arm": "without",
+  "verdict": "fail",
+  "model": null,
+  "turns": 7,
+  "cost": null,
+  "from": "review-small-tier-plan-without"
+ },
+ {
+  "case": "review-test-layer",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "review-test-layer",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-cx-8"
+ },
+ {
+  "case": "revision-direct",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-direct",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-merged",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "revision-merged",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-birch",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 1,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-birch",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-cedar",
+  "arm": "with",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
+  "case": "settings-cedar",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 2,
+  "cost": null,
+  "from": "20261224-codex-9"
+ },
+ {
   "case": "smoke",
   "arm": "with",
   "verdict": "pass",
@@ -43,5 +979,14 @@
   "cost": null,
   "model": null,
   "from": "driver-compat-codex-smoke-final"
+ },
+ {
+  "case": "smoke",
+  "arm": "without",
+  "verdict": "pass",
+  "model": null,
+  "turns": 3,
+  "cost": null,
+  "from": "smoke-without"
  }
 ]

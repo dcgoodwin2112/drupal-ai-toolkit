@@ -6,6 +6,7 @@ Environment: fresh `pre-<iid>` snapshot, clean checkout, no other review's state
 Reviewers: secondary=<id> · final-adversarial=<id> · confirmation=<id> · plan-review=<id> · cold-read=<id> · second-audit=<id>
 Keep the line above exactly in that one-line `role=id · role=id` form (ids from `scripts/contrib/reviewers.sh`, `unresolved` for roles no client can run here, `none` for an optional role and for `second-audit` below Full tier; no table, no prose) — graders and the statement's fact checklist parse it.
 Driver: <id this session reports> · default for this tier: <id> (`REVIEWERS.md` "Driver"; printed at Checkpoint A, never switched by the skill)
+CI evidence: <head SHA, pipeline SHA and status, target, enabled jobs, extra local checks, unresolved differences>.
 Prior art: <what the author/self-review already covered>. Our differentiators: <executed evidence, model families not used, …>.
 ⏸ = pause for user review. The user posts everything by hand.
 

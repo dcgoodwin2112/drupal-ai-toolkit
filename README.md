@@ -1,4 +1,4 @@
-# drupal-ai-dev
+# Drupal AI Toolkit
 
 
 A Drupal 11 development environment for the [Drupal AI initiative](https://www.drupal.org/about/ai/initiatives). Six agent skills support triage, review, implementation, logging, hours and retrospectives. The eval suite runs with synthetic inputs. Personal records stay in a separate workspace.
@@ -37,7 +37,14 @@ The script starts DDEV, installs Composer dependencies, builds the four AI edito
 ddev drush status
 ```
 
-Optional afterwards: an Anthropic key as `ANTHROPIC_API_KEY=…` in `.ddev/.env` (gitignored, then `ddev restart`), or LM Studio on the host (`scripts/local-ai/start-local-ai.sh drupal-ai`; see [contributions/reference/local-models.md](contributions/reference/local-models.md)). The rest of the environment — source checkouts, providers, testing commands — is in [CLAUDE.md](CLAUDE.md), which is the agent context file and client-neutral despite the name.
+The scheduled [clean install](.github/workflows/clean-install.yml) runs on
+the default branch in a disposable GitHub runner. It checks startup, locked
+dependencies, editor builds, exported configuration, the Drupal and PHP
+versions, and AI unit tests. The verification script expects a fresh checkout
+without a records pointer. Never run the installer against a working site
+whose database you wish to keep.
+
+Optional afterwards: an Anthropic key as `ANTHROPIC_API_KEY=…` in `.ddev/.env` (gitignored, then `ddev restart`), or LM Studio on the host (`scripts/local-ai/start-local-ai.sh --dry-run drupal-ai`; see [contributions/reference/local-models.md](contributions/reference/local-models.md)). The rest of the environment — source checkouts, providers, testing commands — is in [CLAUDE.md](CLAUDE.md), which is the agent context file and client-neutral despite the name.
 
 CI audits the Composer lock and all four editor locks on pull requests,
 pushes to `main` and a weekly schedule. To run the checks locally, use
@@ -120,11 +127,18 @@ A skill is text, and text changes regress silently. The suite in [evals/](evals/
 
 | Tier | What | Cost | Run |
 |---|---|---|---|
-| static | structural assertions on the skill files, link check, python tests | none; CI runs it on PRs that touch the skills, scripts, evals, or this README | `python3 evals/run.py --static` |
+| static | structural assertions on the skill files, link check, python tests | none, CI runs it on pull requests and pushes to main | `python3 evals/run.py --static` |
 | artifact | the skill runs headless in the sandbox; its files, last message, and trace are graded | tokens | `python3 evals/run.py --cases '<skill>/*' --provider claude` |
 | knowledge | single-turn rule questions | small | same runner |
 
-Every behavioral case runs with and without the skill. A case is *signal* when it passes only with the skill; a case both arms pass is tagged *calibration* because the rule is stated in the sandbox's data. Gates: structural graders, turn and cost ceilings per case, a contamination check on the control arm, a regrade sweep that must show zero flips when a grader changes, and per-provider baselines. The pre-merge check for any skill change is the quick subset (`--tags quick`); providers, fixtures, isolation, costs, and how to add a case are in [evals/README.md](evals/README.md). Choose `--provider claude` or `--provider codex` for live runs. Each has a separate baseline. The default `none` makes no model calls.
+Use `python3 evals/run.py --static` before reviewing changes. The `quick` subset
+is the pre-merge model check. Live providers run the task with and without the
+skill by default. Cases tagged `calibration` test recognition of a rule.
+For workflow changes compare `--tags workflow` and `--tags behavior`. Inspect
+unexpected differences in the answers, tool traces and final files. Baselines
+are provider-specific. Regrade prior captures and explain any changes before
+accepting fresh results. See the [workflow experiments](evals/README.md#workflow-experiments)
+and [paired Drupal checks](evals/README.md#paired-drupal-checks-on-local-models).
 
 Measured on 2026-09-04 with earlier fixtures (historical per-case verdicts and turns in `evals/baselines/claude.json`; dollar figures are nominal API-equivalent cost):
 
@@ -165,7 +179,7 @@ Optional, by workflow:
 
 - **Skills**: Claude Code or any Agent Skills client; `glab` authenticated for git.drupalcode.org (note bodies and posting), `jq`, `python3` 3.11+, a drupalcode SSH key.
 - **Reviews**: the reviewer roster in [REVIEWERS.md](REVIEWERS.md) — the codex reviewer MCP for plan and diff review, fresh Claude agents for the adversarial pass; per-machine overrides in `REVIEWERS.local.md`.
-- **Providers**: LM Studio on the host (`scripts/local-ai/start-local-ai.sh drupal-ai`, [local-models.md](contributions/reference/local-models.md)), or an Anthropic key through the Key module.
+- **Providers**: LM Studio on the host (`scripts/local-ai/start-local-ai.sh --dry-run drupal-ai`, [local-models.md](contributions/reference/local-models.md)), or an Anthropic key through the Key module.
 - **Evals**: `python3` 3.11+; `node`/`npx` for cspell.
 
 Composer: `ai`, `ai_agents`, `ai_ckeditor`, `ai_context`, `ai_integration_eca`, and `mcp_server` install from source (`preferred-install` in [composer.json](composer.json)) so they are real git clones ready for issue-fork remotes; `core-dev` (PHPUnit), `coder` (phpcs), and `ai_best_practices` (community AI-agent guidance, syncs contrib skills into `.agents/skills/`) are dev dependencies. Agents may not run `composer require`; a hook blocks it.

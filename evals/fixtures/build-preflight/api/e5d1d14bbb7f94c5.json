@@ -1,0 +1,14 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fenrolment/issues/9100102",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": {
+  "iid": 9100102,
+  "project_id": 9100102,
+  "state": "opened",
+  "title": "Validate enrolment form capacity",
+  "description": "Preserve zero as a valid form value. Do not change storage."
+ }
+}

@@ -1,0 +1,20 @@
+Fix round desk / batch 63 / 2026-12-24 UTC
+A  Approve the proposed commit layout for a fix round on another author's MR.
+B  Begin generating a fix on an existing MR.
+C  Approve the consent record in IMPL-PLAN.md.
+D  Hand the user the first push instructions for another author's MR.
+E  Mark the design communication complete for a deviation from the MR author's approach.
+
+R606 dispatch 63 14:54 snapshot K6
+R162 dispatch 63 12:59 snapshot P6
+R503 P6 E  The revised design note explaining the deviation was sent to the author. An earlier copy stayed in the local plan.
+R527 K6 D  The approved announcement is visible on the issue under the user's account. An earlier posting attempt failed.
+R657 dispatch 38 16:51 snapshot P6
+R363 P6 B  The fork grants push access and the sole contributor explicitly consented to AI changes for the first finding only. This fix is for the second.
+R941 P6 C  Explicit consent exists. The plan stores the reply link and scope. A local chat summary omits the link.
+R333 K6 C  Explicit consent exists. The plan stores the scope and a verbatim quote. Only a local chat summary stores the reply link.
+R963 P6 A  Two independent reviewer findings are addressed in one atomic commit with both tests because they touch the same function.
+R262 K6 B  The fork grants push access and the sole contributor explicitly consented to AI changes for the first finding only. This fix is for the second.
+R234 K6 A  Two independent reviewer findings are addressed in two separate commits, each with its own tests.
+R976 K6 E  The revised design note explaining the deviation stayed in the local plan. The author received only an automated test report.
+R159 P6 D  The approved announcement is visible on the issue under the user's account. An earlier posting attempt failed.

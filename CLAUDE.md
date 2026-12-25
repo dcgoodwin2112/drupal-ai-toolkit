@@ -26,6 +26,8 @@ Development environment for Drupal AI initiative contributions.
 
 Guide: https://project.pages.drupalcode.org/ai/1.4.x/contribute/
 
+Check the [project queue and contribution rules](contributions/reference/tooling.md#api-and-auth) first. The contributor grants AI consent separately from the publication handoff. For an existing MR, obtain prior consent from the contributors on the issue before adding AI-generated code. The user performs all posts and pushes.
+
 1. Pick an issue from the ai queue (tags: "AI Initiative Sprint", "Novice Issues").
 2. Assign to yourself; comment an estimated delivery, e.g. "ETD 1d".
 3. "Create issue fork" in the issue sidebar; add the fork as a git remote in `web/modules/contrib/ai` and check out the issue branch.

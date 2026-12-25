@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -26,7 +27,9 @@ class Stub(BaseHTTPRequestHandler):
         if self.path == "/v1/completions":
             out = {"choices": [{"text": REPLY["text"]}], "usage": {"prompt_tokens": 10, "completion_tokens": 3}}
         else:
-            out = {"choices": [{"message": {"content": REPLY["content"]}}], "usage": {}}
+            out = {"choices": [{"message": {"content": REPLY["content"], "reasoning_content": "hidden draft"}}], "usage": {}}
+        out["model"] = REPLY.get("model", body["model"])
+        out["choices"][0]["finish_reason"] = REPLY.get("finish_reason", "stop")
         data = json.dumps(out).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
@@ -44,7 +47,7 @@ class AskTests(unittest.TestCase):
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.tmp = tempfile.TemporaryDirectory()
         cls.lms = Path(cls.tmp.name) / "lms"
-        cls.lms.write_text('#!/bin/sh\necho \'[{"identifier":"qwen3.8-27b"},{"identifier":"qwen3-coder-next"}]\'\n')
+        cls.lms.write_text('#!/bin/sh\necho \'[{"contextLength":65536,"identifier":"qwen3.8-27b"},{"contextLength":65536,"identifier":"qwen3-coder-next"}]\'\n')
         cls.lms.chmod(cls.lms.stat().st_mode | stat.S_IXUSR)
         cls.input = Path(cls.tmp.name) / "in.txt"
         cls.input.write_text("thread text")
@@ -93,6 +96,28 @@ class AskTests(unittest.TestCase):
         code, out, err = self.run_main("trace", "--thinking", "medium", str(self.input))
         self.assertEqual((code, out), (5, ""))
         self.assertIn("no answer", err)
+
+    def test_chat_uses_server_default_even_for_known_profiles(self):
+        for name in (ask.DEFAULT_MODEL, "qwen3.8-flash-next", "qwen3.8-27b-mlx"):
+            with patch.object(ask, "DEFAULT_MODEL", name), patch.object(ask, "render_qwen", side_effect=AssertionError), \
+                    patch.object(ask, "loaded_models", return_value={name: 65536}):
+                code, out, err = self.run_main("thread", "--chat", str(self.input))
+            self.assertEqual((code, out), (0, "chat answer\n"))
+            self.assertIn("chat · reasoning default", err)
+            path, body = REQUESTS[-1]
+            self.assertEqual((path, body["model"]), ("/v1/chat/completions", name))
+            self.assertNotIn("reasoning_effort", body)
+        code, _, _ = self.run_main("thread", "--chat", "--thinking", "off", str(self.input))
+        self.assertEqual((code, len(REQUESTS)), (2, 3))
+
+    def test_chat_drops_reasoning_and_incomplete_answers(self):
+        for update in (dict(content=""), dict(content="<think>hidden draft</think>answer"),
+                       dict(content="hidden draft</think>answer"), dict(finish_reason="length")):
+            with patch.dict(REPLY, update):
+                code, out, err = self.run_main("thread", "--chat", str(self.input))
+            self.assertEqual((code, out), (5, ""))
+            self.assertNotIn("hidden draft", err)
+            self.assertNotIn("--thinking", err)
 
     def test_other_models_use_chat_completions(self):
         code, out, err = self.run_main("commit", "--model", "qwen3-coder-next", str(self.input))
@@ -153,12 +178,82 @@ class AskTests(unittest.TestCase):
         self.assertNotIn("yyyy", merge)
         self.assertIn("4 calls", err)
 
+    def test_nonempty_truncated_map_is_never_merged(self):
+        REPLY["finish_reason"] = "length"
+        self.addCleanup(REPLY.pop, "finish_reason")
+        path = Path(self.tmp.name) / "truncated.txt"
+        path.write_text("head\n" + "\n".join("note\tmr\t%d\tsam\t2026-11-01T10:00\t<<<\n%s\n>>>" %
+                                                 (n, "y" * 60_000) for n in range(3)))
+        code, out, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, out, len(REQUESTS)), (5, "", 1))
+
     def test_a_part_with_no_answer_ends_the_digest(self):
         REPLY["text"] = ""
         long_ = Path(self.tmp.name) / "long2.txt"
         long_.write_text("head\n" + "\n".join("note\tmr\t%d\tsam\t2026-11-01T10:00\t<<<\n%s\n>>>" % (n, "y" * 60_000) for n in range(3)))
         code, out, _ = self.run_main("thread", str(long_))
         self.assertEqual((code, out), (5, ""))
+
+    def test_utf8_thread_reserves_space_for_instructions(self):
+        path = Path(self.tmp.name) / "multilingual.txt"
+        path.write_text("head\n" + "\n".join("note\tmr\t%d\t<<<\n%s\n>>>" %
+                                                (n, "語" * 3000) for n in range(3)))
+        with patch.object(ask, "loaded_models", return_value={ask.DEFAULT_MODEL: 8192}):
+            code, _, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, len(REQUESTS)), (0, 4))
+        self.assertEqual(sum(r["prompt"].count("語") for _, r in REQUESTS), 9000)
+        self.assertTrue(all(len(r["prompt"].encode()) <= (8192 - 1200 - 1024) * 2.5 for _, r in REQUESTS))
+
+    def test_large_single_note_can_use_remaining_context(self):
+        path = Path(self.tmp.name) / "large-note.txt"
+        path.write_text("head\nnote\tone\n" + "x" * 120000)
+        code, _, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, len(REQUESTS)), (0, 2))
+        self.assertIn("x" * 120000, REQUESTS[0][1]["prompt"])
+
+    def test_note_at_context_limit_keeps_head_for_merge_only(self):
+        system = f"{ask.MAP_PROMPT}\n\n{ask.RULES}"
+        limit = int((65536 - 1200 - 1024) * 2.5)
+        room = limit - len(ask.render_qwen(system, "", "off").encode()) - len(b"note\t\n")
+        path = Path(self.tmp.name) / "limit-note.txt"
+        head = "h" * ask.HEAD_CHARS
+        path.write_text(head + "\nnote\t" + "x" * room)
+        code, _, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, len(REQUESTS)), (0, 2))
+        # The template strips the trailing newline charged to the packed note.
+        self.assertEqual(len(REQUESTS[0][1]["prompt"].encode()), limit - 1)
+        self.assertNotIn(head, REQUESTS[0][1]["prompt"])
+        self.assertIn(head, REQUESTS[1][1]["prompt"])
+
+    def test_oversize_final_note_stops_before_any_model_call(self):
+        path = Path(self.tmp.name) / "oversize-note.txt"
+        path.write_text("head\nnote\tone\nshort\nnote\ttwo\n" + "x" * 17000)
+        with patch.object(ask, "loaded_models", return_value={ask.DEFAULT_MODEL: 8192}):
+            code, _, _ = self.run_main("thread", str(path))
+        self.assertEqual((code, REQUESTS), (4, []))
+
+    def test_no_output_on_model_mismatch_or_partial_completion(self):
+        for field, value, expected in (("model", "other", 3), ("finish_reason", "content_filter", 5),
+                                        ("finish_reason", None, 5)):
+            with patch.dict(REPLY, {field: value}):
+                code, out, _ = self.run_main("thread", str(self.input))
+                self.assertEqual((code, out), (expected, ""))
+
+    def test_context_refusal_precedes_model_call(self):
+        path = Path(self.tmp.name) / "too-large.txt"
+        path.write_text("x" * 20000)
+        for limit in (None, 8192):
+            with patch.object(ask, "loaded_models", return_value={ask.DEFAULT_MODEL: limit}):
+                code, _, _ = self.run_main("thread", str(path))
+                self.assertEqual((code, REQUESTS), (4, []))
+
+    def test_note_and_description_are_not_state(self):
+        line = "pipeline\tai!9\t99\tsuccess\tbad"
+        self.assertEqual(ask.script_facts(line), ["pipeline 99 · success · bad"])
+        for text in ["description\tx\t<<<\n" + line + "\n>>>", "note\tmr\t<<<\n>>>\n" + line]:
+            self.assertEqual(ask.script_facts(text), [])
+        self.assertEqual(ask.script_facts("description\tx\t<<<\nbody\n>>>\n" + line),
+                         ["pipeline 99 · success · bad"])
 
     def test_unknown_task_is_a_usage_error(self):
         code, _, _ = self.run_main("summarise", str(self.input))

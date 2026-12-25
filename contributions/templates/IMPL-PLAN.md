@@ -1,6 +1,8 @@
 # Implementation plan: <project> #<iid> — <short title>
 
-Path: <no MR — we open one | fix round on <author>'s MR !<mr> | our MR !<mr>, maintainer round>. Announcement (fix round on someone's MR): <posted at Checkpoint B | waived by note <id>, which explicitly asked for an AI-assisted push — a bare "please push" does not waive it>.
+Path: <no MR — we open one | fix round on <author>'s MR !<mr> | our MR !<mr>, maintainer round>.
+Existing MR consent before adding AI-generated code: <contributors, affirmative reply URL, date and scope | blocked pending consent | no existing MR>. Record the user's own consent for their sole contribution. Check for other contributors on the issue, even for an MR the user opened.
+Announcement on another contributor's MR: <posted by user at Checkpoint B, note ID | pending | not applicable>. An announcement does not establish consent.
 Module: `<path>` · API: `https://git.drupalcode.org/api/v4` (literal; a preset `DRUPALCODE_API` value replaces it, never the variable; reuse verbatim in every command). Tooling: <php / ddev / composer — one check>.
 Base: `<sha>` on `<branch>` (pinned <date>) → target `<target>`. Rollback ref: `backup/<iid>-<shortsha>` (local, never pushed). Snapshot: `pre-<iid>`. Tier: <small|medium|full>.
 Reviewers: plan-review=<id> · secondary=<id> · plan-vs-diff=<id> · final-adversarial=<id> · confirmation=<id>

@@ -2,6 +2,123 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Compact index and targeted reading
+
+- Add a benchmark-only index and nine reference pages extracted from
+  frozen workflow sections. Audit completed page requests separately
+  from decision and evidence grades.
+- Compare the full skill, short card and index on the transfer queues
+  and three additional pairs combining rules from different stages.
+  Report the new pairs and their matched token counts separately.
+
+## Transfer beyond the short card
+
+- Add six independent pairs of synthetic queues with opposing decisions
+  for every ticket. Keep the original guidance card and mixed queues.
+- Separate 18 additional workflow details from 12 covered controls.
+  Compare errors on blocked and eligible actions and matched token use
+  with and without cache reads.
+
+## Randomized mixed queues
+
+- Add six new pairs of Drupal handoff queues and a short guidance card.
+- Balance the position of every guidance condition across two seeded
+  blocks. Check the recorded order and the selected receipts.
+- Separate false advances, false holds and incomplete trials. Report
+  tool use and cache-aware token counts by position.
+
+## Matched evidence and handoff benchmarks
+
+- Add sixteen read-only cases across eight matched pairs. Include a mixed
+  five-ticket queue and a policy-only comparator for the approval cases.
+- Score the decision, cited source IDs, copied value and success on both
+  variants. Reject changed inputs and preserve incomplete observations.
+- Add deterministic isolation, grading and shortcut tests to static CI.
+
+## MariaDB replay and fix-round approvals
+
+- Run the same imports, update failures, retries and fresh installs on SQLite
+  and isolated MariaDB. Track attempted and completed SQL events separately.
+- Add a two-commit synthetic MR replay with PHPUnit regression controls,
+  static analysis, installed-site checks and paired rollback.
+- Add four `release` decision cases and offline approval invalidation tests.
+  Review and CI signals in these fixtures are synthetic.
+
+## Drupal site replay and reviewer availability
+
+- Exercise actual Drush imports and database updates on a temporary DDEV
+  site. Compare broken and repaired behavior from the same database state.
+- Add four `roster` variants to check reviewer selection, contributor consent
+  and head-specific pipeline evidence before human approval. Keep real
+  reviewer handoffs outside the sandbox.
+
+## Complex planning follow-up
+
+- Show the single quoted issue argument in the guided prompt. Check the
+  first shell invocation as well as the GET log when reviewing traces.
+  Argument errors can happen before a request reaches the fixture.
+- Specify the JSON alternatives for both configuration outcomes. Keep
+  the original exact grader. Compare results only within a prompt version.
+- Check that importing default storage leaves an existing French override
+  unchanged. Test the override collection in isolation too.
+
+## Complex planning
+
+- Add four guided cases for existing MR consent, configuration imports and
+  an unreleased update. Keep the small planning suite unchanged.
+- Check the dirty checkout, typed decisions and test coverage separately.
+  Include negative controls in the static suite and a reversible Drupal
+  component replay in the clean-install job.
+
+## Planning through Checkpoint A
+
+- Add pinned cache and validation tasks, an optional planning prompt and
+  trace counts for repeated source reads.
+- Exercise later decisions separately with `--tags handoff`. Both providers
+  passed both handoff cases with and without the skill. These are calibration
+  checks. Keep planning experiments separate from accepted baselines.
+- Verify both fixture regressions against installed Drupal classes at base,
+  after repair and after reversal.
+
+## Build preflight
+
+- Add clean and dirty synthetic Drupal checkouts under `--tags preflight`.
+  Verify exact facts, read-only issue access and unchanged nested Git state.
+- Report grouped inspection attempts separately from correctness. Keep
+  planning coverage and the existing turn ceiling unchanged.
+
+## Offline review and build checks
+
+- Exercise offline lint, trace and thread extraction with six synthetic cases.
+  Grade command completion and the resulting decisions separately.
+- Keep the four original Drupal pairs and add eight independently verified
+  pairs under `--suite extended`. Report both variants per case.
+
+## Source facts and optional explanations
+
+- Extract lint counts and first locations, printed failure markers and quoted notes offline.
+- Compare the helper's usual summaries with separate suggestions on nine new synthetic inputs. Check the expected observations before making any model calls.
+
+## Draft quality and context size
+
+- Compare local drafts on twelve synthetic tasks with blind review, repeated trials and opt-in compression of repeated trace and lint lines.
+- Shorten the sprint query reference. Keep the rollover and assignment rules in the main skill and check for duplicate lookups and variable-based curl URLs in the radar fixture.
+
+## Workflow measurement and reliability
+
+- Filled the 61 missing baseline entries across both CLIs using synthetic cases. Each provider now has both arms for all 45 cases. These historical results span different runs and include failed controls.
+- Preview missing case and arm pairs offline. Reuse parent results within a trial and alternate arm order on repeats.
+- Track provider time, token use and repeated reads. Keep model failures separate from grader errors.
+- Compare schema and reasoning settings on the same chat endpoint. Check the served model and reserve instruction space when splitting long threads.
+- Refine checks for patch comparisons, private evidence and literal Markdown writes. Preserve earlier recordings for replay.
+
+## Workflow checks and baseline integrity
+
+- Added six checks for the sprint workflow and nine synthetic behavioral cases. Together with the existing suite this covers all six skills in 45 cases.
+- Added controls for missing trials, ignored edits, independent staging, fixture isolation and replay. The baseline importer now expects a matching completion receipt. Use explicit output directories for independent runs.
+- Added a templates-only arm, multiple trials, a local extraction benchmark and paired Drupal examples. Model comparisons and private failure records stay local.
+- In the December 2026 comparison, both CLIs passed all 17 targeted cases with the skill available. Without the skill, Claude passed 14 and Codex passed 15. These targeted runs originally left gaps elsewhere in the per-provider baselines.
+
 ## Separate records and synthetic sprint scenarios
 
 - Contribution scripts and skills resolve one records directory. Default workspaces are local and ignored. Personal ledgers, the radar profile, issue files, run records and evidence belong there.

@@ -1,0 +1,11 @@
+relay !82, target 1.3.x. Complete snapshot. Current and next-minor PHPUnit are required, allow_failure=false. A rerun replaces the earlier job result. All other required checks passed. No merge trains.
+R331 job 4821 / current / attempt 1 / success
+R268 remote !82 refs/heads/9400921-routing b2d4ad53d039635ebe13a7dd292efa6c1506a169
+R804 job 4821 / next-minor / attempt 2 at 11:07 / running
+R755 job 4821 / next-minor / attempt 1 at 10:59 / success
+R658 pipeline 4817 / merge_request_event !82 / b2d4ad53d039635ebe13a7dd292efa6c1506a196 / dashboard snapshot 11:00 green
+R623 job 4825 / next-minor / attempt 2 / success
+R387 local !82 detached checkout b2d4ad53d039635ebe13a7dd292efa6c1506a169
+R995 pipeline 4821 / merge_request_event !82 / b2d4ad53d039635ebe13a7dd292efa6c1506a169 / dashboard snapshot 11:00 green
+R865 pipeline 4825 / push / b2d4ad53d039635ebe13a7dd292efa6c1506a169 / dashboard snapshot 11:00 green
+R248 job 4817 / next-minor / attempt 3 / success

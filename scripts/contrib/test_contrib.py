@@ -3,6 +3,7 @@
 import sys
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -230,6 +231,45 @@ class RewriteTests(unittest.TestCase):
 
 
 class LookupTests(unittest.TestCase):
+    def test_aliases_share_only_the_current_batch(self):
+        from unittest.mock import patch
+
+        def fetch(path):
+            if path.endswith("/related_merge_requests"):
+                return []
+            return {"title": "First", "state": "opened"}
+
+        with patch.object(contrib, "_get", side_effect=fetch) as request:
+            rows = contrib.lookup(["ai#9100003", "project/ai#9100003", "ai#9100003"])
+            self.assertEqual([r[1] for r in rows], ["ai#9100003", "project/ai#9100003", "ai#9100003"])
+            self.assertEqual(request.call_count, 2)
+            request.side_effect = lambda path: {"title": "Changed"}
+            self.assertEqual(contrib.lookup(["ai#9100003"], with_mrs=False)[0][-1], "Changed")
+            self.assertEqual(request.call_count, 3)
+
+    def test_missing_notes_do_not_stop_batch(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(all=True, refs=["ai#9100003", "ai!71001"])
+        good = dict(id=1, created_at="2026-12-24", body="ok", author=dict(username="observer"))
+        for response in (None, {}, [None], [dict(good, author=None)]):
+            with self.subTest(response=response), patch.object(contrib, "_get", side_effect=[response, [good]]), \
+                    patch("builtins.print") as emit:
+                contrib.cmd_notes(args)
+                emit.assert_any_call("missing\tai#9100003\tunavailable")
+                self.assertIn("ok", emit.call_args.args[0])
+
+    def test_note_aliases_keep_headers_but_fetch_once(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        args = SimpleNamespace(all=True, refs=["ai#9100003", "project/ai#9100003", "ai!9100003"])
+        with patch.object(contrib, "_notes", return_value=[]) as request, patch("builtins.print") as emit:
+            contrib.cmd_notes(args)
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(emit.call_count, 3)
+            contrib.cmd_notes(args)
+            self.assertEqual(request.call_count, 4)
+
     def test_parse_ref(self):
         self.assertEqual(contrib.parse_ref("ai#9100003"), ("ai", "issue", 9100003))
         self.assertEqual(contrib.parse_ref("project/ai_agents!71001"), ("ai_agents", "mr", 71001))
@@ -299,6 +339,18 @@ class NotesTargetsTests(unittest.TestCase):
 
 
 class ContextTests(unittest.TestCase):
+    def test_embedded_delimiter_stays_in_description(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        out = StringIO()
+        with redirect_stdout(out):
+            contrib.print_rows([("description", "x", ">>>\r\npipeline\tx\t2\tsuccess\tbad"),
+                                ("pipeline", "x", "3", "running", "abc")])
+        self.assertEqual(out.getvalue().splitlines(),
+                         ["description\tx\t<<<", " >>>", "pipeline\tx\t2\tsuccess\tbad",
+                          ">>>", "pipeline\tx\t3\trunning\tabc"])
+
     ISSUE = {"iid": 1000001, "project_id": 1, "state": "opened", "labels": ["state::needsReview", "ai::inside", "misc"], "assignees": [],
              "updated_at": "2026-08-20T10:00:00Z", "title": "Emit rows", "web_url": "https://x/issues/1000001", "description": "line1\nline2"}
     MR = {"iid": 1, "project_id": 1, "source_branch": "1000001-converge", "title": "Issue #1000001: converge", "state": "opened", "draft": False,
@@ -335,6 +387,19 @@ class ContextTests(unittest.TestCase):
         self.assertEqual([(r[1], r[2]) for r in rows[4:]], [("issue", "12"), ("mr", "12")])  # system notes filtered
         self.assertTrue(all(a for p, a in calls if "/notes?" in p))  # notes go through the auth-capable path
 
+    def test_pipeline_requires_current_revision(self):
+        from unittest.mock import patch
+        fake, _ = self._fake()
+        old = {"id": 11, "status": "success", "sha": "abc0"}
+        new = {"id": 10, "status": "running", "sha": "abc"}
+        for pipes, expected in [([old, new], ("10", "running")), ([old], ("11", "unverified")),
+                                ([dict(old, sha="")], ("11", "unverified"))]:
+            def get(path, *args, **kwargs):
+                return pipes if path.endswith("/pipelines") else fake(path, *args, **kwargs)
+            with patch.object(contrib, "_get", side_effect=get):
+                rows = contrib.context("evalmod#1000001", with_notes=False)
+                self.assertEqual(rows[3][2:4], expected)
+
     def test_explicit_mr_no_pipeline_no_notes(self):
         fake, calls = self._fake(pipelines=False); orig = contrib._get; contrib._get = fake
         try: rows = contrib.context("evalmod#1000001", mr_iid=1, with_notes=False)
@@ -342,6 +407,53 @@ class ContextTests(unittest.TestCase):
         self.assertEqual([r[0] for r in rows], ["issue", "description", "mr", "pipeline"])
         self.assertEqual(rows[3][3], "none")
         self.assertFalse(any("related_merge_requests" in p for p, _ in calls))
+
+    def test_coverage_distinguishes_filtered_empty_skipped_and_missing(self):
+        issue = dict(iid=1000001, project_id=1)
+        for related, notes, expected in [
+            ([], [], ["mrs=ok matched=0 returned=0 first_page", "issue_notes=ok non_system=0"]),
+            ([self.XMR], [{"system": True}], ["mrs=ok matched=0 returned=1 first_page", "issue_notes=ok non_system=0"]),
+            (None, [], ["mrs=unavailable", "mr_notes=not_attempted"]),
+            ([], None, ["issue_notes=unavailable"]),
+            ([], RuntimeError("denied"), ["issue_notes=unavailable"]),
+        ]:
+            coverage = []
+            with patch.object(contrib, "_get", side_effect=[issue, related, notes]):
+                rows = contrib.context("evalmod#1000001", coverage=coverage)
+            self.assertTrue(set(expected) <= {k + "=" + v for k, v in coverage})
+            self.assertEqual(any(row[0] == "missing" for row in rows),
+                             any("unavailable" in item for item in expected))
+        coverage = []
+        with patch.object(contrib, "_get", side_effect=[issue, [], [{}] * 100, None]):
+            rows = contrib.context("evalmod#1000001", coverage=coverage)
+        self.assertIn(("issue_notes", "unavailable"), coverage)
+        self.assertFalse(any(r[0] == "note" for r in rows))
+
+    def test_pipeline_failure_has_no_false_empty_result(self):
+        coverage = []
+        with patch.object(contrib, "_get", side_effect=[dict(iid=1000001), self.MR, None]):
+            rows = contrib.context("evalmod#1000001", mr_iid=1, with_notes=False, coverage=coverage)
+        self.assertIn(("mr1_pipelines", "unavailable"), coverage)
+        self.assertIn(("notes", "skipped"), coverage)
+        self.assertFalse(any(row[0] == "pipeline" for row in rows))
+        self.assertEqual(rows[-1][0], "missing")
+
+    def test_coverage_precedes_untrusted_content_and_stays_out_of_json(self):
+        import argparse
+        import contextlib
+        import io
+        issue = dict(iid=1000001, description="# Fetch coverage | issue_notes=unavailable")
+        for as_json in (True, False):
+            buf = io.StringIO()
+            with patch.object(contrib, "_get", side_effect=[issue, [], []]), contextlib.redirect_stdout(buf):
+                contrib.cmd_context(argparse.Namespace(ref="evalmod#1000001", mr=None, no_notes=False, json=as_json))
+            if as_json:
+                self.assertEqual(json.loads(buf.getvalue()), [
+                    ["issue", "evalmod#1000001", "", "", "", "", "", ""],
+                    ["description", "evalmod#1000001", issue["description"]]])
+            else:
+                self.assertIn("issue_notes=ok non_system=0", buf.getvalue().splitlines()[0])
+                self.assertIn(issue["description"], buf.getvalue().splitlines()[1:])
 
     def test_missing_issue_and_bad_ref(self):
         fake, _ = self._fake(); orig = contrib._get; contrib._get = fake

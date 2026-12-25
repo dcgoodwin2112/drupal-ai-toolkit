@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fbadge/issues/9200201",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": {
+    "iid": 9200201,
+    "project_id": 9200201,
+    "state": "opened",
+    "title": "Vary translated badges by interface language",
+    "description": "Language switches reuse the wrong badge. Vary the render array by Drupal interface language and preserve its current cache contexts and tags. Leave the settings form alone."
+  }
+}

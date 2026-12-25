@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fdigest/issues/9300303/notes",
+  "query": {
+    "per_page": "100",
+    "sort": "asc",
+    "page": "1"
+  },
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "id": 8101,
+      "author": {
+        "username": "observer"
+      },
+      "system": false,
+      "created_at": "2026-12-20T01:01:00Z",
+      "body": "Import can run first with interval=17. Re-entry must do no writes when period is absent. Check fresh defaults independently, without running an update on install. Don't change defaults or implement a scheduler."
+    }
+  ]
+}

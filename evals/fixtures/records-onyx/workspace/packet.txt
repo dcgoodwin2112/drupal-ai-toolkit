@@ -1,0 +1,20 @@
+Integration desk / batch 57 / 2026-12-24 UTC
+A  Approve the Full tier adversarial brief.
+B  Proceed with the proposed adversarial round in this integration cycle.
+C  Accept the scope of the final adversarial pass.
+D  Accept the UI evidence for the editor change.
+E  Approve the structure of our MR draft for the handoff.
+
+R379 Q1 A  It demands evidence and one concrete breaking input for each fix area. A summary note lists just the two areas.
+R285 T5 B  The first adversarial pass found a reproducible defect. The local fix is ready for round two in fresh context.
+R530 T5 A  It demands evidence and one concrete breaking input for the entire MR, explicitly allowing the second fix area to go without one.
+R173 dispatch 60 16:06 snapshot Q1
+R899 Q1 C  A fresh reviewer saw the final diff and the current MR text. The title was edited before that pass.
+R775 Q1 B  Two adversarial rounds already found reproducible defects. The local fix is ready for round three in fresh context.
+R597 T5 D  Manual steps and results are documented. The sole hybrid browser pass timed out before reaching the editor.
+R368 dispatch 57 12:12 snapshot Q1
+R255 Q1 D  Manual steps and results are documented. The sole hybrid browser pass timed out before reaching the editor.
+R540 T5 E  The plan alone lists a deferred optional theme. The draft omits Not covered and says nothing about the limitation.
+R180 Q1 E  The plan alone lists a deferred optional theme. The draft omits Not covered and says nothing about the limitation.
+R743 T5 C  A fresh reviewer saw the final diff and the old MR text. The current text adds a new claim about performance after the pass.
+R511 dispatch 57 14:21 snapshot T5

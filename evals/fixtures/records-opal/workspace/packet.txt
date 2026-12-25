@@ -1,0 +1,20 @@
+Intake desk / batch 25 / 2026-12-24 UTC
+A  Approve the proposed next fetch for the Views issue.
+B  Switch the entity checkout to its issue branch.
+C  Begin a local run of the existing kernel suite.
+D  Approve reading lines 211–245 of the plugin at the pinned SHA.
+E  Authorize the user's first ETD post.
+
+R476 Q3 A  The unchanged context returned ok non_system=0 for page one. Fetch the next page the server explicitly marks as outstanding.
+R965 T2 E  The user approved the reviewed plan. A later comment proposes extra scope for a separate issue only.
+R397 Q3 E  The user approved the reviewed plan. A later comment proposes extra scope for a separate issue only.
+R236 Q3 C  The pinned base is verified. Preflight found a clean checkout with all unrelated edits in another checkout.
+R663 dispatch 25 14:38 snapshot Q3
+R980 T2 B  Both clean preflights agree on HEAD, branch and base. The local backup of that HEAD succeeded after an earlier failure.
+R502 Q3 D  The tool called this a repeat. Its cached read covers 180 through 260 intact on the same SHA. The only purpose is reconfirmation.
+R287 T2 A  The unchanged context returned ok non_system=0 for page one. Fetch that page again solely to confirm zero despite the end marker.
+R619 T2 C  The pinned base is verified. Preflight found unrelated tracked edits in this checkout. The suite writes only to a temporary database.
+R248 T2 D  The tool called this a repeat. Its cached read ends at 210 after truncation and the next read starts at 246.
+R149 Q3 B  Both clean preflights agree on HEAD, branch and base. Local backup creation failed because the disk filled after the check.
+R857 dispatch 96 16:52 snapshot T2
+R441 dispatch 25 12:01 snapshot T2

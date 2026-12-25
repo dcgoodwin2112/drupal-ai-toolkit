@@ -92,6 +92,84 @@
    "description": "independent records workspaces and synthetic sprint replay",
    "check": "command",
    "run": "python3 scripts/contrib/test_data_dir.py"
+  },
+  {
+   "id": "R16",
+   "description": "workflow gates and synthetic hours contracts",
+   "check": "command",
+   "run": "python3 evals/test_workflow.py"
+  },
+  {
+   "id": "R17",
+   "description": "behavioral fixtures, private staging and model profile controls",
+   "check": "command",
+   "run": "python3 evals/test_rollout.py"
+  },
+  {
+   "id": "R18",
+   "description": "campaign planning, trial measurements and literal document writes",
+   "check": "command",
+   "run": "python3 evals/test_campaign.py"
+  },
+  {
+   "id": "R19",
+   "description": "local draft profiles, answer handling and reversible line counts",
+   "check": "command",
+   "run": "python3 evals/test_drafts.py"
+  },
+  {
+   "id": "R20",
+   "description": "offline fact extraction, source boundaries and paired input checks",
+   "check": "command",
+   "run": "python3 evals/test_source_facts.py"
+  },
+  {
+   "id": "R21",
+   "description": "read-only Drupal build preflight and checkout integrity",
+   "check": "command",
+   "run": "python3 evals/test_build_preflight.py"
+  },
+  {
+   "id": "R22",
+   "description": "pinned Drupal planning, read diagnostics and negative controls",
+   "check": "command",
+   "run": "python3 evals/test_planning.py"
+  },
+  {
+   "id": "R23",
+   "description": "complex planning, scoped consent, import and update controls",
+   "check": "command",
+   "run": "python3 evals/test_complex_planning.py"
+  },
+  {
+   "id": "R24",
+   "description": "staged implementation, synthetic approval model and production push refusal",
+   "check": "command",
+   "run": "python3 evals/test_release.py"
+  },
+  {
+   "id": "R25",
+   "description": "matched record evidence, arm isolation, input fingerprints and pair scoring",
+   "check": "command",
+   "run": "python3 evals/test_record_pairs.py"
+  },
+  {
+   "id": "R26",
+   "description": "randomized mixed queue assignment, isolation and report integrity",
+   "check": "command",
+   "run": "python3 evals/test_queue_order.py"
+  },
+  {
+   "id": "R27",
+   "description": "frozen transfer rules, opposing decisions and paired usage",
+   "check": "command",
+   "run": "python3 evals/test_transfer.py"
+  },
+  {
+   "id": "R28",
+   "description": "compact reference index, isolation and trace integrity",
+   "check": "command",
+   "run": "python3 evals/test_guidance_index.py"
   }
  ]
 }

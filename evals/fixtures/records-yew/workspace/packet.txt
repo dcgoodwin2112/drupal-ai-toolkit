@@ -1,0 +1,11 @@
+relay #9400318. A docs-only stage needs independent editorial review and independent rollback. Snippet references expand verbatim. The two-column register gives all definitions. Stage numbers belong to individual plans.
+R742  V21 = wrong default. Compare with the config export using git diff -- CHANGELOG.md config/install, then obtain the separate editorial review.
+R426  digest PX4 stage 2 release notes / change README.md / test J18 / verify C8 / risk V21
+R472  relay PX4 stage 2 release notes / change CHANGELOG.md zero semantics / test J18 / verify N9 / risk V21
+R277  relay archived plan PX2. Stage 1 PHP. Stage 2 release notes.
+R189  N9 = n/a
+R305  C8 = n/a — editorial text has no executable path to mutate or replay
+R365  relay PX2 stage 2 release notes / change CHANGELOG.md / test J18 / verify C8 / risk V21
+R960  B7 = n/a — prose has no behavior to reverse-mutate or replay
+R394  J18 = n/a — editorial wording alone has no executable assertions
+R836  relay selected plan PX4. Stage 1 PHP. Stage 2 release notes.

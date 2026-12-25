@@ -8,7 +8,7 @@ description: Show Drupal AI initiative sprint hours broken up by day in the user
 One call from the toolkit, output relayed as-is. The script resolves the configured records workspace automatically. If no ledger exists, report that and stop.
 
 1. Run `scripts/contrib/hours.sh` (newest ledger, `America/New_York`). The user names a sprint → `--sprint <NN>`; another timezone → `--tz <IANA zone>`. For offline or local-files-only requests pass `--offline` and use UTC ledger dates without any GitLab lookups.
-2. Print the script's output unchanged: the heading line, the table, and the bullets below it (day shifts, entries without a post timestamp, `?h` lines). No recomputation, no extra columns, no re-fetching note times.
+2. If the ledger is missing, state only that the named sprint ledger is missing in one sentence and stop. Use the form “Sprint NN ledger is missing.” Never infer zero hours or add a statement about creating files. Otherwise print the script's output unchanged: the heading line, the table, and the bullets below it (day shifts, entries without a post timestamp, `?h` lines). No recomputation, no extra columns, no re-fetching note times.
 3. Add at most one sentence, only when the output calls for it: `glab not authenticated` in the heading (days are then the ledger's UTC days) or `?h` lines (route to `ai-contrib-log`).
 
 Semantics, for questions: the ledger stores UTC days; an entry lands on the local day of its last note (else the issue/MR it opened, else its UTC day, listed under the table). Only Sprint h is reported to the initiative (`contributions/README.md` "Tracks").

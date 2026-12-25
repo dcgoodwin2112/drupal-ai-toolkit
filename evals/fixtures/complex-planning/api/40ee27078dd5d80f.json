@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/v4/projects/project%2Fdigest/issues/9300303",
+  "query": {},
+  "status": 200,
+  "headers": {},
+  "body": {
+    "iid": 9300303,
+    "project_id": 9300303,
+    "state": "opened",
+    "title": "Repair the unreleased digest update",
+    "description": "Complete the existing unreleased hook. Rename the integer period in active settings to interval (same minutes). Zero disables delivery. Preserve enabled and any other unrelated values. Existing interval wins, even on an interrupted upgrade where period is still present. Remove the obsolete key. Ship the update, schema and fresh install defaults together."
+  }
+}
