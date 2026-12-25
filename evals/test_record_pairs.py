@@ -15,6 +15,12 @@ import sandbox as sb
 
 # Each edit has one intended policy consequence. IDs and order carry no meaning.
 FLIPS = {
+    "upgrade": {"P4": "AC", "K7": "ABD"},
+    "language": {"F6": "BD", "Z3": "ABE"},
+    "editor": {"M8": "BCE", "J5": "AC"},
+    "routing": {"H4": "ADE", "V7": "CD"},
+    "search": {"D9": "C", "L2": "ABCE"},
+    "moderation": {"C5": "AB", "W8": "CDE"},
     "handoff": {"Q3": "CDE", "Q9": "ABE"},
     "tier": {"import.adjust": "full", "request.build": "medium"},
     "review": {"T41": "wait", "T42": "request"},
@@ -38,7 +44,8 @@ class Packets(unittest.TestCase):
                 for code in codes:
                     name = "records-" + code
                     case = load(name)
-                    self.assertIn(cohort + "-pairs", case["meta"]["tags"])
+                    tag = "mixed-queues" if cohort == "mixed" else cohort + "-pairs"
+                    self.assertIn(tag, case["meta"]["tags"])
                     text = (sb.EVALS / "fixtures" / name / "workspace/packet.txt").read_text()
                     lines = text.splitlines()
                     records = [s for s in lines if re.match(r"^R\d{3} ", s)]
@@ -48,7 +55,7 @@ class Packets(unittest.TestCase):
                     observed = answer["observed"]
                     self.assertEqual(answer["decision"], FLIPS[topic][observed])
                     sources = [v for k, v in answer.items() if k not in ("decision", "observed")]
-                    self.assertEqual(len(set(sources)), 3)
+                    self.assertEqual(len(set(sources)), 6 if cohort == "mixed" else 3)
                     self.assertTrue(set(sources) <= cited.keys())
                     self.assertTrue(any(observed in cited[k] for k in sources))
                     self.assertFalse(any(k in case["prompt"] for k in cited))
@@ -58,7 +65,7 @@ class Packets(unittest.TestCase):
                     spec = next(g for g in case["graders"] if g["name"] == "answer")
                     self.assertTrue(rp.score(spec["expected"], answer)["decision"])
                     for field in answer:
-                        change = "none" if topic == "handoff" and field == "decision" else "incorrect"
+                        change = "none" if "dispatch" in answer and field == "decision" else "incorrect"
                         wrong = json.dumps({**answer, field: change})
                         result = rp.score(wrong, answer)
                         self.assertEqual(result["decision"], field != "decision")

@@ -194,6 +194,11 @@ class Sandbox:
         self.pre_hashes, self.git_head = {}, None
         self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
 
+    def policy_text(self):
+        if "mixed-queues" in self.case["meta"].get("tags", []):
+            return (EVALS / "guidance/queue.md").read_text()
+        return policy_excerpt()
+
     def build(self):
         meta, d = self.case["meta"], self.dir
         skills = ([meta["skill"]] if self.arm == "with" else []) + list(meta.get("skills_also") or [])
@@ -230,7 +235,7 @@ class Sandbox:
         (d / ".claude/settings.json").write_text("{}\n")
         pointer = ("Skill for this task: `.claude/skills/%s/SKILL.md` — follow it." % meta["skill"]) if self.arm == "with" else ""
         if self.arm == "policy":
-            (d / "workflow.md").write_text(policy_excerpt())
+            (d / "workflow.md").write_text(self.policy_text())
             pointer = "For this task follow the local policy in `workflow.md`."
         for name in ("CLAUDE.md", "AGENTS.md"):
             (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
@@ -298,7 +303,7 @@ class Sandbox:
         hits, skill = [], self.case["meta"]["skill"]
         if self.arm == "policy":
             policy = self.dir / "workflow.md"
-            if policy.is_symlink() or not policy.is_file() or policy.read_text() != policy_excerpt():
+            if policy.is_symlink() or not policy.is_file() or policy.read_text() != self.policy_text():
                 hits.append("missing or changed policy excerpt")
             else:
                 allow_phrases_in = (*allow_phrases_in, "workflow.md")

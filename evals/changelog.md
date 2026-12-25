@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Randomized mixed queues
+
+- Add six new pairs of Drupal handoff queues and a short guidance card.
+- Balance the position of every guidance condition across two seeded
+  blocks. Check the recorded order and the selected receipts.
+- Separate false advances, false holds and incomplete trials. Report
+  tool use and cache-aware token counts by position.
+
 ## Matched evidence and handoff benchmarks
 
 - Add sixteen read-only cases across eight matched pairs. Include a mixed

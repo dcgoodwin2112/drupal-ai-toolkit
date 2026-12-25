@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codex_provider
 import planning_reads
+import queue_order
 import graders  # noqa: E402
 import sandbox as sb  # noqa: E402
 
@@ -534,7 +535,8 @@ def schedule(cases, dependents, arms, covered=()):
         name = case["meta"]["name"]
         deps = [d for d in dependents if d["meta"].get("reuse_run") == name]
         for trial in range(1, int(case["meta"]["runs"]) + 1):
-            for arm in (arms if trial % 2 else reversed(arms)):
+            order = case.get("queue_order", arms)
+            for arm in (order if trial % 2 else reversed(order)):
                 selected = [d for d in deps if (d["meta"]["name"], arm) not in covered]
                 if selected or (name, arm) not in covered:
                     yield case, arm, trial, selected
@@ -759,7 +761,14 @@ def main():
     ap.add_argument("--tags", help="comma list: keep only cases carrying every listed tag (e.g. --tags quick)")
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
     ap.add_argument("--codex-model", help="request a specific Codex model")
+    ap.add_argument("--queue-seed", type=int, help="randomize all mixed queues and balance all three arms")
     a = ap.parse_args()
+    if a.queue_seed is not None:
+        if (a.tags != "mixed-queues" or a.arms or a.repeat or a.ablation or a.cases or a.all
+                or a.regrade or a.grade_traces or a.missing or a.baseline or a.accept_baseline
+                or a.planning_prompt or (not a.plan and a.provider not in ("claude", "codex"))):
+            ap.error("--queue-seed needs --tags mixed-queues alone and a live provider or --plan")
+        a.arms = ",".join(queue_order.ARMS)
     if a.planning_prompt and (a.missing or a.regrade or a.grade_traces or a.baseline or a.accept_baseline
                               or a.ablation or a.arms != "with" or not (a.cases or a.tags)):
         ap.error("--planning-prompt requires --arms with and a fresh selection, without baseline options")
@@ -832,7 +841,9 @@ def main():
         arms = a.arms.split(",") if a.arms else (["with", "without"] if ablation == "with-without" else ["with"])
         if not arms or len(set(arms)) != len(arms) or not set(arms) <= {"with", "without", "templates", "policy"}:
             ap.error("choose a subset of with,templates,without,policy")
-        if "policy" in arms:
+        if a.queue_seed is not None:
+            cases = queue_order.arrange(cases, a.queue_seed)
+        elif "policy" in arms:
             if a.baseline or a.accept_baseline or a.missing or a.grade_traces or dependents or any(
                     not {"policy-pairs", "queue-pairs"}.intersection(c["meta"].get("tags", [])) for c in cases):
                 ap.error("policy is an exploratory arm for policy-pairs and queue-pairs cases only")
@@ -862,6 +873,9 @@ def main():
             sys.exit(rc)
         out_dir = fresh_out_dir(a.output)
         OUT_DIR_HOLDER["dir"] = out_dir
+        if a.queue_seed is not None:
+            manifest = dict(seed=a.queue_seed, provider=a.provider, order=queue_order.assignment(a.queue_seed))
+            (out_dir / "queue-order.json").write_text(json.dumps(manifest, indent=1))
         if len(plan) != len(set(map(tuple, plan))) and (a.baseline or a.accept_baseline):
             ap.error("baseline requires exactly one trial per selected pair")
         expected = len(plan)

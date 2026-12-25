@@ -152,6 +152,12 @@
    "description": "matched record evidence, arm isolation, input fingerprints and pair scoring",
    "check": "command",
    "run": "python3 evals/test_record_pairs.py"
+  },
+  {
+   "id": "R26",
+   "description": "randomized mixed queue assignment, isolation and report integrity",
+   "check": "command",
+   "run": "python3 evals/test_queue_order.py"
   }
  ]
 }

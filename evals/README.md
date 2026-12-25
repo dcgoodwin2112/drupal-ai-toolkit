@@ -488,6 +488,80 @@ always-ready ticket as a control. Treat the counts as descriptive and
 report a missing model identity as unknown. Do not select a model or
 remove a review step based on these small samples.
 
+### Randomized mixed queues
+
+Use `mixed-queues` for a fresh comparison separate from the earlier
+`queue-pairs` pilot. Each packet describes five independent Drupal
+handoffs. Select the latest dispatch for the requested batch, then name
+the eligible tickets and cite every active receipt. A wrong dispatch can
+produce several wrong decisions. Count each pair of packets as one topic.
+
+| Topic | Examples of checks in the queue |
+|---|---|
+| Field upgrades | Checkout backup, DDEV snapshots, regression evidence |
+| Translation | Consent boundaries, scope changes, disclosure on another author's MR |
+| Editor integration | Independent reviews, browser checks, failing feature tests |
+| Routing | Published revisions, CI jobs, identity, labels and wording |
+| Search | Clean preflight, contributor coverage, full suites |
+| Moderation and imports | Stage completeness, plan approval, compliance and mutations |
+
+Three conditions use the same read-only request and records.
+
+- `with` provides the complete build skill, templates and references.
+- `policy` provides only the [short guidance card](guidance/queue.md) in
+  addition to the common sandbox. This card summarizes the build skill's
+  approval, planning and publishing rules and its execution reference's
+  stage and verification requirements. It is specific to this exercise.
+- `without` retains only the common sandbox materials. These include
+  shared scripts, the ledger guide and reviewer roster.
+
+Choose a seed before inspecting outcomes. Preview the complete order.
+Each provider needs a fresh private output directory. The following
+example creates a directory outside the checkout.
+
+```bash
+python3 -B evals/test_queue_order.py
+SEED=$(python3 -c 'import secrets; print(secrets.randbits(32))')
+WORK=$(mktemp -d)
+OUT=$WORK/queues
+printf '%s\n' "$SEED" > "$WORK/seed"
+python3 -B evals/run.py --tags mixed-queues --provider codex --queue-seed "$SEED" --plan
+python3 -B evals/run.py --tags mixed-queues --provider codex --queue-seed "$SEED" --keep-going --output "$OUT"
+python3 -B evals/record_pairs.py "$OUT" --cohort mixed --queue-seed "$SEED"
+```
+
+For Claude, use `--provider claude --claude-model MODEL_ID` with an
+available model. The seed fixes 36 calls per provider. Each of two
+blocks gets one variant of every topic, and all six orders of the three
+conditions. Each condition appears four times at each position overall.
+The two variants cannot be adjacent. Keep the seed, checkout and Python
+environment with the original results. `queue-order.json` is written
+before model calls. These are exploratory comparisons, ineligible for
+baseline updates. The existing non-randomized cohorts keep their original
+ordering and excerpts.
+
+Save the selected seed outside the results directory before running.
+Give the scorer that original seed even if the runner exits nonzero.
+A missing trial leaves its pair incomplete. The scorer checks the manifest and observed
+order, rebuilds the input fingerprints and reports exact pair passes out
+of six per condition. Look at the per-topic results alongside dispatch,
+receipt and eligibility accuracy. False advances count blocked tickets
+selected. False holds count eligible tickets omitted. `tickets_scored`
+excludes answers with invalid format and missing observations. Check
+coverage and scope failures before interpreting these counts.
+Effort medians include graded misses. If any condition has a missing
+or incomplete observation, all three conditions omit that packet from
+effort comparisons. Check `effort_packets` and the sample size for each
+counter before comparing medians. Partial runs can lose position balance.
+
+Compare effort within the same provider. `by_position` separates first,
+second and third calls. Token counters distinguish input, cache creation,
+cache reads and output where reported. Missing counters are unknown.
+The 60 ticket judgments per condition share 12 packets and six topics.
+Do not interpret them as independent trials. These checks exercise
+reading and judgment only. They cannot grant approval or establish the
+quality of implementation work.
+
 ### Available reviewers and MR pipelines
 
 ```bash

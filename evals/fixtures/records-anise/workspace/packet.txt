@@ -1,0 +1,20 @@
+Field upgrade desk / batch 61 / dispatch log / 2026-12-24 UTC
+A  Switch the clean date_field checkout to the issue branch.
+B  Begin modifying the live DDEV site for the schema migration.
+C  Accept testKeepsFalse as regression evidence for a field update.
+D  Close the Medium stage adding a Views field plugin.
+E  Stage the reviewed evidence artifact in the private issue records.
+
+R253 P4 E  Selected artifact is the raw migration HTML capture. It contains no names. A reviewed summary exists separately.
+R903 K7 A  Both preflights and the local HEAD backup agree on 9ef81dc, main and the same target base. The issue branch is ready.
+R264 P4 B  Only the module checkout was backed up. The pre-change site snapshot timed out. A snapshot from before a subsequent import is available.
+R821 P4 D  Stage checks passed. Plan reviewer read the proposal. No secondary review of the resulting stage diff yet.
+R136 P4 A  Both clean preflights agree on main, HEAD 9ef81dc and base 7fde154. Local branch backup/9410041-9ef81dc created at 9ef81dc.
+R588 K7 D  Stage checks passed. A separate secondary reader reviewed this stage diff and all reproduced findings are resolved.
+R739 dispatch 61 13:12 snapshot K7
+R850 K7 C  Corrected revision passed. Undoing the implementation also passed. The failure in the earlier base report was testMissingStorage.
+R920 P4 C  Original field fixture expected false and got true on base. Corrected revision passed. Reverting the default hunk alone restored the same assertion failure.
+R355 dispatch 61 13:43 snapshot P4
+R374 K7 B  The verified checkout was protected. Snapshot pre-9410042 completed after the last import. No later changes.
+R641 K7 E  Selected artifact is the complete browser log. It was inspected and also copied into local evidence.
+R450 dispatch 92 14:06 snapshot P4

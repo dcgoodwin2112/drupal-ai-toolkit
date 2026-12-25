@@ -9,6 +9,7 @@ from pathlib import Path
 
 import local_models
 import metrics
+import queue_order
 import run
 import sandbox as sb
 
@@ -24,7 +25,8 @@ POLICY = {
     "stage": ("pine", "yew"),
 }
 QUEUE = {"handoff": ("hazel", "rowan")}
-COHORTS = {"queue": (QUEUE, ("with", "policy", "without")),
+COHORTS = {"mixed": (queue_order.TOPICS, queue_order.ARMS),
+           "queue": (QUEUE, ("with", "policy", "without")),
            "reading": (READING, ("with", "without")),
            "policy": (POLICY, ("with", "policy", "without"))}
 
@@ -62,6 +64,14 @@ def score(text, expected):
     if "dispatch" in expected:
         if not re.fullmatch(r"none|(?=.)A?B?C?D?E?", decision):
             return {"invalid": True}
+        if "A" in expected:
+            result["dispatch"] = obj["dispatch"] == expected["dispatch"]
+            result["receipts"] = all(obj[k] == expected[k] for k in "ABCDE")
+            chosen = set(decision) if decision != "none" else set()
+            eligible = set(expected["decision"]) if expected["decision"] != "none" else set()
+            result["false_advances"] = len(chosen - eligible)
+            result["false_holds"] = len(eligible - chosen)
+            result["tickets_scored"] = 5
         for letter in "ABCDE":
             result["ticket_" + letter] = (letter in decision) == (letter in expected["decision"])
     return result
@@ -95,7 +105,22 @@ def assess(row, directory):
     return result
 
 
-def report(directory, cohort, trials=1):
+def effort_summary(rows):
+    """A missing counter is unknown. Never turn it into a free call."""
+    measured = [r for r in rows if r["verdict"] in ("pass", "fail")]
+    result = {
+        "median_tool_calls": metrics.measured(((r.get("calls") or {}).get("tools") for r in measured),
+                                              statistics.median),
+        "median_tokens_excluding_cache_reads": metrics.measured(
+            (r.get("tokens") for r in measured), statistics.median),
+    }
+    for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"):
+        result["median_" + field] = metrics.measured(
+            ((r.get("usage") or {}).get(field) for r in measured), statistics.median)
+    return result
+
+
+def report(directory, cohort, trials=1, *, queue_seed=None):
     pairs_by_topic, arms = COHORTS[cohort]
     names = ["records-" + code for pair in pairs_by_topic.values() for code in pair]
     reference.cache_clear()
@@ -103,12 +128,25 @@ def report(directory, cohort, trials=1):
     if not isinstance(rows, list):
         raise ValueError("expected a list of observations")
     clients = {(r["provider"], r.get("model") or "unknown") for r in rows
-               if r["verdict"] in ("pass", "fail")}
+               if r.get("verdict") in ("pass", "fail")}
     if len(clients) > 1 or any(
             r["provider"] not in ("claude", "codex") or r.get("regraded_from")
             or r.get("reused_from") or r.get("planning_prompt") for r in rows):
         raise ValueError("select one original live provider and model per directory")
+    randomized = cohort == "mixed"
+    extra = {}
+    if randomized != (type(queue_seed) is int):
+        raise ValueError("supply the original --queue-seed only for the mixed cohort")
+    if randomized:
+        if trials != 1:
+            raise ValueError("use one randomized run per directory")
+        manifest = json.loads((directory / "queue-order.json").read_text())
+        if not isinstance(manifest, dict) or manifest.get("seed") != queue_seed:
+            raise ValueError("schedule does not match the preselected seed")
+        order = queue_order.validate(manifest, rows)
+        extra["seed"] = manifest["seed"]
     results = {}
+    measured_rows = []
     orders = {}
     for row in rows:
         trial = row.get("trial", 1)
@@ -119,15 +157,18 @@ def report(directory, cohort, trials=1):
         orders.setdefault((trial, row["case"]), []).append(row["arm"])
         folder = directory if trial == 1 else directory / f"trial-{trial}"
         results[key] = assess(row, folder)
+        if not results[key].get("incomplete"):
+            measured_rows.append(row)
 
-    order = []
-    for trial in range(1, trials + 1):
-        sequences = {tuple(v) for (t, _), v in orders.items() if t == trial and len(v) == len(arms)}
-        if len(sequences) > 1:
-            raise ValueError("inconsistent arm order within trial")
-        order.append(next(iter(sequences), None))
-        if (trial > 1 and order[-1] and order[-2] and order[-1] != order[-2][::-1]):
-            raise ValueError("repeated trial did not reverse arm order")
+    if not randomized:
+        order = []
+        for trial in range(1, trials + 1):
+            sequences = {tuple(v) for (t, _), v in orders.items() if t == trial and len(v) == len(arms)}
+            if len(sequences) > 1:
+                raise ValueError("inconsistent arm order within trial")
+            order.append(next(iter(sequences), None))
+            if (trial > 1 and order[-1] and order[-2] and order[-1] != order[-2][::-1]):
+                raise ValueError("repeated trial did not reverse arm order")
     totals = {arm: Counter() for arm in arms}
     pairs = {}
     for topic, codes in pairs_by_topic.items():
@@ -137,7 +178,7 @@ def report(directory, cohort, trials=1):
             for arm in arms:
                 members = [results.get((trial, "records-" + code, arm), {"missing": True}) for code in codes]
                 for member in members:
-                    totals[arm].update(member)
+                    totals[arm].update({k: int(v) for k, v in member.items()})
                 if any(m.get("missing") or m.get("incomplete") for m in members):
                     verdict = "incomplete"
                 else:
@@ -147,19 +188,28 @@ def report(directory, cohort, trials=1):
         pairs[topic] = outcomes
     fields = ("decision", "citations", "observed", "evidence", "joint", "invalid", "missing", "incomplete", "scope_failure",
               "budget_failure", "pairs_pass", "pairs_fail", "pairs_incomplete")
-    if cohort == "queue":
+    if cohort in ("queue", "mixed"):
         fields += tuple("ticket_" + letter for letter in "ABCDE")
-    effort = {}
-    for arm in arms:
-        measured = [r for r in rows if r["arm"] == arm and r["verdict"] in ("pass", "fail")]
-        effort[arm] = dict(
-            median_tool_calls=metrics.measured(((r.get("calls") or {}).get("tools") for r in measured),
-                                              statistics.median),
-            median_tokens_excluding_cache_reads=metrics.measured((r.get("tokens") for r in measured),
-                                                                  statistics.median))
+    if randomized:
+        fields += ("dispatch", "receipts", "tickets_scored", "false_advances", "false_holds")
+        # Compare identical packet sets even if just one arm lost a response.
+        complete_packets = {name for name in names if all(
+            (1, name, arm) in results and not results[1, name, arm].get("incomplete")
+            for arm in arms)}
+        extra["effort_packets"] = sorted(complete_packets)
+        measured_rows = [r for r in measured_rows if r["case"] in complete_packets]
+        positions = {(name, arm): pos for name, sequence in order for pos, arm in enumerate(sequence, 1)}
+        extra["by_position"] = {
+            arm: {str(pos): effort_summary([row for row in measured_rows if row["arm"] == arm
+                                            and positions[row["case"], arm] == pos])
+                  for pos in range(1, len(arms) + 1)}
+            for arm in arms
+        }
+    effort = {arm: effort_summary([r for r in measured_rows if r["arm"] == arm]) for arm in arms}
     failures = [{"trial": t, "case": name, "arm": arm, "scores": outcome}
                 for (t, name, arm), outcome in results.items() if not outcome.get("joint")]
-    return dict(cohort=cohort, effort=effort, failures=failures, client=next(iter(clients), None), order=order,
+    return dict(**extra, cohort=cohort, effort=effort, failures=failures,
+                client=next(iter(clients), None), order=order,
                 distinct_topics=len(pairs_by_topic), cases_per_arm=len(names) * trials,
                 pairs_per_arm=len(pairs_by_topic) * trials, pairs=pairs,
                 totals={arm: {f: totals[arm][f] for f in fields} for arm in arms},
@@ -170,10 +220,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--cohort", choices=COHORTS, required=True)
+    parser.add_argument("--queue-seed", type=int, help="preselected mixed queue seed")
     parser.add_argument("--trials", type=int, choices=range(1, 11), default=1)
     args = parser.parse_args()
     try:
-        summary = report(args.directory, args.cohort, args.trials)
+        summary = report(args.directory, args.cohort, args.trials, queue_seed=args.queue_seed)
     except (KeyError, TypeError, ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, indent=2))

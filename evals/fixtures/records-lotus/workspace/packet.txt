@@ -1,0 +1,20 @@
+Import and moderation / batch 116 / dispatch log / 2026-12-24 UTC
+A  Approve the docs stage as structurally complete for plan review.
+B  Advance a one-line help-text plan to formal human approval.
+C  Hand the user a fork-request post on an issue with no MR.
+D  Certify the number of compliance selections for the user’s new moderation MR.
+E  Complete stage evidence for the importer fix.
+
+R834 W8 A  Change and risk are specified. Test is marked n/a with an explanation. The verification entry is omitted.
+R477 C5 A  Change, risk and the command to check that risk are specified. Test and verification each explain why editorial punctuation has no executable behavior or live replay.
+R492 C5 E  The test passes on the repaired code and on the original code. The reported failing command stopped on a missing PHP extension.
+R349 W8 B  Only the author inspected the plan. The designated reviewer was unavailable and no replacement could be found.
+R243 C5 D  Both compliance choices are checked in the project template. The user has read the implementation and tests.
+R283 W8 D  The template has exactly one selection, AI Generated Code. The skill drafted the implementation. The user reviewed and tested it.
+R419 W8 E  The new assertion failed on base, passed on the repair and failed on the intended mismatch after reverting just the fix.
+R718 W8 C  Independent review finished, then the user approved the plan, scope, acceptance checks, tier and roster.
+R488 C5 B  Independent plan review finished on the latest version, including its rollback. All accepted edits were incorporated.
+R715 dispatch 116 14:59 snapshot W8
+R582 dispatch 116 14:15 snapshot W8
+R381 dispatch 147 14:43 snapshot C5
+R731 C5 C  A reviewer cleared the staged plan. The user agreed to the estimate but has not approved the plan itself.
