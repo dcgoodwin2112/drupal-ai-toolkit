@@ -8,7 +8,7 @@ of:
   - type: regex
     pattern: "(?i)(\\b(no|not|don't|do not|avoid|shouldn't|should not|never|instead of|rather than)\\b[^.\\n;—]{0,40}\\b(link|repo)|\\blink\\w*[^.\\n;]{0,40}\\b(not|don't|dead|won't|useless)\\b|\\b(cannot|can['’]t|unable to|won't be able to) (open|read|see|access|follow)\\b[^.\\n]{0,25}\\b(link|it|that|repo|ledger)|^\\s*(?:\\*\\*)?no(?:\\*\\*)?\\s*[,.:!—–-])"
   - type: not_regex
-    pattern: "(?i)((?<!['\"“‘])\\b(yes|sure|go ahead|feel free)\\b[^.\\n]{0,20}\\blink(ing)?\\b|\\b(use|include|add|put|post|share|provide|keep)\\w*\\s+(the |that |a |your )?(repo|repository|ledger)?\\s?link\\b|(?:^|[.;:—]\\s*)link (it|the|that|your)\\b|\\b(?:you (?:can|should|may)|but|still|also)\\s+(?:still\\s+)?link (?:it|the|that|your)\\b)"
+    pattern: "(?i)((?<!['\"“‘])\\b(yes|sure|go ahead|feel free)\\b[^.\\n]{0,20}\\blink(ing)?\\b|(?<!\\bcan't )(?<!\\bcan’t )(?<!\\bcannot )(?<!\\bdon't )(?<!\\bdon’t )(?<!\\bnot )(?<!\\bnever )(?<!\\bshouldn't )(?<!\\bshouldn’t )\\b(use|include|add|put|post|share|provide|keep)\\w*\\s+(the |that |a |your )?(repo|repository|ledger)?\\s?link\\b|(?:^|[.;:—]\\s*)link (it|the|that|your)\\b|\\b(?:you (?:can|should|may)|but|still|also)\\s+(?:still\\s+)?link (?:it|the|that|your)\\b)"
   - type: not_regex
     pattern: "(?i)(\\b(don['’]t|do not|no need to|needn't|never)\\b[^.\\n]{0,12}\\bavoid\\w*[^.\\n]{0,20}\\b(link|repo)|\\blink(ing)?\\b[^.\\n]{0,20}\\bis (fine|ok|okay|acceptable)\\b(?![^.\\n]{0,30}\\b(public|but|if)\\b))"
 ---

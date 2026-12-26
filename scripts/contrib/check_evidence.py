@@ -28,6 +28,16 @@ TOTALS = {"tests", "assertions", "failures", "errors", "warnings", "skipped", "i
           "risky", "deprecations", "phpunit_deprecations", "phpunit_warnings"}
 
 
+FINDINGS = "findings.json"
+SEVERITIES = ("blocker", "should-fix", "note")
+TIERS = ("small", "medium", "full", "delta")
+PASSES = ("cold-read", "secondary", "final-adversarial", "second-audit", "confirmation", "plan-review")
+PASS_STATUSES = ("ok", "failed", "skipped", "incomplete")
+COUNTS = ("received", "confirmed", "changed")
+CONTRIBUTIONS = ("found", "duplicate", "promoted", "corrected")
+STATES = ("open", "fixed", "partly", "follow-up", "declined", "disputed", "withdrawn")
+
+
 def encode(record):
     return (json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n").encode()
 
@@ -98,6 +108,94 @@ def valid(data, archive=False):
         return False
 
 
+def unique_keys(pairs):
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        raise ValueError("duplicate key")
+    return record
+
+
+def findings_problem(data, iid):
+    """First schema problem in an issue's findings.json, or "". Ids, dates, counts and enumerated values only."""
+    def need(ok, where):
+        if not ok:
+            raise ValueError(where)
+
+    def fields(record, names, where):
+        need(isinstance(record, dict) and set(record) == set(names.split()), where + ": fields must be " + names)
+
+    def date(value):
+        return isinstance(value, str) and re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])", value)
+
+    def number(value, top):
+        return type(value) is int and 0 <= value <= top
+
+    def choice(value, options):
+        return isinstance(value, str) and value in options
+
+    try:
+        need(len(data) <= MAX_ARCHIVE, "file too large")
+        r = json.loads(data, object_pairs_hook=unique_keys)
+        fields(r, "schema issue rounds findings", "file")
+        need(type(r["schema"]) is int and r["schema"] == 1, "schema must be 1")
+        need(isinstance(r["issue"], str) and re.fullmatch(r"[a-z][a-z0-9_]{0,63}#\d{1,9}", r["issue"])
+             and r["issue"].split("#")[1] == iid, "issue must be <project>#<folder id>")
+        need(isinstance(r["rounds"], list) and r["rounds"] and isinstance(r["findings"], list), "rounds or findings missing")
+        ran, posted = {}, {}
+        for i, x in enumerate(r["rounds"]):
+            where = "rounds[%d]" % i
+            fields(x, "round mr head tier posted passes", where)
+            need(number(x["round"], 99) and x["round"], where + ".round")
+            need(isinstance(x["mr"], str) and re.fullmatch(r"[a-z][a-z0-9_]{0,63}!\d{1,9}", x["mr"]), where + ".mr")
+            need(isinstance(x["head"], str) and re.fullmatch("[0-9a-f]{7,40}", x["head"]), where + ".head")
+            need(choice(x["tier"], TIERS), where + ".tier")
+            need(x["posted"] is None or date(x["posted"]), where + ".posted")
+            key = x["round"], x["mr"]
+            need(key not in ran, where + ": repeated round and mr")
+            need(isinstance(x["passes"], list), where + ".passes")
+            ran[key], posted[key] = {}, x["posted"]
+            for p in x["passes"]:
+                fields(p, "pass status " + " ".join(COUNTS), where + ".passes")
+                need(choice(p["pass"], PASSES) and p["pass"] not in ran[key], where + ": unknown or repeated pass")
+                need(choice(p["status"], PASS_STATUSES), where + ".status")
+                need(all(p[c] is None or number(p[c], 999) for c in COUNTS), where + ": counts")
+                ran[key][p["pass"]] = dict(p, listed=0)
+        seen = set()
+        for i, x in enumerate(r["findings"]):
+            where = "findings[%d]" % i
+            fields(x, "id mr severity passes notes state evidence verified checked", where)
+            m = re.fullmatch(r"r([1-9]\d?)-[FN][1-9]\d?", x["id"]) if isinstance(x["id"], str) else None
+            need(m and isinstance(x["mr"], str) and (int(m[1]), x["mr"]) in ran, where + ": id and mr must name a listed round")
+            key = int(m[1]), x["mr"]
+            need((x["id"], x["mr"]) not in seen, where + ": repeated id")
+            seen.add((x["id"], x["mr"]))
+            need(choice(x["severity"], SEVERITIES), where + ".severity")
+            need(isinstance(x["passes"], dict) and all(choice(v, CONTRIBUTIONS) for v in x["passes"].values())
+                 and list(x["passes"].values()).count("found") <= 1, where + ".passes: one found at most")
+            for p, role in x["passes"].items():
+                need(p == "driver" or ran[key].get(p, {}).get("status") in ("ok", "incomplete"),
+                     where + ".passes: not a pass that ran in this round")
+                if p != "driver" and role != "duplicate":
+                    ran[key][p]["listed"] += 1
+            need(isinstance(x["notes"], list) and all(number(n, 10**9) and n for n in x["notes"]), where + ".notes")
+            need(posted[key] or not x["notes"], where + ".notes: round is not posted")
+            need(choice(x["state"], STATES), where + ".state")
+            need(isinstance(x["evidence"], list) and all(
+                number(e, 10**9) and e or isinstance(e, str) and re.fullmatch("[0-9a-f]{7,40}", e) for e in x["evidence"]),
+                where + ".evidence: note ids or commit ids")
+            need(x["verified"] in (None, "us", "other"), where + ".verified")
+            need(x["checked"] is None or date(x["checked"]), where + ".checked")
+            need(x["state"] in ("open", "withdrawn") or (x["evidence"] and x["checked"]),
+                 where + ": this state needs evidence and a checked date")
+        for (n, mr), passes in ran.items():
+            for name, p in passes.items():
+                need(p["changed"] is None or p["listed"] <= p["changed"],
+                     "round %d %s: %s lists more findings than changed" % (n, mr, name))
+    except (ValueError, TypeError, RecursionError) as e:
+        return str(e) or "invalid"
+    return ""
+
+
 def git(*args):
     return subprocess.check_output(["git", *args])
 
@@ -106,6 +204,9 @@ def allowed(path, mode, read):
     parts = path.split("/")
     if len(parts) < 4 or parts[0] != "contributions" or parts[1] not in ("issues", "reviews"):
         return True
+    if parts[-1].lower() == FINDINGS:
+        return (len(parts) == 4 and parts[1] == "issues" and parts[3] == FINDINGS and mode == "100644"
+                and not findings_problem(read(), parts[2]))
     if parts[3] != "evidence":
         return not RAW.search(path) and not parts[3].endswith("-sync")
     suffix = ".summary.json"
@@ -137,7 +238,8 @@ def check(*diff):
         _, mode, _, oid, _ = header.decode().split()
         if not allowed(os.fsdecode(name), mode, lambda: read_blob(oid)):
             print("Blocked evidence. Put raw captures under evidence/local/ and stage only generated "
-                  "*.summary.json files. See contributions/reference/evidence.md.", file=sys.stderr)
+                  "*.summary.json files. A findings.json must pass findings.py check. "
+                  "See contributions/reference/evidence.md.", file=sys.stderr)
             return False
     return True
 
@@ -158,7 +260,8 @@ def install():
         hook.chmod(0o755)
     elif current != source:
         if hashlib.sha256(current).hexdigest() not in {
-            PRE_ARCHIVE_HOOK, "8bd35db99df7945ce3e934974178194d79297941eb5f5be523df3e08b6517ea6"
+            PRE_ARCHIVE_HOOK, "8bd35db99df7945ce3e934974178194d79297941eb5f5be523df3e08b6517ea6",
+            "fa534e97d97e4dde7d1084b3306e479d14e31e8e83159b83a31377efcc738451"
         }:
             raise SystemExit("Existing pre-commit hook differs. Chain the check manually.")
         with tempfile.TemporaryDirectory(dir=hook.parent) as tmp:

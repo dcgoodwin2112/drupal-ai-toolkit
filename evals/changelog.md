@@ -2,6 +2,20 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Review findings record
+
+- Add `findings.json` per issue: passes that ran, what each contributed and
+  what others did with each finding. The commit check validates the format.
+- The review skill writes it before posting. Delta rounds and the retro
+  update it. The retro's role removal rules read its totals and skip roles
+  with gaps, because the old second-audit rule missed runs logged outside
+  `GOAL.md`. Thresholds are unchanged.
+- Fix two cases that failed on Opus 5.5 for reasons outside the skill. The
+  `know-evidence-link` grader read "you can't use the link" as approval.
+  `offline-lint` did not name its JSON keys: the old and new skill text
+  both failed 5 of 5 trials with correct values, and one run passed with
+  the keys named.
+
 ## Compact index and targeted reading
 
 - Add a benchmark-only index and nine reference pages extracted from

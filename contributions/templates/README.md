@@ -10,6 +10,7 @@ Run helpers from the toolkit and resolve DATA per [record storage](../README.md#
 | `GOAL.md` | the three text-convergence passes (mechanism, reachability, fix validity) + confirmation, with a pass log | before drafting the comment |
 | `review-draft*.md`, `manual-report-draft.md` | the texts to post, starting at their `## ` heading (no comment line on top: provenance lives in `GOAL.md`), each ending with the drafted statement | Phase 6 |
 | `posted-<n>.md` | exact text of each posted comment as fetched back, starting at its `## ` heading; note id and head go in `LEDGER.md` "Posted" | after the user says "posted" |
+| `findings.json` | what each pass contributed and what others did with each finding ([format](../reference/findings.md)) | Phase 6, after posting, each delta round, retro |
 | `evidence/` | Only generated `<label>.summary.json` receipts. Follow [evidence collection](../reference/evidence.md). Raw logs, HTML, environment dumps and reviewer findings stay in ignored `local/`. | as phases run |
 | `scripts/` | seed, replay, dispatch and mutation scripts, started from `templates/scripts/` (ai_context-specific; adapt for other modules) | Phase 0–4 |
 | `IMPL-PLAN.md` | build: acceptance ledger, scope fence, staged plan with change/test/verify/risk, stage results, integration, rollback | build Stage 0–1 |
