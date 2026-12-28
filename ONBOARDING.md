@@ -25,6 +25,55 @@ The [Drupal AI initiative](https://www.drupal.org/about/ai/initiatives): funded 
 
 This project matches the [official contribute guide](https://project.pages.drupalcode.org/ai/1.4.x/contribute/) setup. `ai` (1.5.x) and `ai_agents` (1.4.x) are git clones at `web/modules/contrib/{ai,ai_agents}` ready for issue-fork remotes. See CLAUDE.md.
 
+### Sign in to Drupal GitLab
+
+`scripts/setup.sh` needs no login. Reading issue comments and pushing to issue forks do. Use separate credentials on each computer:
+
+| Credential | Used for |
+|---|---|
+| Access token | `glab` (issue comments), and pushes to issue forks over HTTPS. SSH pushes to forks fail |
+| SSH key | Signing commits, so GitLab shows them as **Verified** |
+
+The commands are for macOS. On Linux, install the tools with your package manager and use another Git credential helper in step 5.
+
+1. Install `git`, `glab` and `jq`: `brew install git glab jq`.
+2. Create a key, and add `~/.ssh/id_drupal_ed25519.pub` on the [SSH keys page](https://git.drupalcode.org/-/user_settings/ssh_keys) with usage type **Authentication & Signing**.
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/id_drupal_ed25519
+   ```
+
+3. Set your Git identity and signing. The email must be a verified one on your Drupal account, or commits show as **Unverified**.
+
+   ```bash
+   git config --global user.name "<name>"
+   git config --global user.email "<verified email>"
+   git config --global gpg.format ssh
+   git config --global user.signingkey ~/.ssh/id_drupal_ed25519.pub
+   git config --global commit.gpgsign true
+   ```
+
+4. Create a token with the `api` and `write_repository` scopes on the [access tokens page](https://git.drupalcode.org/-/user_settings/personal_access_tokens). GitLab shows it only once. Log in and paste it:
+
+   ```bash
+   glab auth login --hostname git.drupalcode.org --git-protocol https --api-protocol https
+   ```
+
+5. Let Git remember the token. On the first push to a fork, enter your Drupal GitLab username, and the token as the password.
+
+   ```bash
+   git config --global credential.helper osxkeychain
+   ```
+
+6. Check both. The second should print "Welcome to GitLab". The SSH host is `git.drupal.org`; `git.drupalcode.org` does not answer on SSH.
+
+   ```bash
+   glab auth status --hostname git.drupalcode.org
+   ssh -i ~/.ssh/id_drupal_ed25519 -T git@git.drupal.org
+   ```
+
+Tokens expire. To replace one, repeat step 4 and delete the saved `git.drupalcode.org` entry in Keychain Access, so the next push asks again. Never commit a token or paste it into an agent chat.
+
 ## 4. Ship your first MR
 
 1. Pick an issue from the [ai queue](https://www.drupal.org/project/issues/ai) — tags *AI Initiative Sprint* or *Novice Issues*.
