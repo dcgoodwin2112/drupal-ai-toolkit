@@ -1,8 +1,8 @@
 # GitHub Copilot instructions
 
-Project context: `AGENTS.md`, which points to `CLAUDE.md` (client-neutral: environment and the ten source checkouts under `web/modules/contrib/`, testing, contribution workflow). Do not edit inside the `ai-best-practices` marker block of `AGENTS.md`.
+Project context: `AGENTS.md`, which points to `CLAUDE.md` (client-neutral: environment and the source checkouts under `web/modules/contrib/`, testing, contribution workflow). Do not edit inside the `ai-best-practices` marker block of `AGENTS.md`.
 
-Claude Code enforces these with hooks; Copilot follows them by hand:
+Follow these rules regardless of which hooks the client loads:
 
 - Never run `composer require`. With explicit human approval, edit `composer.json` and run `ddev composer update`.
 - Never run `git push`. Print the command in a `bash` code block for the user to run, then verify the remote head.

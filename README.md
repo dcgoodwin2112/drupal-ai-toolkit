@@ -13,16 +13,24 @@ This is an independent community project. Drupal is a registered trademark of Dr
 
 ## Choose a driver
 
-Start Claude Code as usual or open Codex at the repository root and invoke
-the same skills. For Codex, [set up Claude review and verify push protection](contributions/reference/codex.md#one-time-setup).
-No global model switch or local roster edits are needed. The project skills
-under `.claude/skills` are canonical. After edits, run
+Choose the client you use. You don't need a running Drupal site to install
+the Copilot adapters or run the offline checks.
+
+- **Copilot CLI:** [Choose a workspace and verify skill discovery](contributions/README.md#copilot-setup). The six skills also have a planning-only entry, `ai-contrib-plan`. Activity tracking is optional.
+- **Claude Code:** Start at the toolkit root and invoke the skills directly.
+- **Codex:** Open the toolkit root and [set up Claude review and verify push protection](contributions/reference/codex.md#one-time-setup).
+
+The project skills under `.claude/skills` are canonical. After edits, run
 `ddev composer drupal-ai skills-sync` and `python3 evals/run.py --static`.
 
 ## Quick start
 
-Requires Docker and [DDEV](https://ddev.com) 1.24.10 or newer. Use a fresh
-local project. Setup reinstalls the site database and rebuilds the AI editors
+Run commands from the toolkit root with Docker running and [DDEV](https://ddev.com)
+1.24.10 or newer. **Existing site:** run `ddev start` and `ddev drush status`,
+not the installer. If DDEV reports a conflicting project, inspect `ddev list`
+and confirm the registered path before changing anything.
+
+**Fresh site only:** Setup reinstalls the site database and rebuilds the AI editors
 from the [toolkit’s npm lockfiles](scripts/editors/README.md) inside the web
 container. Keep DDEV on loopback.
 The development site uses sample credentials and browser sharing has no password.
@@ -36,6 +44,12 @@ The script starts DDEV, installs Composer dependencies, builds the four AI edito
 ```bash
 ddev drush status
 ```
+
+Check for a successful Drupal bootstrap. If Composer reports rejected
+GitHub credentials, check the credentials available to Composer inside
+DDEV, not your Drupal GitLab login. Retry `ddev composer install` first.
+If the initial setup stopped at that step, rerun `scripts/setup.sh` only
+while the site is still disposable. Never paste credentials into chat.
 
 The scheduled [clean install](.github/workflows/clean-install.yml) runs on
 the default branch in a disposable GitHub runner. It checks startup, locked
@@ -52,11 +66,11 @@ pushes to `main` and a weekly schedule. To run the checks locally, use
 
 ## Contribution records
 
-The toolkit and offline evals work without a private checkout. For your own ledgers, run `python3 scripts/contrib/data_dir.py --init` from this checkout. It prints the records directory and creates an empty, ignored `.contrib-data/` by default. To connect a private Git checkout, see [record storage and setup](contributions/README.md#record-storage). All sprint TODOs, issue directories, profiles, ledgers and run logs below are relative to that directory. Shared templates and references remain here.
+The toolkit and offline evals work without a private checkout. For local-only ledgers, `python3 scripts/contrib/data_dir.py --init` creates an empty, ignored `.contrib-data/` by default. For Copilot tracking, [connect a separate private checkout](contributions/README.md#record-storage). If you already use `.contrib-data/`, [copy your local records](contributions/README.md#migrate-local-records) before switching. All sprint TODOs, issue directories, profiles, ledgers and run logs below are relative to the resolved directory. Shared templates and references remain here.
 
 ## The sprint cycle
 
-Sprints are two weeks, label-scoped (`<year>SprintNN`) across the whole drupalcode group. Each skill reads what the previous one left and writes one artifact:
+Sprints usually last two weeks, but the ledger header gives the actual dates. Labels (`<year>SprintNN`) span the whole DrupalCode group.
 
 | Step | Skill | Reads | Writes |
 |---|---|---|---|
@@ -68,8 +82,6 @@ Sprints are two weeks, label-scoped (`<year>SprintNN`) across the whole drupalco
 | Retro | `ai-sprint-retro` | ledgers, history, expertise profile, run records | sprint totals, the next ledger, approved profile and skill changes, `evals/changelog.md` |
 
 Two Stop hooks in `.claude/settings.json` close the loop: one warns when GitLab activity is not yet logged, one records each skill run (turns, tool calls, budget breaches, interruptions) for the retro.
-
-For Copilot CLI, [set up standalone or parent workspace skills](contributions/README.md#copilot-setup). Activity hooks and local reviewer overrides are optional.
 
 ## The skills
 
@@ -162,6 +174,11 @@ The loop that keeps this going: live skill runs leave records under `contributio
 
 Initiative onboarding, meetings, and policies: [ONBOARDING.md](ONBOARDING.md). Contribution guide: https://project.pages.drupalcode.org/ai/1.4.x/contribute/.
 
+For a **toolkit pull request on GitHub**, check `gh auth status` and
+`gh repo view --json nameWithOwner,viewerPermission` from the toolkit.
+Git, Copilot and the GitHub CLI can use different accounts. A successful
+Git push does not establish that `gh` can open a PR from that branch.
+
 CI parity from the host, one module or path at a time:
 
 ```bash
@@ -184,7 +201,7 @@ Optional, by workflow:
 - **Providers**: LM Studio on the host (`scripts/local-ai/start-local-ai.sh --dry-run drupal-ai`, [local-models.md](contributions/reference/local-models.md)), or an Anthropic key through the Key module.
 - **Evals**: `python3` 3.11+; `node`/`npx` for cspell.
 
-Composer: `ai`, `ai_agents`, `ai_ckeditor`, `ai_context`, `ai_integration_eca`, and `mcp_server` install from source (`preferred-install` in [composer.json](composer.json)) so they are real git clones ready for issue-fork remotes; `core-dev` (PHPUnit), `coder` (phpcs), and `ai_best_practices` (community AI-agent guidance, syncs contrib skills into `.agents/skills/`) are dev dependencies. Agents may not run `composer require`; a hook blocks it.
+Composer prefers source checkouts for the modules listed under `config.preferred-install` in [composer.json](composer.json). Before branching, run `git -C web/modules/contrib/ai rev-parse --show-toplevel` (substitute your module). The path must end at the module itself, not the toolkit. `core-dev` (PHPUnit), `coder` (phpcs), and `ai_best_practices` (syncs contrib skills into `.agents/skills/`) are dev dependencies. Agents may not run `composer require`.
 
 ## Documentation map
 

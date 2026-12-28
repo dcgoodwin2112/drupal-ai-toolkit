@@ -2,6 +2,18 @@
 
 Offline checks and optional model-driven evals for the six contribution skills.
 
+From the toolkit root, run `python3 evals/run.py --validate` and then
+`python3 evals/run.py --static`. Neither requires private records. Inside
+Copilot on macOS, `FAIL _repo R12` can mean the bundled Git failed a local
+push in `test_git_push_gate`. The runner may show only `push origin main`
+with exit status 1 or `templates not found in //share/git-core/templates`.
+This is a disposable fixture, not a push to GitHub. Retry with Homebrew Git
+for this command only (requires `brew install git`):
+
+```bash
+env -u GIT_EXEC_PATH PATH="$(brew --prefix git)/bin:$PATH" python3 evals/run.py --static
+```
+
 ## Tiers
 
 | Tier | What | Tokens | Run |

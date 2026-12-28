@@ -6,7 +6,11 @@ Per-sprint activity ledgers for Drupal AI Initiative work, plus the off-sprint a
 
 Run helpers from the toolkit checkout. `python3 scripts/contrib/data_dir.py` prints the absolute records root, called `DATA` below. Scripts read `CONTRIB_DATA_DIR` first, then the ignored single-line file `.contrib-data-dir` in the toolkit root. Relative paths start at the toolkit. An invalid explicit path stops the command. There is no sibling search. With neither setting the root is the ignored `.contrib-data/` here. Stop hooks stay idle until a records workspace exists.
 
-For local files alone, run `DATA=$(python3 scripts/contrib/data_dir.py --init)`. No Git repository, account or prior ledger is required. For versioned records use a **separate private repository** outside the toolkit. To start a new one, choose an unused path and run these commands from the toolkit, stopping on any error.
+Choose one path. Run commands in the same shell from the toolkit root and stop on any error.
+
+- **Local files only, no Copilot tracking:** `DATA=$(python3 scripts/contrib/data_dir.py --init)` creates the default directory if no override is set. No Git repository, account or prior ledger is required.
+- **Existing private clone:** set `DATA` to its root, for example `DATA="$PWD/../my-contributions"`. Skip creation below. Ensure `contributions/` exists and compare its `.gitignore` with [the records ignore rules](../scripts/contrib/data.gitignore). Do not overwrite local rules.
+- **New private repository:** choose an unused path outside the toolkit and run:
 
 ```bash
 DATA="$PWD/../my-contributions"
@@ -14,18 +18,66 @@ mkdir -m 700 "$DATA"
 git -C "$DATA" init -b main
 mkdir "$DATA/contributions" "$DATA/profile"
 cp scripts/contrib/data.gitignore "$DATA/.gitignore"
-cp contributions/templates/expertise.example.md "$DATA/profile/expertise.md"
+if [ ! -f .contrib-data/profile/expertise.md ]; then
+  cp contributions/templates/expertise.example.md "$DATA/profile/expertise.md"
+fi
 ```
 
-For an existing private clone, skip creation and set `DATA` to the checkout root. Ensure it has a `contributions/` directory, creating it if empty. Connect the checkout and install its standalone evidence hook once per machine.
+### Migrate local records
+
+**Only if moving from `.contrib-data/`.** Changing the pointer does not move
+files. Pause activity hooks and other writers, back up the original directory
+privately, and leave it in place. Before switching, confirm that
+`python3 scripts/contrib/data_dir.py` still prints the toolkit's `.contrib-data`
+and that `git -C "$DATA" rev-parse --show-toplevel` prints the intended
+external private checkout. If you have a ledger, note the UTC totals from
+`scripts/contrib/hours.sh --offline` and the sprint number.
+
+Preview the copy with `rsync` from the toolkit root. Check the destination's
+ignore rules first: the copy includes private run logs and local evidence.
 
 ```bash
-printf '%s\n' "$DATA" > .contrib-data-dir
-TOOLKIT=$PWD
-DATA=$(python3 scripts/contrib/data_dir.py)
-(cd "$DATA" && python3 "$TOOLKIT/scripts/contrib/check_evidence.py" --install)
-python3 scripts/contrib/codex_push_gate.py --install
+rsync -rnv --exclude=.git --exclude=/.gitignore .contrib-data/ "${DATA:?Set DATA first}/"
 ```
+
+Review any matching filenames in an existing checkout. Copy only missing
+files, then use a checksum dry run to spot differing files. Resolve differences
+by hand before switching. Neither command deletes files.
+
+```bash
+rsync -r --ignore-existing --exclude=.git --exclude=/.gitignore .contrib-data/ "${DATA:?Set DATA first}/"
+rsync -rcnv --exclude=.git --exclude=/.gitignore .contrib-data/ "${DATA:?Set DATA first}/"
+```
+
+Check the ledgers, issue folders, `profile/` and `SPRINT-*-TODO.md` files.
+Do not stage the whole copy. After connecting below, rerun
+`scripts/contrib/hours.sh --offline --sprint NN` for the same sprint and
+compare the totals before resuming work. If they differ, stop and check
+both copies. To read the original again, move only the newly created
+pointer aside and verify the resolved path. Keep the backup.
+
+### Connect a private checkout
+
+For either private checkout, set `DATA` to the checkout root in this shell.
+It is not a resolver override. Create the ignored pointer once. If it already
+exists, skip the subshell below and verify the current setting instead.
+
+```bash
+(set -C; : "${DATA:?Set DATA first}"; printf '%s\n' "$DATA" > .contrib-data-dir)
+python3 scripts/contrib/data_dir.py
+git -C "$DATA" rev-parse --show-toplevel
+git -C "$DATA" check-ignore -v contributions/runs/example.json
+```
+
+The two paths must identify the same private checkout, and `check-ignore` must show a matching rule. If not, stop and check `CONTRIB_DATA_DIR`, the pointer and `.gitignore` before writing records. Install the [evidence pre-commit check](reference/evidence.md) in **both** repositories:
+
+```bash
+TOOLKIT=$PWD
+python3 scripts/contrib/check_evidence.py --install
+(cd "$DATA" && python3 "$TOOLKIT/scripts/contrib/check_evidence.py" --install)
+```
+
+These checks are separate from Copilot activity tracking and the [Codex pre-push gate](reference/codex.md#one-time-setup). If you use Codex, install and verify its gate after connecting the records and installing the modules.
 
 Set `CONTRIB_USER` or fill in the GitLab username in `$DATA/profile/expertise.md` for personal harvests, note filtering and refresh. Use `$DATA/profile/own-projects.txt` for additional project names, one per line. An absent profile uses generic scoring. Keep approved personal retro changes alongside the private profile. The radar writes `$DATA/SPRINT-NN-TODO.md`. Create the first ledger using the schema below and the actual sprint dates. Hours and retros require a ledger. For a report without network requests, run `scripts/contrib/hours.sh --offline`. It groups entries by UTC ledger date. Public lookup and context commands can run without one.
 
@@ -53,11 +105,24 @@ Dates everywhere are the **UTC day** of the GitLab event (what the events feed r
 
 ## Copilot setup
 
-Run from the toolkit with Python 3.11+. For a standalone checkout, Copilot
-CLI discovers six canonical skills directly. Setup adds only `ai-contrib-plan`,
-which stops before implementation. If you open the containing folder instead, add
-`--parent` to **each** command to install seven thin adapters there. Use a
-dedicated parent workspace, not a shared home or projects directory.
+### 1. Choose where to start Copilot
+
+[Install Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli)
+on the host. Check `copilot --version` and `python3 --version` (3.11+).
+Run `copilot login` if needed. Neither DDEV nor a records checkout is required
+for skill discovery. For live DrupalCode work, also [set up GitLab access](../ONBOARDING.md#sign-in-to-drupal-gitlab).
+
+| Folder opened in Copilot | What setup installs |
+|---|---|
+| Toolkit checkout | Only `ai-contrib-plan`. Copilot discovers the six canonical skills directly. |
+| Dedicated parent containing the toolkit and optionally a private records checkout | Seven adapters in the parent's `.github/skills/`. Use `--parent`. Do not target your home or a shared projects folder. |
+
+### 2. Install from the toolkit root
+
+Run **one** of these sequences. Preview before installing. `--verify` checks
+files without writing; it does not check client discovery or trust.
+
+**Standalone, skills only:**
 
 ```bash
 python3 scripts/contrib/setup_copilot.py --dry-run
@@ -65,7 +130,17 @@ python3 scripts/contrib/setup_copilot.py
 python3 scripts/contrib/setup_copilot.py --verify
 ```
 
-Optional flags (repeat them for verification):
+**Parent workspace with optional tracking:** first [connect private records](#record-storage).
+For skills only, omit `--tracking` from all three commands.
+
+```bash
+python3 scripts/contrib/setup_copilot.py --parent --tracking --dry-run
+python3 scripts/contrib/setup_copilot.py --parent --tracking
+python3 scripts/contrib/setup_copilot.py --parent --tracking --verify
+```
+
+Both layouts support these options. Repeat the same flags for preview,
+installation and verification:
 
 - `--tracking` (POSIX, Bash and Python `fcntl`) adds `.github/hooks/drupal-activity.json` in the selected
   workspace. First [configure external private records](#record-storage)
@@ -76,8 +151,11 @@ Optional flags (repeat them for verification):
 - `--reviewers` copies the [example roster](../.github/copilot-templates/reviewers.md)
   to the toolkit's ignored `REVIEWERS.local.md`, which affects all clients
   using this checkout. If you already have overrides, compare and merge by
-  hand instead. Use `--available client` only with another model available;
-  otherwise use `--available ''`. Never count candidates as completed passes.
+  hand instead. Run `python3 scripts/contrib/reviewers.py --available client`
+  only with another model available; otherwise use `--available ''`.
+  An unresolved role is a coverage gap, not an installation error. Give
+  each reviewer a fresh session with the role brief and evidence. Record
+  the actual model ID and verdict; keep missing required reviews in draft.
 
 Setup checks all selected destinations before creating files. Identical
 files are left alone; conflicts and linked destinations stop installation.
@@ -85,11 +163,32 @@ Review differences manually after toolkit updates. Neither preview nor
 verification writes configuration. No global settings, prompts, Claude
 hooks or `AGENTS.md` files are changed. Parent files are outside toolkit Git.
 
-From the selected workspace, run `copilot skill list` and check for all
-seven entries. Start a fresh trusted session there. With tracking enabled,
-check `/env` for the four activity hooks and try `/ai-sprint-hours --offline`.
-Verification checks files, not client discovery or trust. If skills are not
-discovered, open the corresponding toolkit `.github/prompts/` file directly.
+### 3. Verify from the folder you open
+
+1. Stay in the toolkit for standalone use, or run `cd ..` for the parent
+   layout. Run `copilot skill list`. Look for `ai-contrib-plan`, `ai-contrib-build`,
+   `ai-contrib-review`, `ai-contrib-log`, `ai-sprint-radar`, `ai-sprint-hours`
+   and `ai-sprint-retro`. Other skills may appear too.
+2. Start a fresh `copilot` session there after reviewing the workspace and
+   its hooks. Trust only folders you control. In a parent session, ask
+   Copilot to read the toolkit's `AGENTS.md` and `.github/copilot-instructions.md`;
+   the parent does not automatically inherit nested instructions.
+3. With tracking enabled, check `/env` for the [four activity events](#copilot-run-records).
+   With an existing ledger, try `/ai-sprint-hours --offline`. Compare the UTC
+   totals with `scripts/contrib/hours.sh --offline` from the toolkit. After the
+   turn ends, check `python3 scripts/contrib/runlog.py summarize --sprint NN`
+   using the sprint number covering today, not necessarily the one reported.
+
+**No ledger yet?** Stop after discovery and hook checks. `no ledger for sprint`
+means the report has no input. Check the resolved directory before creating
+`$DATA/contributions/<year>-sprint-NN.md`. Use the [ledger schema](#ledger-schema)
+through `## Items` with the actual sprint dates; don't copy the example item.
+
+**Missing skills?** Check which folder you opened and rerun `--verify` from
+the toolkit with the original flags. Six skills without `ai-contrib-plan`
+can mean you're seeing only the canonical skills. As a fallback, open the
+matching `.github/prompts/<name>.prompt.md` in the toolkit. Reading a prompt
+file alone does not activate tracking.
 
 ## Copilot run records
 
