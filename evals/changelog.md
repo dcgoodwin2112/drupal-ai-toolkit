@@ -2,6 +2,19 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Opus 5.6 and GPT 6.3 Astra
+
+- Reviews, the cold read and the evals move from Opus 5.5 to 5.6. The codex
+  reviewer moves from GPT 6.2 Sol to 6.3 Astra. Evals request the model by id.
+- Review cases on 5.6: all graders pass except the one-context-call check in 1
+  of 3 `review-small-tier-plan` runs. Both 5.5 control runs of that case failed
+  the same check and missed planted defects.
+- The two `review-delta-*` cases take more turns on 5.6: 31 to 41, against 19 to
+  23 on 5.5, for $0.64 to $0.92 against $0.60 to $0.77. All graders pass.
+- `findings.md` now says a file started in a later round needs the earlier
+  rounds. All four 5.6 runs had to redo the file. With the rule none of six did,
+  at 27 to 35 turns and $0.57 to $0.84. Five of six still exceed the limit of 27.
+
 ## Current sprint from the ledger dates
 
 - The radar took the highest sprint with open issues in project `ai` as current.

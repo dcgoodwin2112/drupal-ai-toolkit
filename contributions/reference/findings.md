@@ -24,6 +24,8 @@ List every pass the roster resolved, including those that found nothing or did n
 - `received`: items the pass returned. `confirmed`: items that held up when we checked them, duplicates excluded. `changed`: findings it added, removed, or changed in severity or mechanism, so at least the ones listed for it below as anything but `duplicate`. Wording fixes are not changes.
 - `null` = not known. Never estimate a count.
 
+Every round named in a finding id needs an entry. Starting the file in a later round: add the earlier rounds too, with `"passes": []` when what ran is not known.
+
 ## Findings
 
 One entry per finding or note in the roster, posted or not. `id` is `r<round>-F<n>` or `r<round>-N<n>` for the round that raised it, and stays the same in later rounds.

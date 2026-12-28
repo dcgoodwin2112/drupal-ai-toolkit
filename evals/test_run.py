@@ -71,7 +71,7 @@ class ClaudeModelTests(unittest.TestCase):
         self.assertEqual(runner.claude_model_pin(case), "from-case")
         self.assertEqual(runner.claude_model_pin({"meta": {}}), "from-env")
         del os.environ[runner.CLAUDE_MODEL_VAR]
-        self.assertEqual(runner.claude_model_pin({"meta": {}}), runner.CLAUDE_MODEL)
+        self.assertEqual(runner.claude_model_pin({"meta": {}}), "claude-opus-5-6")
 
     def test_command_carries_the_model_only_when_pinned(self):
         case = sb.load_case(sb.find_cases("*/smoke")[0])
