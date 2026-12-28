@@ -257,6 +257,31 @@ def sprint_label(nn):
     return "%dSprint%d" % (year, nn)
 
 
+def current_sprint(counts=None):
+    """The sprint whose ledger dates cover today; past the last ledger, counted in 14-day steps from its end; with neither,
+    the one with the most open issues in `counts`. `basis` says which; None when nothing decides."""
+    today, last = dt.date.fromisoformat(TODAY), None
+    for f in sprint_files():
+        h = HEADER_RE.search(f.read_text())
+        if not h:
+            continue
+        nn, start, end = int(h.group(2)), dt.date.fromisoformat(h.group(3)), dt.date.fromisoformat(h.group(4))
+        if start <= today <= end:
+            return {"sprint": nn, "label": sprint_label(nn), "start": start.isoformat(), "end": end.isoformat(), "basis": "ledger"}
+        if end < today:
+            last = (nn, end)
+    if last:
+        n = ((today - last[1]).days - 1) // 14
+        start = last[1] + dt.timedelta(days=1 + 14 * n)
+        nn = last[0] + n + 1
+        return {"sprint": nn, "label": sprint_label(nn), "start": start.isoformat(), "end": (start + dt.timedelta(days=13)).isoformat(), "basis": "counted"}
+    tagged = {n: c for n, c in (counts or {}).items() if isinstance(c, int) and c > 0}
+    if not tagged:
+        return None
+    nn = max(tagged, key=lambda n: (tagged[n], -n))
+    return {"sprint": nn, "label": sprint_label(nn), "start": None, "end": None, "basis": "labels"}
+
+
 def parse_lines(lines):
     """Items: {proj, iid, title, line, role, domains, facts:(open_line, close_line) or None, activity:[...]}"""
     items, cur, in_act = [], None, False
@@ -1035,17 +1060,15 @@ def cmd_context(args):
 
 
 def sprint_totals(baseline, span=3):
-    """Open-issue totals for sprints NN..NN+span-1 at group scope and on project ai, from x-total (one call each)."""
+    """Open-issue totals for sprints NN..NN+span-1 at group scope, from x-total (one call each)."""
     out = []
     for n in range(baseline, baseline + span):
-        row = {"sprint": n, "label": sprint_label(n)}
-        for scope, path in (("group", "groups/project/issues"), ("ai", "projects/project%2Fai/issues")):
-            hdr = {}
-            try:
-                _get(path, {"state": "opened", "labels": row["label"], "per_page": 1}, hdr)
-                row[scope] = int(hdr.get("x-total") or 0)
-            except urllib.error.HTTPError as e:
-                row[scope] = "missing:%s" % e.code
+        row, hdr = {"sprint": n, "label": sprint_label(n)}, {}
+        try:
+            _get("groups/project/issues", {"state": "opened", "labels": row["label"], "per_page": 1}, hdr)
+            row["group"] = int(hdr.get("x-total") or 0)
+        except urllib.error.HTTPError as e:
+            row["group"] = "missing:%s" % e.code
         out.append(row)
     return out
 
@@ -1074,17 +1097,23 @@ def sprint_labels(nn):
 
 
 def cmd_sprint(args):
-    if args.baseline is None and args.labels is None:
-        sys.exit("sprint: --baseline <NN> or --labels <NN>")
     if args.labels:
         for r in sprint_labels(args.labels):
             print("\t".join(str(x) for x in r))
         return
-    rows = sprint_totals(args.baseline, args.span)
+    current = current_sprint()
+    if args.baseline is None and not current:
+        sys.exit("sprint: no ledger dates to go by; pass --baseline <NN>")
+    rows = sprint_totals(current["sprint"] if args.baseline is None else args.baseline, args.span)
+    current = current or current_sprint({r["sprint"]: r["group"] for r in rows})
     if args.json:
-        print(json.dumps(rows)); return
+        print(json.dumps({"current": current, "sprints": rows})); return
+    if current:
+        print("current\t%d\tlabel=%s\tstart=%s\tend=%s\tbasis=%s" % (current["sprint"], current["label"], current["start"] or "?", current["end"] or "?", current["basis"]))
+    else:
+        print("current\t?\tbasis=none")
     for r in rows:
-        print("sprint\t%d\tgroup=%s\tai=%s\tlabel=%s" % (r["sprint"], r["group"], r["ai"], r["label"]))
+        print("sprint\t%d\tgroup=%s\tlabel=%s" % (r["sprint"], r["group"], r["label"]))
 
 
 def cmd_lookup(args):
@@ -1247,9 +1276,9 @@ def main():
     c.add_argument("--no-notes", action="store_true")
     c.add_argument("--json", action="store_true")
     c.set_defaults(fn=cmd_context)
-    sp = sub.add_parser("sprint", help="open-issue totals for sprints NN..NN+2 at group scope and on project ai (x-total)")
+    sp = sub.add_parser("sprint", help="current sprint from the ledger dates, and open-issue totals for it and the next two (x-total)")
     sp.add_argument("--labels", type=int, metavar="NN", help="instead: label and per-project histogram of the sprint's open issues (every page)")
-    sp.add_argument("--baseline", type=int, help="required unless --labels")
+    sp.add_argument("--baseline", type=int, help="first sprint to count (default: the current one; required without a ledger)")
     sp.add_argument("--span", type=int, default=3)
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(fn=cmd_sprint)

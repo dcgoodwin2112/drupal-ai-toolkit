@@ -47,7 +47,7 @@ The table describes `$DATA/contributions/` except for the shared toolkit directo
 
 Skill evals (regression suite for the five sprint skills, synthetic sprint fixtures): `evals/README.md`.
 
-Sprint dates: dev sprints are label-only (`<year>SprintNN`, the year the sprint starts in; the numbering runs on: `2026Sprint24` → `2027Sprint25`); no milestones exist. Two weeks, Monday start, but not always: Sprints 19 (2026-09-21 → 2026-10-18) and 24 (2026-12-14 → 2027-01-10) ran four. Check the length in the `AI Inside: Sprint NN` issue of `ai_initiative` before opening the next ledger. Record the window in each ledger header; the header is authoritative. A new sprint starts the day after the previous header's end. `contrib.py` and `runlog.py` count 14-day sprints from the newest header, and fall back to `SPRINT1_START` (2026-01-12) only when no header precedes the date.
+Sprint dates: dev sprints are label-only (`<year>SprintNN`, the year the sprint starts in; the numbering runs on: `2026Sprint24` → `2027Sprint25`); no milestones exist. Two weeks, Monday start, but not always: Sprints 19 (2026-09-21 → 2026-10-18) and 24 (2026-12-14 → 2027-01-10) ran four. Check the length in the `AI Inside: Sprint NN` issue of `ai_initiative` before opening the next ledger. Record the window in each ledger header; the header is authoritative, and the radar takes the current sprint from it. A new sprint starts the day after the previous header's end. `contrib.py` and `runlog.py` count 14-day sprints from the newest header, and fall back to `SPRINT1_START` (2026-01-12) only when no header precedes the date.
 
 Dates everywhere are the **UTC day** of the GitLab event (what the events feed reports); evening US work often lands on the next UTC day.
 

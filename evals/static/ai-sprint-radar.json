@@ -82,9 +82,9 @@
   },
   {
    "id": "S12",
-   "description": "rollover requires activity on the AI project",
+   "description": "the ledger dates decide the current sprint; later tagged sprints are pre-tagging",
    "check": "regex",
-   "pattern": "highest N with .ai. ≥ 1.*active only in other projects is pre-tagging"
+   "pattern": "ledger dates decide, never the issue counts[\\s\\S]*already has issues is pre-tagging, never the current sprint"
   },
   {
    "id": "S13",

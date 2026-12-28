@@ -23,7 +23,16 @@ Plan the scan before opening a shell. Read the local profile, ledger and query r
 
 ### 1. Detect the current sprint
 
-Baseline NN = the number in the newest `$DATA/SPRINT-*-TODO.md` filename (step 0); no file → glab labels search on project ai (auth required — labels endpoints are unreliable anonymously) or ask the user. One call: `scripts/contrib/sprint.sh --baseline <NN>` prints `sprint <N> group=<total> ai=<total> label=<label>` for NN, NN+1, NN+2 (queries.md §1; anonymous `x-total` probes, `--span` for more). Use the printed label as `<label>` everywhere below: the year changes, the numbering runs on (`2026Sprint24` → `2027Sprint25`). Current sprint = the highest N with `ai` ≥ 1 (active **on project ai**). A higher label active only in other projects is pre-tagging, not a rollover: keep the lower NN and flag "rollover imminent (<count> issues already tagged)" in the report and TODO Notes. No active sprint label at all → run with the `AI Initiative Sprint` label instead, mark the report "sprint undetermined", and skip step 8's rollover. Never treat `AI Initiative Sprint` alone as "current sprint" otherwise — it is sprint-agnostic and carries stale items.
+One call: `scripts/contrib/sprint.sh` prints `current <N> label=<label> start=<date> end=<date> basis=<basis>`, then `sprint <N> group=<open issues> label=<label>` for that sprint and the next two (queries.md §1). It exits asking for `--baseline <NN>` when there is no ledger: pass the number of the newest `$DATA/SPRINT-*-TODO.md`, or ask the user if there is none. Use the printed label as `<label>` everywhere below: the year changes, the numbering runs on (`2026Sprint24` → `2027Sprint25`).
+
+The current sprint is the one on the `current` line. The ledger dates decide, never the issue counts, and `basis` says how sure that is:
+
+- `ledger`: today is inside the ledger's dates. Use it.
+- `counted`: the last ledger has ended and the script assumed two-week sprints. Sprints can run longer, so read the closing and the counted sprint's planning issues (queries.md §1) in one call. If the closing sprint is still running, keep it and tell the user its ledger header needs the later end date. If neither issue settles it, use the counted sprint and mark the report "sprint dates unconfirmed".
+- `labels`: no ledger; this is the sprint with the most open issues. Mark the report "sprint undetermined".
+- `none`: no sprint label has open issues. Run with the `AI Initiative Sprint` label instead, mark the report "sprint undetermined", and skip step 8's rollover.
+
+A later sprint that already has issues is pre-tagging, never the current sprint. Report it as "Sprint <N>: <count> issues tagged ahead"; within 7 days of the current sprint's end write "rollover imminent (<count> issues already tagged)" in the report and TODO Notes. A current sprint with `group=0` means the label is wrong: check it before scanning. Never treat `AI Initiative Sprint` alone as "current sprint" otherwise — it is sprint-agnostic and carries stale items.
 
 ### 1b. Sprint priorities
 

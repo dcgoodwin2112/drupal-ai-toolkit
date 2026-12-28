@@ -193,7 +193,34 @@ class SprintLabelTests(unittest.TestCase):
             rows = contrib.sprint_totals(24, 2)
             contrib.sprint_labels(25)
         self.assertEqual([r["label"] for r in rows], ["2026Sprint24", "2027Sprint25"])
-        self.assertEqual(seen, ["2026Sprint24"] * 2 + ["2027Sprint25"] * 3)
+        self.assertEqual(seen, ["2026Sprint24"] + ["2027Sprint25"] * 2)
+
+    def _current(self, headers, today, counts=None):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, header in headers.items():
+                (Path(tmp) / name).write_text(header + "\n")
+            with patch.object(contrib, "CONTRIB", Path(tmp)), patch.object(contrib, "TODAY", today):
+                return contrib.current_sprint(counts)
+
+    def test_current_sprint_is_the_ledger_covering_today(self):
+        ledgers = {"2026-sprint-23.md": "# 2026Sprint23 — 2026-11-30 → 2026-12-13", "2026-sprint-24.md": "# 2026Sprint24 — 2026-12-14 → 2027-01-10"}
+        want = {"sprint": 24, "label": "2026Sprint24", "start": "2026-12-14", "end": "2027-01-10", "basis": "ledger"}
+        for today in ("2026-12-14", "2026-12-28", "2027-01-10"):
+            self.assertEqual(self._current(ledgers, today, {24: 203, 25: 900}), want)  # tags never outvote the dates
+        self.assertEqual(self._current(ledgers, "2026-12-13")["sprint"], 23)
+
+    def test_current_sprint_after_the_last_ledger_is_counted(self):
+        s24 = {"2026-sprint-24.md": "# 2026Sprint24 — 2026-12-14 → 2027-01-10"}
+        self.assertEqual(self._current(s24, "2027-01-11"), {"sprint": 25, "label": "2027Sprint25", "start": "2027-01-11", "end": "2027-01-24", "basis": "counted"})
+        self.assertEqual(self._current(s24, "2027-01-25")["sprint"], 26)
+
+    def test_current_sprint_without_ledgers_uses_the_most_tagged(self):
+        got = self._current({}, "2026-12-28", {24: 203, 25: 37, 26: 3})
+        self.assertEqual((got["sprint"], got["basis"], got["start"]), (24, "labels", None))
+        self.assertIsNone(self._current({}, "2026-12-28", {24: 0, 25: 0}))
+        self.assertIsNone(self._current({}, "2026-12-28"))
+        self.assertIsNone(self._current({}, "2026-12-28", {24: "missing:500"}))
 
     def test_membership_ignores_the_year(self):
         for label in ("2026Sprint24", "2027Sprint25"):
@@ -551,13 +578,13 @@ class ContextTests(unittest.TestCase):
 
     def test_sprint_totals_from_x_total(self):
         def fake_get(path, params=None, headers_out=None, auth=False):
-            n = int(params["labels"][-2:]); headers_out.update({"x-total": {17: "127", 18: "21", 19: "0"}[n] if "groups" in path else {17: "26", 18: "0", 19: "0"}[n]})
+            n = int(params["labels"][-2:]); headers_out.update({"x-total": {17: "127", 18: "21", 19: "0"}[n]})
             return []
         orig = contrib._get; contrib._get = fake_get
         try: rows = contrib.sprint_totals(17)
         finally: contrib._get = orig
-        self.assertEqual(rows, [{"sprint": 17, "label": "2026Sprint17", "group": 127, "ai": 26}, {"sprint": 18, "label": "2026Sprint18", "group": 21, "ai": 0},
-                                {"sprint": 19, "label": "2026Sprint19", "group": 0, "ai": 0}])
+        self.assertEqual(rows, [{"sprint": 17, "label": "2026Sprint17", "group": 127}, {"sprint": 18, "label": "2026Sprint18", "group": 21},
+                                {"sprint": 19, "label": "2026Sprint19", "group": 0}])
 
 
 class FixtureIntegrationTests(unittest.TestCase):
@@ -606,11 +633,22 @@ class FixtureIntegrationTests(unittest.TestCase):
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()
 
     def test_sprint_against_radar_recordings(self):
+        import os, shutil, tempfile
         proc, port, log = self._serve("sprint17-radar")
+        totals = ["sprint\t17\tgroup=7\tlabel=2026Sprint17", "sprint\t18\tgroup=1\tlabel=2026Sprint18", "sprint\t19\tgroup=0\tlabel=2026Sprint19"]
         try:
-            r = self._run(port, "sprint", "--baseline", "17")
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout.splitlines(), ["sprint\t17\tgroup=7\tai=3\tlabel=2026Sprint17", "sprint\t18\tgroup=1\tai=0\tlabel=2026Sprint18", "sprint\t19\tgroup=0\tai=0\tlabel=2026Sprint19"])
+            with tempfile.TemporaryDirectory() as tmp:
+                data = Path(tmp).resolve() / "data"
+                shutil.copytree(self.ROOT / "evals/fixtures/sprint17-radar/workspace", data)
+                with patch.dict(os.environ, CONTRIB_DATA_DIR=str(data), CONTRIB_TODAY="2026-09-03"):
+                    r = self._run(port, "sprint")
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(r.stdout.splitlines(), ["current\t17\tlabel=2026Sprint17\tstart=2026-08-24\tend=2026-09-06\tbasis=ledger"] + totals)
+                    for f in (data / "contributions").glob("*-sprint-*.md"):
+                        f.unlink()
+                    self.assertIn("--baseline", self._run(port, "sprint").stderr)
+                    r = self._run(port, "sprint", "--baseline", "17")
+                    self.assertEqual(r.stdout.splitlines(), ["current\t17\tlabel=2026Sprint17\tstart=?\tend=?\tbasis=labels"] + totals)
             self.assertEqual({e["status"] for e in self._log(log)}, {200})
         finally:
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()
