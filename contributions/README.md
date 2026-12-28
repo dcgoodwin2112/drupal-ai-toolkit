@@ -323,3 +323,21 @@ Out-of-scope activity is listed by `harvest.sh` as skipped and never logged. Pro
 - Note bodies: need `glab` auth (anonymous returns 401). With auth, `harvest` flags an extra note on an already-logged day (drupalbot `/do:` commands excluded); without it, a logged item-day counts as fully logged.
 - Tooling: `python3` ≥ 3.11, `curl`-free (urllib), `glab` optional. Tests: `python3 scripts/contrib/test_contrib.py`.
 - drupal.org issue credit is not queryable mid-migration — the `credit:` checkbox is manual (drupalbot's "Attribute your contribution" link on each issue).
+
+### Recovering an interrupted refresh
+
+On macOS, starting `glab` with `fork()` after a network request can crash the
+Python child before `glab` starts. The helpers use spawn-compatible arguments
+and keep inherited file descriptors out of `glab`. No proxy changes are needed.
+If a `glab` child dies by signal or times out, the command stops rather than
+retrying for every issue. Earlier ledgers may already have been refreshed.
+Check `glab auth status --hostname git.drupalcode.org`, then rerun for the
+affected ledger from the toolkit, for example:
+
+```bash
+scripts/contrib/refresh.sh contributions/2026-sprint-24.md
+```
+
+The path is relative to the configured records root. Without a ledger argument,
+refresh processes every sprint. Both forms also regenerate the pre-initiative
+MR list and history.

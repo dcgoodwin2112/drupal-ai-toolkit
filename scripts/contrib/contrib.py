@@ -9,12 +9,15 @@ Python >= 3.11, stdlib only. Anonymous API for events/issues/MRs; `glab` (if aut
 Dates are the UTC day of the GitLab event.
 """
 import argparse
+from contextlib import ExitStack
 import datetime as dt
+import errno
 import fnmatch
 from functools import cache
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -51,15 +54,49 @@ def _retry_after(headers):
     return min(secs, TIMEOUT)
 
 
+def _run_glab(*args):
+    """Stop the command on a crashed or hung child, not just the current item."""
+    executable = shutil.which("glab")
+    if not executable:
+        raise FileNotFoundError("glab not found on PATH")
+    darwin = sys.platform == "darwin"
+    with ExitStack() as restore:
+        if darwin:
+            # After urllib uses macOS networking, fork can crash before exec.
+            # An absolute path and close_fds=False let CPython use posix_spawn.
+            # Protect descriptors inherited from the caller (e.g. hook pipes).
+            for name in os.listdir("/dev/fd"):
+                fd = int(name)
+                if fd <= 2:
+                    continue
+                try:
+                    if os.get_inheritable(fd):
+                        os.set_inheritable(fd, False)
+                        restore.callback(os.set_inheritable, fd, True)
+                except OSError as exc:
+                    if exc.errno != errno.EBADF:  # listdir's own fd is already closed.
+                        raise
+        try:
+            result = subprocess.run(
+                [os.path.abspath(executable), *args], capture_output=True, text=True,
+                env=dict(os.environ, GITLAB_HOST=HOST), stdin=subprocess.DEVNULL,
+                close_fds=not darwin, timeout=TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            sys.exit(f"glab {args[0]} timed out after {TIMEOUT}s; stopping")
+    if result.returncode < 0:
+        sys.exit(f"glab {args[0]} subprocess terminated by signal {-result.returncode}; stopping")
+    return result
+
+
 def _get(path, params=None, headers_out=None, auth=False):
     url = API + "/" + path
     if params:
         url += ("&" if "?" in path else "?") + urllib.parse.urlencode(params)
     if auth and not NO_GLAB:
-        out = subprocess.run(["glab", "api", url[len(API) + 1:]], capture_output=True, text=True,
-                             env=dict(os.environ, GITLAB_HOST=HOST))
+        out = _run_glab("api", url[len(API) + 1:])
         if out.returncode != 0:
-            raise RuntimeError("glab api failed: " + out.stderr.strip()[:200])
+            raise RuntimeError(f"glab api failed (exit {out.returncode}): {out.stderr.strip()[:200]}")
         return json.loads(out.stdout)
     for attempt in range(2):
         req = urllib.request.Request(url, headers={"User-Agent": "contrib.py"})
@@ -90,7 +127,7 @@ def glab_ok():
     if NO_GLAB:
         return False
     try:
-        return subprocess.run(["glab", "auth", "status", "--hostname", HOST], capture_output=True).returncode == 0
+        return _run_glab("auth", "status", "--hostname", HOST).returncode == 0
     except FileNotFoundError:
         return False
 
