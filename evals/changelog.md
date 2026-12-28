@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Current sprint from the ledger dates
+
+- The radar took the highest sprint with open issues in project `ai` as current.
+  On 2026-12-28 it had none for Sprints 23 to 26, so the active sprint looked
+  undetermined.
+- `sprint.sh` now takes the sprint from the ledger dates and prints how sure it
+  is. Issue counts only decide without a ledger. New case `know-dates-decide`.
+
 ## Sprint labels across years
 
 - Sprint numbers run on when the label year changes (`2026Sprint24`, then

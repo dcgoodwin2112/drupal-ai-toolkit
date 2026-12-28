@@ -6,7 +6,13 @@ Use the curl forms anonymously when `CONTRIB_GLAB=0` or unauthenticated. Otherwi
 
 ## §1 Detect the sprint
 
-Use the latest `SPRINT-*-TODO.md` filename for NN. Choose the highest label active on project `ai`. A higher group-only label signals pre-tagging. `scripts/contrib/sprint.sh --baseline <NN>` returns open group and AI project totals and the label (`<label>` below, e.g. `2027Sprint25`) for NN through NN+2. For retro counts use `scripts/contrib/sprint.sh --labels <NN>`. Without a baseline use authenticated `glab api 'projects/project%2Fai/labels?search=Sprint&per_page=100' | jq -r '.[].name'` or ask. Anonymous labels endpoints can return non-arrays.
+`scripts/contrib/sprint.sh` prints the current sprint from the ledger dates, then the open issues and the label (`<label>` below, e.g. `2027Sprint25`) for it and the next two. SKILL.md step 1 explains `basis`. For retro counts use `scripts/contrib/sprint.sh --labels <NN>`.
+
+Only for `basis=counted`, read the planning issues of the closing and the counted sprint. They give the length and the review date. No row means the sprint has not been planned yet.
+
+```bash
+curl -s "<API>/projects/project%2Fai_initiative/issues?labels=<closing label>&search=AI%20Inside&in=title&state=all" | jq -r '.[] | [.iid,.title,.created_at,.description[0:600]] | @tsv'; curl -s "<API>/projects/project%2Fai_initiative/issues?labels=<label>&search=AI%20Inside&in=title&state=all" | jq -r '.[] | [.iid,.title,.created_at,.description[0:600]] | @tsv'
+```
 
 ## §1b Priorities
 
