@@ -217,10 +217,11 @@ def sprint_dir(day, root=ROOT):
         start, end = dt.date.fromisoformat(m.group(3)), dt.date.fromisoformat(m.group(4))
         if start <= day <= end:
             return f.stem
-        if end < day and int(m.group(1)) == day.year:
+        if end < day:
             last = (int(m.group(2)), end)
     if last:
-        return "%d-sprint-%02d" % (day.year, last[0] + ((day - last[1]).days - 1) // 14 + 1)
+        n = ((day - last[1]).days - 1) // 14
+        return "%d-sprint-%02d" % ((last[1] + dt.timedelta(days=1 + 14 * n)).year, last[0] + n + 1)
     if day.year != SPRINT1_START.year or day < SPRINT1_START:
         return "unknown-sprint"
     return "%d-sprint-%02d" % (day.year, (day - SPRINT1_START).days // 14 + 1)

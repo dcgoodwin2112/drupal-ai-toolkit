@@ -6,7 +6,7 @@ Use the curl forms anonymously when `CONTRIB_GLAB=0` or unauthenticated. Otherwi
 
 ## §1 Detect the sprint
 
-Use the latest `SPRINT-*-TODO.md` filename for NN. Choose the highest label active on project `ai`. A higher group-only label signals pre-tagging. `scripts/contrib/sprint.sh --baseline <NN>` returns open group and AI project totals for NN through NN+2. For retro counts use `scripts/contrib/sprint.sh --labels <NN>`. Without a baseline use authenticated `glab api 'projects/project%2Fai/labels?search=2026Sprint&per_page=50' | jq -r '.[].name'` or ask. Anonymous labels endpoints can return non-arrays.
+Use the latest `SPRINT-*-TODO.md` filename for NN. Choose the highest label active on project `ai`. A higher group-only label signals pre-tagging. `scripts/contrib/sprint.sh --baseline <NN>` returns open group and AI project totals and the label (`<label>` below, e.g. `2027Sprint25`) for NN through NN+2. For retro counts use `scripts/contrib/sprint.sh --labels <NN>`. Without a baseline use authenticated `glab api 'projects/project%2Fai/labels?search=Sprint&per_page=100' | jq -r '.[].name'` or ask. Anonymous labels endpoints can return non-arrays.
 
 ## §1b Priorities
 
@@ -27,7 +27,7 @@ curl -s "<API>/groups/project/merge_requests?state=opened&author_username=<user>
 ## §3 All sprint issues and one MR lookup
 
 ```bash
-curl -s "<API>/groups/project/issues?state=opened&labels=2026Sprint<NN>&per_page=100&page=1" | jq -r '.[] | [.references.full,([.assignees[].username]|join(";")),(.labels|map(select(startswith("state::") or startswith("ai::")))|join(",")),.updated_at,.title] | @tsv'
+curl -s "<API>/groups/project/issues?state=opened&labels=<label>&per_page=100&page=1" | jq -r '.[] | [.references.full,([.assignees[].username]|join(";")),(.labels|map(select(startswith("state::") or startswith("ai::")))|join(",")),.updated_at,.title] | @tsv'
 scripts/contrib/lookup.sh ai#<iid> ai_agents#<iid> mcp_server!<iid>
 ```
 
@@ -46,5 +46,5 @@ Apply step 4 locally. Exclude current-sprint issues, even when carried over.
 
 - Labels belong to issues. Use `state::needsReview` then the lookup's `related_merge_requests` join. Check project and issue before treating cross-references as owned work.
 - State labels lag. Never put `rtbc` or `needsReview` in pickups. Exclude `fixed`, `postponed` and `closed` from pickups and watch lists. `blocked` and `inProgress` are someone's work. `readyForWork` is a pickup signal.
-- Use `2026SprintNN` for membership. `AI Initiative Sprint` is event-wide. `ai::inside` denotes Drupal features, `ai::outside` external agents and `ai::internal` initiative tools. Preserve `Quick Win` and `Novice Issues` when evaluating effort.
+- Use `<label>` for membership. The year is the one the sprint starts in, and the numbering never restarts. `AI Initiative Sprint` is event-wide. `ai::inside` denotes Drupal features, `ai::outside` external agents and `ai::internal` initiative tools. Preserve `Quick Win` and `Novice Issues` when evaluating effort.
 - Older drupal.org issue links return 404. Link issues as `https://git.drupalcode.org/project/<name>/-/issues/<iid>`.

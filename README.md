@@ -56,7 +56,7 @@ The toolkit and offline evals work without a private checkout. For your own ledg
 
 ## The sprint cycle
 
-Sprints are two weeks, label-scoped (`2026SprintNN`) across the whole drupalcode group. Each skill reads what the previous one left and writes one artifact:
+Sprints are two weeks, label-scoped (`<year>SprintNN`) across the whole drupalcode group. Each skill reads what the previous one left and writes one artifact:
 
 | Step | Skill | Reads | Writes |
 |---|---|---|---|

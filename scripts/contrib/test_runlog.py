@@ -210,6 +210,10 @@ class RecordTests(unittest.TestCase):
             self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 1), root), "2026-sprint-20")
             self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 2), root), "2026-sprint-21")
             self.assertEqual(runlog.sprint_dir(dt.date(2026, 11, 16), root), "2026-sprint-22")
+            (root / "contributions" / "2026-sprint-24.md").write_text("# 2026Sprint24 — 2026-12-14 → 2027-01-10\n")
+            self.assertEqual(runlog.sprint_dir(dt.date(2027, 1, 5), root), "2026-sprint-24")
+            self.assertEqual(runlog.sprint_dir(dt.date(2027, 1, 11), root), "2027-sprint-25")
+            self.assertEqual(runlog.sprint_dir(dt.date(2027, 1, 25), root), "2027-sprint-26")
 
     def test_encoding_matches_claude_project_dir(self):
         self.assertEqual(runlog.encode_path("/Users/sample/Sites/toolkit"), "-Users-sample-Sites-toolkit")

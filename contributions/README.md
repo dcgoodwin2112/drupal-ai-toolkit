@@ -37,7 +37,7 @@ The table describes `$DATA/contributions/` except for the shared toolkit directo
 
 | File | Owner | Purpose |
 |---|---|---|
-| `2026-sprint-NN.md` | agent + human (generated blocks: script) | one ledger per sprint; every item worked on in that sprint, with dated activity |
+| `<year>-sprint-NN.md` | agent + human (generated blocks: script) | one ledger per sprint; every item worked on in that sprint, with dated activity |
 | `pre-initiative.md` | agent + human | contributions to ecosystem projects before joining the initiative (Aug 2026); facts only, no hours |
 | `history.md` | `scripts/contrib/refresh.sh` | GENERATED aggregates: domains, projects, roles, hours, maintainers — never edit |
 | `issues/<iid>/` | human | working docs per issue (the folder was named `reviews/` until 2026-12-01; archived plans, research notes and captured evidence keep that name) — review (plan, claim ledger, manual-test report) and/or build (IMPL-PLAN, MR-TEXT), drafts, posted texts, scripts, [`findings.json`](reference/findings.md), and [sanitized evidence summaries](reference/evidence.md) only. Raw captures stay in ignored `evidence/local/` |
@@ -47,7 +47,7 @@ The table describes `$DATA/contributions/` except for the shared toolkit directo
 
 Skill evals (regression suite for the five sprint skills, synthetic sprint fixtures): `evals/README.md`.
 
-Sprint dates: dev sprints are label-only (`2026SprintNN`); no milestones exist. Two weeks, Monday start, but not always: Sprint 19 ran four weeks (2026-09-21 → 2026-10-18). Record the window in each ledger header; the header is authoritative. A new sprint starts the day after the previous header's end. `contrib.py` and `runlog.py` count 14-day sprints from the newest header, and fall back to `SPRINT1_START` (2026-01-12) only when no header precedes the date.
+Sprint dates: dev sprints are label-only (`<year>SprintNN`, the year the sprint starts in; the numbering runs on: `2026Sprint24` → `2027Sprint25`); no milestones exist. Two weeks, Monday start, but not always: Sprints 19 (2026-09-21 → 2026-10-18) and 24 (2026-12-14 → 2027-01-10) ran four. Check the length in the `AI Inside: Sprint NN` issue of `ai_initiative` before opening the next ledger. Record the window in each ledger header; the header is authoritative. A new sprint starts the day after the previous header's end. `contrib.py` and `runlog.py` count 14-day sprints from the newest header, and fall back to `SPRINT1_START` (2026-01-12) only when no header precedes the date.
 
 Dates everywhere are the **UTC day** of the GitLab event (what the events feed reports); evening US work often lands on the next UTC day.
 
@@ -102,7 +102,7 @@ Only hours on items labelled for the current sprint or an earlier one are added 
 
 | Track | When | Weekly column | Reported |
 |---|---|---|---|
-| `sprint` | the issue carries a `2026SprintNN` label with NN ≤ this ledger's sprint (carry-overs count) | Sprint h | yes |
+| `sprint` | the issue carries a `<year>SprintNN` label with NN ≤ this ledger's sprint (carry-overs count) | Sprint h | yes |
 | `initiative` | ecosystem work with no such label: an unlabelled issue, a later sprint's label only, a review someone asked for in Slack | Off-sprint h | no |
 | `other` | our own projects outside the initiative (below) | Other h | no |
 
@@ -140,7 +140,7 @@ An event is in scope when either holds:
 
 1. Project is in the ecosystem allowlist: `ai`, `ai_*`, `mcp_server`, `mcp_server_*`, `tool`, `tool_belt`, `agent_access`, `canvas`, `one_line_installer`, `ai_initiative`, `ai_best_practices`.
    Own projects extend this list and are harvested and logged as track `other` (see Tracks).
-2. The issue carries a `2026Sprint*` or `ai::*` label.
+2. The issue carries a `<year>SprintNN` or `ai::*` label.
 
 Out-of-scope activity is listed by `harvest.sh` as skipped and never logged. Projects that match rule 2 but not rule 1 are proposed for the allowlist at retro.
 
