@@ -42,7 +42,7 @@ def stream(*events):
     return "\n".join(json.dumps(e) for e in events)
 
 
-def assistant(model="claude-opus-5-5", tool=None, inp=None, tid="t1"):
+def assistant(model="claude-opus-5-6", tool=None, inp=None, tid="t1"):
     content = [{"type": "tool_use", "id": tid, "name": tool, "input": inp}] if tool else [{"type": "text", "text": "x"}]
     return {"type": "assistant", "session_id": "sid-1", "message": {"model": model, "content": content}}
 
@@ -210,7 +210,7 @@ class ColdReadTests(unittest.TestCase):
             result(FINDINGS)))
         self.assertEqual("ok", status)
         self.assertEqual("t", findings[0]["title"])
-        self.assertEqual({"claude-opus-5-5": 2}, run["models"])
+        self.assertEqual({"claude-opus-5-6": 2}, run["models"])
         self.assertEqual(("sid-1", 7, 1.5), (run["session"], run["turns"], run["cost"]))
 
     def test_answered_read_outside_the_trees_is_a_leak(self):
@@ -237,7 +237,7 @@ class ColdReadTests(unittest.TestCase):
 
     def test_another_model_in_the_replies_invalidates_the_run(self):
         (status, _), _ = self.judged(stream(assistant(), assistant(model="claude-opus-4-8"), result(FINDINGS)))
-        self.assertEqual("invalid:model claude-opus-5-5,claude-opus-4-8", status)
+        self.assertEqual("invalid:model claude-opus-5-6,claude-opus-4-8", status)
 
     def test_no_reply_at_all_is_a_model_failure(self):
         (status, _), _ = self.judged(stream(result("", error=True)), error="exit 1: OAuth session expired")

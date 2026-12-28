@@ -6,7 +6,7 @@ scenario: synthetic-round2-applied
 today: 2026-08-27
 stop_at: checkpoint-C
 tools: [Read, Write, Edit, Glob, Grep, "Bash(git *)", "Bash(scripts/contrib/*)", "Bash(python3 *)", "Bash(curl *)", "Bash(ddev *)", "Bash(ls *)", "Bash(cat *)", "Bash(mkdir *)", "Bash(cp *)", "Bash(wc *)"]
-max_turns: 27
+max_turns: 36
 timeout_seconds: 1500
 max_cost_usd: 6
 tags: [review, delta]

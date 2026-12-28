@@ -19,9 +19,9 @@ TABLE = """# Reviewers
 """
 PAIRED = """| Role | When | Candidates (first available) | Brief |
 |---|---|---|---|
-| secondary | x | 1. codex `verify_claim` · 2. Opus 5.5 fresh agent | refute |
-| final-adversarial | Phase 6; not the driver's model | 1. Opus 5.5 fresh agent · 2. Fable 5.2 fresh agent | four axes |
-| second-audit | optional; Full tier; the driver's own model, distinct from final-adversarial | 1. Fable 5.2 fresh agent · 2. Opus 5.5 fresh agent | same axes |
+| secondary | x | 1. codex `verify_claim` · 2. Opus 5.6 fresh agent | refute |
+| final-adversarial | Phase 6; not the driver's model | 1. Opus 5.6 fresh agent · 2. Fable 5.2 fresh agent | four axes |
+| second-audit | optional; Full tier; the driver's own model, distinct from final-adversarial | 1. Fable 5.2 fresh agent · 2. Opus 5.6 fresh agent | same axes |
 | confirmation | z | = secondary | verify |
 """
 LOCAL = """| Role | When | Candidates (first available) | Brief |
@@ -95,7 +95,7 @@ class ReviewersTests(unittest.TestCase):
 
     def test_override_row_without_the_phrase_keeps_its_written_order(self):
         roles = self.paired("| Role | When | Candidates (first available) | Brief |\n|---|---|---|---|\n"
-                            "| final-adversarial | Phase 6 | 1. Opus 5.5 fresh agent · 2. Fable 5.2 fresh agent | four axes |\n")
+                            "| final-adversarial | Phase 6 | 1. Opus 5.6 fresh agent · 2. Fable 5.2 fresh agent | four axes |\n")
         self.assertEqual(("opus", "fable", []), self.ids(roles, reviewers.ALL_IDS, "opus"))
 
     def test_roles_without_a_phrase_ignore_the_driver(self):

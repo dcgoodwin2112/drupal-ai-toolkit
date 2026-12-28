@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cold read of one merge request: Opus 5.5 reads an isolated export of the MR head and returns candidates.
+"""Cold read of one merge request: Opus 5.6 reads an isolated export of the MR head and returns candidates.
 
   coldread.py run --module-path DIR --base SHA --head SHA --title 'MR title' --out DIR [--name NAME] [--suffix] [--keep-log]
   coldread.py canary        prove the isolation with one small Haiku run
@@ -32,7 +32,7 @@ import evidence
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BRIEF = HERE / "coldread-brief.md"
-MODEL, CANARY_MODEL = "claude-opus-5-5", "claude-haiku-5-5"
+MODEL, CANARY_MODEL = "claude-opus-5-6", "claude-haiku-5-5"
 TOOLS = "Read,Glob,Grep"
 TIMEOUT, BUDGET_USD = 2700, 12
 STALE_SECONDS = 7200
