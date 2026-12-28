@@ -7,9 +7,9 @@ from pathlib import Path
 TOOLKIT = Path(__file__).resolve().parents[2]
 
 
-def resolve(toolkit=TOOLKIT):
+def resolve(toolkit=TOOLKIT, *, use_env=True):
     pointer = toolkit / ".contrib-data-dir"
-    setting = os.environ.get("CONTRIB_DATA_DIR")
+    setting = os.environ.get("CONTRIB_DATA_DIR") if use_env else None
     if setting is None and (pointer.exists() or pointer.is_symlink()):
         if pointer.is_symlink() or not pointer.is_file():
             raise SystemExit("Expected a regular .contrib-data-dir file")
@@ -31,6 +31,16 @@ def resolve(toolkit=TOOLKIT):
     for name in ("contributions", "profile", ".cache", "contributions/issues", "contributions/runs"):
         if (root / name).is_symlink():
             raise SystemExit("Refusing a linked records directory: " + name)
+    return root
+
+
+def tracking_root(toolkit=TOOLKIT):
+    """A fresh hook process must see the same external records without shell overrides."""
+    root = resolve(toolkit, use_env=False)
+    if root.is_relative_to(toolkit):
+        raise SystemExit("Tracking requires .contrib-data-dir pointing to a separate private records workspace.")
+    if root != resolve(toolkit):
+        raise SystemExit("CONTRIB_DATA_DIR and .contrib-data-dir disagree; tracking disabled.")
     return root
 
 

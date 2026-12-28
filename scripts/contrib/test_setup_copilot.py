@@ -67,17 +67,40 @@ class SetupTest(unittest.TestCase):
                 for i, (event, fields) in enumerate([
                     ("userPromptSubmitted", {"prompt": "/ai-contrib-plan private-text"}),
                     ("postToolUse", {"toolName": "view", "toolArgs": "private-text"}),
+                    ("postToolUseFailure", {"toolName": "bash", "toolArgs": {}, "error": "private-error"}),
                     ("agentStop", {}),
                 ]):
                     payload = dict(fields, sessionId="private-session", timestamp=1770000000000 + i)
                     subprocess.run(["bash", "-c", hooks[event][0]["bash"]], input=json.dumps(payload),
-                                   cwd=workspace, env=self.env, text=True, check=True)
+                                   cwd=workspace / hooks[event][0]["cwd"], env=self.env, text=True, check=True)
                 record, = runs.glob("*/*.json")
                 self.assertNotIn("private-", record.read_text())
                 self.assertEqual(json.loads(record.read_text())["skill"], "ai-contrib-plan")
+                self.assertEqual(json.loads(record.read_text())["tool_calls"], {"view": 1, "bash": 1})
         roles = reviewers.load(self.root)
         self.assertFalse(reviewers.resolve(roles, {"client"})[1])
         self.assertIn("final-adversarial", reviewers.resolve(roles, set())[1])
+
+    def test_tracking_requires_consistent_persistent_location(self):
+        self.env["CONTRIB_DATA_DIR"] = "../private"
+        self.assertIn(".contrib-data-dir", self.setup_cli("--tracking", success=False).stderr)
+        (self.root / ".contrib-data-dir").write_text("../private")
+        self.env["CONTRIB_DATA_DIR"] = "../other"
+        (self.parent / "other/contributions").mkdir(parents=True)
+        self.assertIn("disagree", self.setup_cli("--tracking", success=False).stderr)
+        self.assertFalse((self.root / ".github/hooks").exists())
+
+    def test_hook_warns_without_blocking_or_disclosing_input(self):
+        for directory in ("../missing", "../private"):
+            with self.subTest(directory=directory):
+                (self.root / ".contrib-data-dir").write_text(directory)
+                result = subprocess.run([sys.executable, "-B", "scripts/contrib/copilot_runlog.py", "prompt"],
+                                        cwd=self.root, env=self.env, input="private-input", capture_output=True,
+                                        text=True, check=True)
+                self.assertEqual(len(result.stderr.splitlines()), 1)
+                self.assertIn("Copilot activity skipped:", result.stderr)
+                self.assertNotIn("private-input", result.stderr)
+                self.assertFalse((self.records / "runs").exists())
 
     def test_defaults_and_conflicts(self):
         agents = self.parent / "AGENTS.md"

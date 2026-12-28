@@ -7,15 +7,17 @@ import os
 import re
 import sys
 
-import runlog as log
+import data_dir
 
-SKILLS = log.REPORT_SKILLS
 TOOLS = {"bash", "view", "rg", "glob", "apply_patch", "task", "ask_user", "skill"}
 
 
-def handle(kind, event, out=log.OUT, root=log.ROOT):
+def handle(kind, event, out, root):
     if event.get("agentId") or os.environ.get("EVAL_DDEV_DIR"):
         return
+    # Import inside the hook boundary: runlog resolves the records directory on import.
+    import runlog as log
+
     session = event["sessionId"]
     if not session:
         raise ValueError("Missing Copilot session ID")
@@ -30,12 +32,12 @@ def handle(kind, event, out=log.OUT, root=log.ROOT):
     if kind == "prompt":
         match = re.match(r"^\s*/([a-z-]+)(?:\s|$)", event["prompt"])
         skill = match[1] if match else None
-    elif name == "skill" and (event.get("toolResult") or {}).get("resultType") != "failure":
+    elif kind == "tool" and name == "skill" and (event.get("toolResult") or {}).get("resultType") != "failure":
         args = event["toolArgs"]
         if isinstance(args, str):
             args = json.loads(args)
         skill = args.get("skill")
-    if skill not in SKILLS:
+    if skill not in log.REPORT_SKILLS:
         skill = None
     if not skill and not pending.exists():
         return
@@ -56,8 +58,8 @@ def handle(kind, event, out=log.OUT, root=log.ROOT):
                        started=now, turns=1, tool_calls={}, items_touched={}, files_written=[],
                        tokens=None, interruptions=None, model=None, cost_usd_nominal=None,
                        subagents=None, fallbacks=None,
-                       truncated="eof", live=True)
-        if kind == "tool":
+                       truncated="eof")
+        if kind in ("tool", "failure"):
             tool = name if name in TOOLS else "other"
             calls = rec["tool_calls"]
             calls[tool] = calls.get(tool, 0) + 1
@@ -66,13 +68,14 @@ def handle(kind, event, out=log.OUT, root=log.ROOT):
                 items = rec["items_touched"]
                 items[iid] = items.get(iid, 0) + 1
             if log.EVALS_RE.search(args):
-                rec["live"] = False
+                rec["eval_calls"] = rec.get("eval_calls", 0) + 1
         rec["ended"] = max(now, rec.get("ended", now))
         if kind != "stop":
             log.write_atomic(pending, rec)
             return
         if rec["tool_calls"]:
             count = sum(rec["tool_calls"].values())
+            rec["live"] = log.is_live(rec["skill"], rec["items_touched"], rec.pop("eval_calls", 0), count)
             budget = log.declared_budget(rec["skill"])
             rec["budget"] = dict(declared=budget, observed=count,
                                  breach=budget is not None and count > budget)
@@ -82,7 +85,18 @@ def handle(kind, event, out=log.OUT, root=log.ROOT):
         pending.unlink()
 
 
+def main():
+    try:
+        if os.environ.get("EVAL_DDEV_DIR"):
+            return
+        out = data_dir.tracking_root() / "contributions/runs"
+        handle(sys.argv[1], json.load(sys.stdin), out, data_dir.TOOLKIT)
+    except SystemExit as error:
+        print(f"Copilot activity skipped: {error}", file=sys.stderr)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError) as error:
+        # Event data and private paths can appear in exception messages.
+        print(f"Copilot activity skipped: {type(error).__name__}", file=sys.stderr)
+
+
 if __name__ == "__main__":
-    if log.DATA.is_relative_to(log.ROOT):
-        sys.exit("Copilot activity requires a separate private records workspace.")
-    handle(sys.argv[1], json.load(sys.stdin))
+    main()

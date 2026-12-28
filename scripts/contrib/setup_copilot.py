@@ -33,15 +33,15 @@ def targets(toolkit, workspace, tracking, reviewers):
     if reviewers:
         yield toolkit / "REVIEWERS.local.md", (TEMPLATES / "reviewers.md").read_text()
     if tracking:
-        if data_dir.resolve(toolkit).is_relative_to(toolkit):
-            raise SystemExit("Tracking requires a separate private records workspace. See contributions/README.md.")
+        data_dir.tracking_root(toolkit)
         script = "scripts/contrib/copilot_runlog.py"
         if not (toolkit / script).is_file():
             raise SystemExit(f"Missing hook script: {script}")
         command = "python3 -B " + shlex.quote(prefix + script)
         hooks = {
-            event: [{"type": "command", "bash": f"{command} {action}"}]
-            for event, action in (("userPromptSubmitted", "prompt"), ("postToolUse", "tool"), ("agentStop", "stop"))
+            event: [{"type": "command", "cwd": ".", "bash": f"{command} {action}"}]
+            for event, action in (("userPromptSubmitted", "prompt"), ("postToolUse", "tool"),
+                                  ("postToolUseFailure", "failure"), ("agentStop", "stop"))
         }
         yield workspace / ".github/hooks/drupal-activity.json", json.dumps({"version": 1, "hooks": hooks}, indent=2) + "\n"
 

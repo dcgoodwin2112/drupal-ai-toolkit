@@ -609,6 +609,17 @@ def dominant_items(r):
     return sorted(i for i, c in counts.items() if c == top)
 
 
+def client_columns(clients, client=None):
+    if not clients or (len(clients) == 1 and "claude" in clients):
+        return ""
+    if "copilot" not in clients:
+        return "\t" + (client or "client")
+    if client is None:
+        return "\tcount_coverage\tclient"
+    coverage = "lower_bound" if client == "copilot" else "-"
+    return f"\t{coverage}\t{client}"
+
+
 def per_client(recs, render):
     """Keep legacy Claude-only tables intact. Never aggregate unlike client counters."""
     groups = {}
@@ -620,8 +631,9 @@ def per_client(recs, render):
     for client, records in sorted(groups.items()):
         header, *rows = render(records).splitlines()
         if not lines:
-            lines.append(header + "\tclient")
-        lines.extend(row + "\t" + client for row in rows)
+            lines.append(header + client_columns(groups))
+        suffix = client_columns(groups, client)
+        lines.extend(row + suffix for row in rows)
     return "\n".join(lines)
 
 
@@ -716,6 +728,10 @@ def effort_label(r):
 
 def by_model(recs):
     """Runs, turns, tokens and nominal cost per (skill, served model, effort): the driver comparison table."""
+    return per_client(recs, _by_model)
+
+
+def _by_model(recs):
     groups = {}
     for r in recs:
         if r.get("truncated") != "eof":
@@ -784,11 +800,12 @@ def summarize(sprint, out=OUT, root=ROOT, items=False, models=False):
     # a run still writing (typically the retro itself, scanned mid-run) is listed but kept out of the medians
     done = [r for r in recs if r.get("truncated") != "eof"]
     lines.append("records\t%d\tin_progress\t%d\tcompaction_truncated\t%d\tnot_live\t%d\tdir\t%s" % (len(recs), len(recs) - len(done), sum(1 for r in recs if r.get("truncated") == "compaction"), found - len(recs), ", ".join(d.name for d in dirs)))
-    lines.append("run_id\tskill\tstarted\tturns\ttool_calls\tbreach\tinterruptions\ttruncated\tmodel\teffort\tfallbacks")
+    run_clients = {r.get("client", "claude") for r in recs}
+    lines.append("run_id\tskill\tstarted\tturns\ttool_calls\tbreach\tinterruptions\ttruncated\tmodel\teffort\tfallbacks" + client_columns(run_clients))
     for r in sorted(recs, key=lambda r: r.get("started") or ""):
         lines.append("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s" % (r["run_id"], r["skill"], r.get("started"), r["turns"], sum(r["tool_calls"].values()),
                                                                    "yes" if r["budget"]["breach"] else "no", "-" if r["interruptions"] is None else r["interruptions"], r.get("truncated") or "-",
-                                                                   r.get("model") or "-", effort_label(r), "-" if r.get("fallbacks") is None else r["fallbacks"]))
+                                                                   r.get("model") or "-", effort_label(r), "-" if r.get("fallbacks") is None else r["fallbacks"]) + client_columns(run_clients, r.get("client", "claude")))
     clients = sorted({r.get("client", "claude") for r in done} or {"claude"})
     for client in clients:
         ev = eval_medians(root, client)
