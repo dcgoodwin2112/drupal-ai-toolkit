@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Offline tests for contrib.py parsing and rewriting. Run: python3 scripts/contrib/test_contrib.py"""
-import sys
 import json
+import os
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -407,6 +409,60 @@ class LookupTests(unittest.TestCase):
             contrib._get = orig
 
 
+@patch.object(contrib, "NO_GLAB", False)
+class GlabTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "macOS spawn path")
+    def test_spawn_without_inheriting_parent_pipe(self):
+        read_fd, write_fd = os.pipe()
+        self.addCleanup(os.close, read_fd)
+        self.addCleanup(os.close, write_fd)
+        os.set_inheritable(write_fd, True)
+        spawn = os.posix_spawn
+
+        def check_spawn(*args, **kwargs):
+            self.assertFalse(os.get_inheritable(write_fd))
+            return spawn(*args, **kwargs)
+
+        with patch.object(contrib.shutil, "which", return_value="/usr/bin/true"), \
+             patch.object(subprocess, "_fork_exec", side_effect=AssertionError("unsafe fork")), \
+             patch.object(os, "posix_spawn", side_effect=check_spawn) as started:
+            self.assertTrue(contrib.glab_ok())
+            self.assertEqual(contrib._run_glab("api", "test").returncode, 0)
+        self.assertEqual(started.call_count, 2)
+        self.assertTrue(os.get_inheritable(write_fd))
+
+    def test_missing_or_disabled_glab(self):
+        with patch.object(contrib.shutil, "which", return_value=None), patch.object(subprocess, "run") as run:
+            self.assertFalse(contrib.glab_ok())
+            with patch.object(contrib, "NO_GLAB", True), patch.object(contrib.urllib.request, "urlopen") as urlopen:
+                urlopen.return_value.__enter__.return_value.read.return_value = b"[]"
+                self.assertEqual(contrib._get("notes", auth=True), [])
+            run.assert_not_called()
+
+    @patch("shutil.which", return_value="/usr/bin/glab")
+    def test_signal_stops_multi_item_refresh(self, which):
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], -11, "", "")) as run:
+            with self.assertRaisesRegex(SystemExit, "glab api.*signal 11"):
+                contrib.rewrite_ledger(LEDGER, lambda item, old: contrib._get("notes", auth=True))
+            self.assertEqual(run.call_count, 1)
+
+    @patch("shutil.which", return_value="/usr/bin/glab")
+    def test_auth_timeout_is_not_anonymous_mode(self, which):
+        with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("glab", 30)):
+            with self.assertRaisesRegex(SystemExit, "glab auth timed out"):
+                contrib.glab_ok()
+
+    @patch("shutil.which", return_value="/usr/bin/glab")
+    def test_linux_api_error_remains_per_item(self, which):
+        with patch.object(sys, "platform", "linux"), \
+             patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "missing")) as run:
+            with self.assertRaisesRegex(RuntimeError, "exit 1.*missing"):
+                contrib._get("notes", auth=True)
+            self.assertTrue(run.call_args.kwargs["close_fds"])
+            self.assertEqual(run.call_args.kwargs["timeout"], contrib.TIMEOUT)
+            self.assertEqual(run.call_args.kwargs["env"]["GITLAB_HOST"], contrib.HOST)
+
+
 class NotesTargetsTests(unittest.TestCase):
     def test_legacy_pair_and_multi_ref_forms(self):
         self.assertEqual(contrib.notes_targets(["ai", "9100003"]), [("ai", "issue", 9100003)])
@@ -541,18 +597,16 @@ class ContextTests(unittest.TestCase):
 
     def test_notes_page_size_pagination_on_the_glab_branch(self):
         """auth=True goes through `glab api`; pagination must work without response headers."""
-        import subprocess as sp
         seen = []
         full = [{"id": i, "system": False, "author": {"username": "a"}, "created_at": "2026-08-20T10:00:00Z", "body": "n%d" % i} for i in range(100)]
-        def fake_run(cmd, capture_output=True, text=True, env=None):
-            seen.append(cmd[2])
-            page = int(cmd[2].rsplit("page=", 1)[1])
+        def fake_run(command, path):
+            self.assertEqual(command, "api")
+            seen.append(path)
+            page = int(path.rsplit("page=", 1)[1])
             class R: returncode = 0; stderr = ""; stdout = json.dumps(full if page == 1 else [{"id": 100, "system": False, "author": {"username": "a"}, "created_at": "2026-08-20T10:00:00Z", "body": "n100"}])
             return R()
-        orig_run, orig_flag = contrib.subprocess.run, contrib.NO_GLAB
-        contrib.subprocess.run, contrib.NO_GLAB = fake_run, False
-        try: notes = contrib._notes("projects/project%2Fevalmod/merge_requests/1")
-        finally: contrib.subprocess.run, contrib.NO_GLAB = orig_run, orig_flag
+        with patch.object(contrib, "_run_glab", fake_run), patch.object(contrib, "NO_GLAB", False):
+            notes = contrib._notes("projects/project%2Fevalmod/merge_requests/1")
         self.assertEqual(len(notes), 101)
         self.assertEqual(seen, ["projects/project%2Fevalmod/merge_requests/1/notes?per_page=100&sort=asc&page=1", "projects/project%2Fevalmod/merge_requests/1/notes?per_page=100&sort=asc&page=2"])
 
