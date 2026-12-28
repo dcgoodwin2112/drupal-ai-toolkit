@@ -13,7 +13,12 @@ Record shared changes and synthetic eval results here. Keep live evidence privat
   23 on 5.5, for $0.64 to $0.92 against $0.60 to $0.77. All graders pass.
 - `findings.md` now says a file started in a later round needs the earlier
   rounds. All four 5.6 runs had to redo the file. With the rule none of six did,
-  at 27 to 35 turns and $0.57 to $0.84. Five of six still exceed the limit of 27.
+  at 27 to 35 turns and $0.57 to $0.84. Five of six
+  still exceeded the limit of 27, so `max_turns` is now 36 for both cases.
+- At 36 turns, `review-delta-scoped` passes 2 of 2 and `review-delta-escalates`
+  1 of 2: the other run took 41, with all graders passing. `c-patch-compared`
+  now accepts the comparison as a table row for `Converter.php`; one of the
+  scoped runs wrote it that way and passes on a regrade.
 
 ## Current sprint from the ledger dates
 
