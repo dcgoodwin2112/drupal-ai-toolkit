@@ -179,7 +179,7 @@ Required for the site: Docker and DDEV (composer, drush, PHP, and the database r
 
 Optional, by workflow:
 
-- **Skills**: Claude Code or any Agent Skills client; `glab` authenticated for git.drupalcode.org (note bodies and posting), `jq`, `python3` 3.11+, a drupalcode SSH key.
+- **Skills**: Claude Code or any Agent Skills client; `glab` authenticated for git.drupalcode.org (note bodies and posting), `jq`, `python3` 3.11+, a drupalcode SSH key ([sign-in steps](ONBOARDING.md#sign-in-to-drupal-gitlab)).
 - **Reviews**: the reviewer roster in [REVIEWERS.md](REVIEWERS.md) — the codex reviewer MCP for plan and diff review, fresh Claude agents for the adversarial pass; per-machine overrides in `REVIEWERS.local.md`.
 - **Providers**: LM Studio on the host (`scripts/local-ai/start-local-ai.sh --dry-run drupal-ai`, [local-models.md](contributions/reference/local-models.md)), or an Anthropic key through the Key module.
 - **Evals**: `python3` 3.11+; `node`/`npx` for cspell.
