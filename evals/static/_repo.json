@@ -176,6 +176,12 @@
    "description": "review findings format, totals and pending replies",
    "check": "command",
    "run": "python3 scripts/contrib/test_findings.py"
+  },
+  {
+   "id": "R30",
+   "description": "Copilot standalone and parent installs, conflicts and private activity hooks",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_setup_copilot.py"
   }
  ]
 }

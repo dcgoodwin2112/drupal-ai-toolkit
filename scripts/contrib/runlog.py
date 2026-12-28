@@ -31,6 +31,7 @@ DATA = data_dir.resolve()
 OUT = DATA / "contributions" / "runs"
 SKILLS_DIR = ROOT / ".claude" / "skills"
 TRACKED = ("ai-sprint-radar", "ai-contrib-review", "ai-contrib-build", "ai-contrib-log", "ai-sprint-retro")
+REPORT_SKILLS = (*TRACKED, "ai-sprint-hours", "ai-contrib-plan")
 SPRINT1_START = dt.date(2026, 1, 12)  # same anchor as contrib.py; only used before the first ledger header
 MIN_TOOL_CALLS = 3
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -628,6 +629,16 @@ def by_item(recs, items=()):
     return per_client([*recs, *items], _by_item)
 
 
+def observed_sum(records, value):
+    values = [value(r) for r in records]
+    return "-" if None in values else sum(values)
+
+
+def subagent_output(record):
+    agents = record.get("subagents", [])
+    return None if agents is None else sum(int(a["tokens"]["output"]) for a in agents)
+
+
 def _by_item(recs):
     """Agent effort per ledger item. Review and build work comes from the item records (scope `item`: all of the work,
     across user messages); an item with a record from before those held tool calls falls back to its skill runs (scope
@@ -668,7 +679,7 @@ def _by_item(recs):
         return round((b - a).total_seconds() / 3600, 1)
 
     def tok(rs, k):
-        return sum(int((r.get("tokens") or {}).get(k) or 0) for r in rs)
+        return observed_sum(rs, lambda r: (r.get("tokens") or {}).get(k))
 
     def extra(rs):
         models = {}
@@ -676,23 +687,23 @@ def _by_item(recs):
             for m, n in (r.get("models") or {}).items():
                 models[m] = models.get(m, 0) + n
         costs = [r.get("cost_usd_nominal") for r in rs]
-        sub_out = sum(int(a["tokens"]["output"]) for r in rs for a in r.get("subagents") or [])
+        sub_out = observed_sum(rs, subagent_output)
         known = [r for r in rs if "resume_rewrites" in r]
         prompts, again = (total(known, "prompts"), sum(r["resume_rewrites"]["count"] for r in known)) if known else ("-", "-")
-        return "%s\t%d\t%s\t%s\t%d\t%s" % (dominant(models) or "-", sub_out, "-" if any(c is None for c in costs) else "%.2f" % sum(costs),
-                                           prompts, total(rs, "interruptions"), again)
+        return "%s\t%s\t%s\t%s\t%s\t%s" % (dominant(models) or "-", sub_out, "-" if any(c is None for c in costs) else "%.2f" % sum(costs),
+                                           prompts, observed_sum(rs, lambda r: r.get("interruptions")), again)
 
     lines = ["item\truns\tskills\tturns\ttool_calls\ttokens_in\ttokens_out\tcache_read\tspan_h\tfirst\tlast\tmodel\tsubagent_out\tcost_usd\tprompts\tinterruptions\tresume_rewrites\tscope"]
     for iid in sorted(items, key=lambda i: min(r.get("started") or "" for r in items[i])):
         rs = items[iid]
-        lines.append("%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t" % (
+        lines.append("%s\t%d\t%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t" % (
             iid, len(rs), skills(rs), sum(r["turns"] for r in rs),
             sum(sum(r["tool_calls"].values()) for r in rs), tok(rs, "input"), tok(rs, "output"), tok(rs, "cache_read"),
             span_hours(rs), (min(r.get("started") or "" for r in rs) or "")[:16], (max(r.get("ended") or r.get("started") or "" for r in rs) or "")[:16]) + extra(rs) + ("\titem" if iid in whole else "\trun"))
-    for skill in (*TRACKED, "ai-sprint-hours"):
+    for skill in REPORT_SKILLS:
         rs = unattributed.get(skill)
         if rs:
-            lines.append("(unattributed)\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t-\t-\t" % (
+            lines.append("(unattributed)\t%d\t%s\t%d\t%d\t%s\t%s\t%s\t%s\t-\t-\t" % (
                 len(rs), skill, sum(r["turns"] for r in rs), sum(sum(r["tool_calls"].values()) for r in rs),
                 tok(rs, "input"), tok(rs, "output"), tok(rs, "cache_read"), span_hours(rs)) + extra(rs) + "\trun")
     return "\n".join(lines)
@@ -713,11 +724,13 @@ def by_model(recs):
     for (skill, model, effort) in sorted(groups):
         rs = groups[(skill, model, effort)]
         costs = [r.get("cost_usd_nominal") for r in rs]
-        lines.append("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%s" % (
+        lines.append("%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s" % (
             skill, model, effort, len(rs), statistics.median(r["turns"] for r in rs),
-            sum(int(r["tokens"]["output"]) for r in rs), sum(int(r["tokens"]["cache_read"]) for r in rs),
-            sum(len(r.get("subagents") or []) for r in rs), sum(int(a["tokens"]["output"]) for r in rs for a in r.get("subagents") or []),
-            sum(int(r.get("fallbacks") or 0) for r in rs), "-" if any(c is None for c in costs) else "%.2f" % sum(costs)))
+            observed_sum(rs, lambda r: (r.get("tokens") or {}).get("output")),
+            observed_sum(rs, lambda r: (r.get("tokens") or {}).get("cache_read")),
+            observed_sum(rs, lambda r: len(r.get("subagents", [])) if r.get("subagents", []) is not None else None),
+            observed_sum(rs, subagent_output),
+            observed_sum(rs, lambda r: r.get("fallbacks", 0)), "-" if any(c is None for c in costs) else "%.2f" % sum(costs)))
     return "\n".join(lines)
 
 
@@ -774,20 +787,20 @@ def summarize(sprint, out=OUT, root=ROOT, items=False, models=False):
     lines.append("run_id\tskill\tstarted\tturns\ttool_calls\tbreach\tinterruptions\ttruncated\tmodel\teffort\tfallbacks")
     for r in sorted(recs, key=lambda r: r.get("started") or ""):
         lines.append("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s" % (r["run_id"], r["skill"], r.get("started"), r["turns"], sum(r["tool_calls"].values()),
-                                                                   "yes" if r["budget"]["breach"] else "no", r["interruptions"], r.get("truncated") or "-",
-                                                                   r.get("model") or "-", effort_label(r), r.get("fallbacks", "-")))
+                                                                   "yes" if r["budget"]["breach"] else "no", "-" if r["interruptions"] is None else r["interruptions"], r.get("truncated") or "-",
+                                                                   r.get("model") or "-", effort_label(r), "-" if r.get("fallbacks") is None else r["fallbacks"]))
     clients = sorted({r.get("client", "claude") for r in done} or {"claude"})
     for client in clients:
         ev = eval_medians(root, client)
         if clients != ["claude"]:
             lines.append("client\t" + client)
         lines.append("skill\truns\tlive_median_turns\teval_median_turns\tbreaches\tinterruptions")
-        for skill in (*TRACKED, "ai-sprint-hours"):
+        for skill in REPORT_SKILLS:
             rs = [r for r in done if r["skill"] == skill and r.get("client", "claude") == client]
             if not rs:
                 continue
-            lines.append("%s\t%d\t%s\t%s\t%d\t%d" % (skill, len(rs), statistics.median(r["turns"] for r in rs), ev.get(skill, "-"),
-                                                    sum(1 for r in rs if r["budget"]["breach"]), sum(r["interruptions"] for r in rs)))
+            lines.append("%s\t%d\t%s\t%s\t%d\t%s" % (skill, len(rs), statistics.median(r["turns"] for r in rs), ev.get(skill, "-"),
+                                                    sum(1 for r in rs if r["budget"]["breach"]), observed_sum(rs, lambda r: r["interruptions"])))
     return "\n".join(lines)
 
 

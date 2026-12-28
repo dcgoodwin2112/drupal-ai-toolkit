@@ -51,6 +51,63 @@ Sprint dates: dev sprints are label-only (`<year>SprintNN`, the year the sprint 
 
 Dates everywhere are the **UTC day** of the GitLab event (what the events feed reports); evening US work often lands on the next UTC day.
 
+## Copilot setup
+
+Run from the toolkit with Python 3.11+. For a standalone checkout, Copilot
+CLI discovers six canonical skills directly. Setup adds only `ai-contrib-plan`,
+which stops before implementation. If you open the containing folder instead, add
+`--parent` to **each** command to install seven thin adapters there. Use a
+dedicated parent workspace, not a shared home or projects directory.
+
+```bash
+python3 scripts/contrib/setup_copilot.py --dry-run
+python3 scripts/contrib/setup_copilot.py
+python3 scripts/contrib/setup_copilot.py --verify
+```
+
+Optional flags (repeat them for verification):
+
+- `--tracking` adds `.github/hooks/drupal-activity.json` in the selected
+  workspace. First [configure external private records](#record-storage)
+  and check `python3 scripts/contrib/data_dir.py`. Prefer `.contrib-data-dir`
+  so new Copilot sessions see the same location. The ignored in-tree default
+  is not a tracking destination. Setup never creates or edits records.
+- `--reviewers` copies the [example roster](../.github/copilot-templates/reviewers.md)
+  to the toolkit's ignored `REVIEWERS.local.md`, which affects all clients
+  using this checkout. If you already have overrides, compare and merge by
+  hand instead. Use `--available client` only with another model available;
+  otherwise use `--available ''`. Never count candidates as completed passes.
+
+Setup checks all selected destinations before creating files. Identical
+files are left alone; conflicts and linked destinations stop installation.
+Review differences manually after toolkit updates. Neither preview nor
+verification writes configuration. No global settings, prompts, Claude
+hooks or `AGENTS.md` files are changed. Parent files are outside toolkit Git.
+
+From the selected workspace, run `copilot skill list` and check for all
+seven entries. Start a fresh trusted session there. With tracking enabled,
+check `/env` for the three hooks and try `/ai-sprint-hours --offline`.
+Verification checks files, not client discovery or trust. If skills are not
+discovered, open the corresponding toolkit `.github/prompts/` file directly.
+
+## Copilot run records
+
+[Setup with `--tracking`](#copilot-setup) registers `userPromptSubmitted`,
+`postToolUse` and `agentStop` for `scripts/contrib/copilot_runlog.py`.
+
+The first named Drupal skill per user turn owns that turn. A leading slash
+command or a `skill` tool call starts tracking. The hook counts completed
+main-agent tool events from activation, including the skill call itself.
+It records only metadata, not prompt text, tool arguments, results or raw
+session IDs. Pending counters stay in `$DATA/contributions/runs/.copilot/`;
+the next prompt discards an unfinished turn. A normal stop writes one
+`client=copilot` record in the sprint covering the UTC start date.
+
+Use `python3 scripts/contrib/runlog.py summarize --sprint NN` from the toolkit.
+Copilot turns are user turns, not model replies. Token usage, model, effort,
+interruptions, fallbacks, subagent usage and cost are unavailable (`-`).
+This does not import transcripts, update ledgers, assign hours or post activity.
+
 ## Ledger schema
 
 ```markdown
