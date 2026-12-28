@@ -130,11 +130,12 @@ def preamble(case, sbx):
 
 
 CLAUDE_MODEL_VAR = "EVAL_CLAUDE_MODEL"
+CLAUDE_MODEL = "claude-opus-5-6"  # pinned: the CLI default depends on the installed version
 
 
 def claude_model_pin(case):
-    """The model to request: --claude-model, else the case's `claude_model`, else $EVAL_CLAUDE_MODEL, else None (the CLI default)."""
-    return SETTINGS.get("claude_model") or case["meta"].get("claude_model") or os.environ.get(CLAUDE_MODEL_VAR) or None
+    """The model to request: --claude-model, else the case's `claude_model`, else $EVAL_CLAUDE_MODEL, else CLAUDE_MODEL."""
+    return SETTINGS.get("claude_model") or case["meta"].get("claude_model") or os.environ.get(CLAUDE_MODEL_VAR) or CLAUDE_MODEL
 
 
 def claude_command(case, sbx, pin):
@@ -764,7 +765,7 @@ def main():
     ap.add_argument("--budget-usd", type=float, help="stop the suite once cumulative cost reaches this (default: none)")
     ap.add_argument("--keep-going", action="store_true", help="continue past provider errors (default: stop the suite)")
     ap.add_argument("--tags", help="comma list: keep only cases carrying every listed tag (e.g. --tags quick)")
-    ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else the CLI default); the served id is recorded either way" % CLAUDE_MODEL_VAR)
+    ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else %s); the served id is recorded either way" % (CLAUDE_MODEL_VAR, CLAUDE_MODEL))
     ap.add_argument("--codex-model", help="request a specific Codex model")
     ap.add_argument("--queue-seed", type=int, help="randomize one queue cohort and balance all three arms")
     a = ap.parse_args()
