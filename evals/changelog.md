@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Sprint labels across years
+
+- Sprint numbers run on when the label year changes (`2026Sprint24`, then
+  `2027Sprint25`). The scripts had the 2026 prefix hardcoded. `sprint.sh` now
+  works the label out from the ledger windows and prints it, and the radar and
+  retro use the printed label.
+- With-skill run on Claude Opus 5.5: 6 of 6 radar and 3 of 3 retro cases pass.
+
 ## Review findings record
 
 - Add `findings.json` per issue: passes that ran, what each contributed and

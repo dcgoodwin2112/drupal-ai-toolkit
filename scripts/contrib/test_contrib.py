@@ -151,6 +151,56 @@ class SprintWindowTests(unittest.TestCase):
             (d / "2026-sprint-22.md").write_text("no header yet\n")
             self.assertEqual(contrib.sprint_window(d / "2026-sprint-22.md"), (22, dt.date(2026, 11, 16), dt.date(2026, 11, 29)))
 
+    def test_headerless_ledger_counts_across_the_year(self):
+        import datetime as dt, tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "2026-sprint-24.md").write_text("# 2026Sprint24 — 2026-12-14 → 2027-01-10\n")
+            (d / "2027-sprint-26.md").write_text("no header yet\n")
+            self.assertEqual(contrib.sprint_window(d / "2027-sprint-26.md"), (26, dt.date(2027, 1, 25), dt.date(2027, 2, 7)))
+
+
+class SprintLabelTests(unittest.TestCase):
+    """Sprint numbers run on across years: 2026Sprint24 is followed by 2027Sprint25."""
+
+    def _labels(self, headers, *numbers):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, header in headers.items():
+                (Path(tmp) / name).write_text(header + "\n")
+            with patch.object(contrib, "CONTRIB", Path(tmp)):
+                return [contrib.sprint_label(n) for n in numbers]
+
+    def test_year_follows_the_start_of_the_sprint(self):
+        s24 = {"2026-sprint-24.md": "# 2026Sprint24 — 2026-12-14 → 2027-01-10"}
+        self.assertEqual(self._labels(s24, 17, 24, 25, 26), ["2026Sprint17", "2026Sprint24", "2027Sprint25", "2027Sprint26"])
+
+    def test_header_label_wins(self):
+        ledgers = {"2027-sprint-50.md": "# 2027Sprint50 — 2027-12-27 → 2028-01-09", "2028-sprint-51.md": "# 2028Sprint51 — 2028-01-10 → 2028-01-23"}
+        self.assertEqual(self._labels(ledgers, 50, 51, 52), ["2027Sprint50", "2028Sprint51", "2028Sprint52"])
+
+    def test_known_first_sprint_without_a_near_header(self):
+        self.assertEqual(self._labels({}, 24, 25), ["2026Sprint24", "2027Sprint25"])
+        s17 = {"2026-sprint-17.md": "# 2026Sprint17 — 2026-08-24 → 2026-09-06"}
+        self.assertEqual(self._labels(s17, 18, 25), ["2026Sprint18", "2027Sprint25"])  # longer sprints in between
+
+    def test_scans_use_the_label_of_the_year(self):
+        seen = []
+        def fake_get(path, params=None, headers_out=None, auth=False):
+            seen.append(params["labels"]); headers_out["x-total"] = "3"; return []
+        with patch.object(contrib, "sprint_files", lambda: []), patch.object(contrib, "_get", fake_get), \
+                patch.object(contrib, "_paged", lambda path, params, max_pages=10: seen.append(params["labels"]) or []):
+            rows = contrib.sprint_totals(24, 2)
+            contrib.sprint_labels(25)
+        self.assertEqual([r["label"] for r in rows], ["2026Sprint24", "2027Sprint25"])
+        self.assertEqual(seen, ["2026Sprint24"] * 2 + ["2027Sprint25"] * 3)
+
+    def test_membership_ignores_the_year(self):
+        for label in ("2026Sprint24", "2027Sprint25"):
+            self.assertTrue(contrib.is_sprint_label(label))
+        for label in ("AI Initiative Sprint", "Sprint::2026Sprint18", "2027Sprint"):
+            self.assertFalse(contrib.is_sprint_label(label))
+
 
 class TrackTests(unittest.TestCase):
     def setUp(self):
@@ -506,7 +556,8 @@ class ContextTests(unittest.TestCase):
         orig = contrib._get; contrib._get = fake_get
         try: rows = contrib.sprint_totals(17)
         finally: contrib._get = orig
-        self.assertEqual(rows, [{"sprint": 17, "group": 127, "ai": 26}, {"sprint": 18, "group": 21, "ai": 0}, {"sprint": 19, "group": 0, "ai": 0}])
+        self.assertEqual(rows, [{"sprint": 17, "label": "2026Sprint17", "group": 127, "ai": 26}, {"sprint": 18, "label": "2026Sprint18", "group": 21, "ai": 0},
+                                {"sprint": 19, "label": "2026Sprint19", "group": 0, "ai": 0}])
 
 
 class FixtureIntegrationTests(unittest.TestCase):
@@ -559,7 +610,7 @@ class FixtureIntegrationTests(unittest.TestCase):
         try:
             r = self._run(port, "sprint", "--baseline", "17")
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(r.stdout.splitlines(), ["sprint\t17\tgroup=7\tai=3", "sprint\t18\tgroup=1\tai=0", "sprint\t19\tgroup=0\tai=0"])
+            self.assertEqual(r.stdout.splitlines(), ["sprint\t17\tgroup=7\tai=3\tlabel=2026Sprint17", "sprint\t18\tgroup=1\tai=0\tlabel=2026Sprint18", "sprint\t19\tgroup=0\tai=0\tlabel=2026Sprint19"])
             self.assertEqual({e["status"] for e in self._log(log)}, {200})
         finally:
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()

@@ -35,6 +35,8 @@ API = os.environ.get("DRUPALCODE_API", "https://git.drupalcode.org/api/v4").rstr
 HOST = urllib.parse.urlsplit(API).hostname or "git.drupalcode.org"
 NO_GLAB = os.environ.get("CONTRIB_GLAB", "1") == "0"  # CONTRIB_GLAB=0: never invoke glab; authed reads go to $API
 SPRINT1_START = dt.date(2026, 1, 12)  # 2026SprintNN anchor, used only when no earlier ledger has a header
+FIRST_SPRINT = {2026: 1, 2027: 25}  # first sprint number of each label year; numbering runs on across years
+SPRINT_LABEL_RE = re.compile(r"^\d{4}Sprint(\d+)$")
 HEADER_RE = re.compile(r"^# (\d{4})Sprint(\d+) — (\d{4}-\d{2}-\d{2}) → (\d{4}-\d{2}-\d{2})", re.M)
 TODAY = os.environ.get("CONTRIB_TODAY") or dt.date.today().isoformat()  # injectable UTC clock for evals
 TIMEOUT = 30  # seconds per request; hook mode lowers it
@@ -148,7 +150,11 @@ def own_projects():
 
 
 def sprint_numbers(labels):
-    return [int(m.group(1)) for m in (re.match(r"^\d{4}Sprint(\d+)$", l.strip()) for l in labels) if m]
+    return [int(m.group(1)) for m in (SPRINT_LABEL_RE.match(l.strip()) for l in labels) if m]
+
+
+def is_sprint_label(label):
+    return bool(SPRINT_LABEL_RE.match(label))
 
 
 def suggest_track(proj, labels, nn, own=None):
@@ -226,7 +232,7 @@ def sprint_window(path):
         return int(m.group(2)), dt.date.fromisoformat(m.group(3)), dt.date.fromisoformat(m.group(4))
     year, nn = re.search(r"(\d{4})-sprint-(\d+)", path.name).groups()
     nn = int(nn)
-    for f in sorted(path.parent.glob("%s-sprint-*.md" % year), reverse=True):
+    for f in sorted(path.parent.glob("[0-9]*-sprint-*.md"), reverse=True):
         h = HEADER_RE.search(f.read_text()) if f != path else None
         if h and int(h.group(2)) < nn:
             start = dt.date.fromisoformat(h.group(4)) + dt.timedelta(days=1 + 14 * (nn - int(h.group(2)) - 1))
@@ -235,6 +241,20 @@ def sprint_window(path):
         sys.exit("%s: add the sprint window to the header (formula anchor is %s only)" % (path.name, SPRINT1_START.year))
     start = SPRINT1_START + dt.timedelta(days=14 * (nn - 1))
     return nn, start, start + dt.timedelta(days=13)
+
+
+def sprint_label(nn):
+    """`<year>Sprint<nn>`: the ledger header's label, else the year the sprint starts, counted from the header before it."""
+    year = max(y for y, first in FIRST_SPRINT.items() if first <= max(nn, 1))
+    for f in reversed(sprint_files()):
+        h = HEADER_RE.search(f.read_text())
+        if h and int(h.group(2)) == nn:
+            return "%sSprint%d" % (h.group(1), nn)
+        if h and int(h.group(2)) < nn:
+            start = dt.date.fromisoformat(h.group(4)) + dt.timedelta(days=1 + 14 * (nn - int(h.group(2)) - 1))
+            year = max(year, start.year)
+            break
+    return "%dSprint%d" % (year, nn)
 
 
 def parse_lines(lines):
@@ -371,7 +391,7 @@ def harvest(since, allow, have_glab, user):
         proj, iid, day, ev = c
         if not in_allowlist(proj, allow):
             labels = _cache("labels-%s-%s.json" % (proj, iid), lambda: _labels(proj, iid)) if iid else []
-            if not any(l.startswith(("2026Sprint", "ai::")) for l in labels):
+            if not any(is_sprint_label(l) or l.startswith("ai::") for l in labels):
                 skipped["%s#%s" % (proj, iid or "?")] += 1
                 continue
         if iid and is_logged(proj, iid, day, ev, index, have_glab, user):
@@ -553,7 +573,7 @@ def facts_block(it, user, have_glab, old_lines):
             s += " (draft)"
         mr_line = s + " → " + mr["target_branch"]
     lines = ["- outcome: " + outcome(state, pick("state::"), mr_state), "- issue: " + " · ".join(parts), mr_line]
-    tags = [l for l in labels if l.startswith("2026Sprint")] + [l for l in labels if l.startswith("ai::")]
+    tags = [l for l in labels if is_sprint_label(l)] + [l for l in labels if l.startswith("ai::")]
     lines.append("- labels: " + (" · ".join(tags) if tags else "—"))
     if have_glab:
         notes, page = [], 1
@@ -864,7 +884,7 @@ def lookup(refs, with_mrs=True, all_mrs=False):
         except urllib.error.HTTPError as e:
             rows.append(("missing", "%s%s%d" % (proj, "#" if kind == "issue" else "!", iid), str(e.code)))
             continue
-        labels = [l for l in it.get("labels", []) if l.startswith(("state::", "ai::", "2026Sprint"))]
+        labels = [l for l in it.get("labels", []) if is_sprint_label(l) or l.startswith(("state::", "ai::"))]
         who = ";".join(a["username"] for a in it.get("assignees", [])) if kind == "issue" else (it.get("author") or {}).get("username", "")
         rows.append((kind, ref, it.get("state", ""), ",".join(labels), who, (it.get("updated_at") or "")[:10], it.get("title", "")))
         if kind == "issue" and with_mrs:
@@ -926,7 +946,7 @@ def context(ref, mr_iid=None, with_notes=True, *, coverage=None):
         fetched("notes", "not_attempted")
         return [("missing", "issue %s" % ref, "invalid issue response")]
     fetched("issue", "ok")
-    labels = [l for l in it.get("labels", []) if l.startswith(("state::", "ai::", "2026Sprint", "category::", "priority::"))]
+    labels = [l for l in it.get("labels", []) if is_sprint_label(l) or l.startswith(("state::", "ai::", "category::", "priority::"))]
     rows.append(("issue", ref, it.get("state", ""), ",".join(labels), ";".join(a["username"] for a in it.get("assignees", [])),
                  (it.get("updated_at") or "")[:10], it.get("title", ""), it.get("web_url", "")))
     rows.append(("description", ref, it.get("description") or ""))
@@ -1015,14 +1035,14 @@ def cmd_context(args):
 
 
 def sprint_totals(baseline, span=3):
-    """Open-issue totals for 2026Sprint<NN..NN+span-1> at group scope and on project ai, from x-total (one call each)."""
+    """Open-issue totals for sprints NN..NN+span-1 at group scope and on project ai, from x-total (one call each)."""
     out = []
     for n in range(baseline, baseline + span):
-        row = {"sprint": n}
+        row = {"sprint": n, "label": sprint_label(n)}
         for scope, path in (("group", "groups/project/issues"), ("ai", "projects/project%2Fai/issues")):
             hdr = {}
             try:
-                _get(path, {"state": "opened", "labels": "2026Sprint%d" % n, "per_page": 1}, hdr)
+                _get(path, {"state": "opened", "labels": row["label"], "per_page": 1}, hdr)
                 row[scope] = int(hdr.get("x-total") or 0)
             except urllib.error.HTTPError as e:
                 row[scope] = "missing:%s" % e.code
@@ -1031,12 +1051,12 @@ def sprint_totals(baseline, span=3):
 
 
 def sprint_labels(nn):
-    """Histogram of open 2026Sprint<NN> issues at group scope (every page): lane/state labels and per-project counts."""
-    labels, projects, cap = {}, {}, 50  # 5,000 issues; a sprint never had more than ~130
+    """Histogram of open issues of sprint NN at group scope (every page): lane/state labels and per-project counts."""
+    label, labels, projects, cap = sprint_label(nn), {}, {}, 50  # 5,000 issues; a sprint never had more than ~130
     try:
-        items = _paged("groups/project/issues", {"state": "opened", "labels": "2026Sprint%d" % nn}, max_pages=cap)
+        items = _paged("groups/project/issues", {"state": "opened", "labels": label}, max_pages=cap)
     except urllib.error.HTTPError as e:
-        return [("missing", "groups/project/issues 2026Sprint%d" % nn, str(e.code))]
+        return [("missing", "groups/project/issues " + label, str(e.code))]
     for it in items:
         for l in it.get("labels", []):
             if l.startswith(("ai::", "state::")):
@@ -1045,9 +1065,9 @@ def sprint_labels(nn):
         proj = ref.split("#")[0].split("/")[-1] if ref else (it.get("web_url") or "").split("/project/")[-1].split("/")[0]
         if proj:
             projects[proj] = projects.get(proj, 0) + 1
-    rows = [("issues", "2026Sprint%d" % nn, len(items))]
+    rows = [("issues", label, len(items))]
     if len(items) >= cap * 100:
-        rows.append(("incomplete", "2026Sprint%d" % nn, "pagination cap of %d pages hit; counts are partial" % cap))
+        rows.append(("incomplete", label, "pagination cap of %d pages hit; counts are partial" % cap))
     rows += [("label", k, v) for k, v in sorted(labels.items(), key=lambda kv: (-kv[1], kv[0]))]
     rows += [("project", k, v) for k, v in sorted(projects.items(), key=lambda kv: (-kv[1], kv[0]))]
     return rows
@@ -1064,7 +1084,7 @@ def cmd_sprint(args):
     if args.json:
         print(json.dumps(rows)); return
     for r in rows:
-        print("sprint\t%d\tgroup=%s\tai=%s" % (r["sprint"], r["group"], r["ai"]))
+        print("sprint\t%d\tgroup=%s\tai=%s\tlabel=%s" % (r["sprint"], r["group"], r["ai"], r["label"]))
 
 
 def cmd_lookup(args):
@@ -1227,8 +1247,8 @@ def main():
     c.add_argument("--no-notes", action="store_true")
     c.add_argument("--json", action="store_true")
     c.set_defaults(fn=cmd_context)
-    sp = sub.add_parser("sprint", help="open-issue totals for 2026Sprint<NN..NN+2> at group scope and on project ai (x-total)")
-    sp.add_argument("--labels", type=int, metavar="NN", help="instead: label and per-project histogram of open 2026Sprint<NN> issues (every page)")
+    sp = sub.add_parser("sprint", help="open-issue totals for sprints NN..NN+2 at group scope and on project ai (x-total)")
+    sp.add_argument("--labels", type=int, metavar="NN", help="instead: label and per-project histogram of the sprint's open issues (every page)")
     sp.add_argument("--baseline", type=int, help="required unless --labels")
     sp.add_argument("--span", type=int, default=3)
     sp.add_argument("--json", action="store_true")
