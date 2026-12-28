@@ -25,11 +25,11 @@ The [Drupal AI initiative](https://www.drupal.org/about/ai/initiatives): funded 
 
 This project matches the [official contribute guide](https://project.pages.drupalcode.org/ai/1.4.x/contribute/) setup. `ai` (1.5.x) and `ai_agents` (1.4.x) are git clones at `web/modules/contrib/{ai,ai_agents}` ready for issue-fork remotes. See CLAUDE.md.
 
-Using Copilot CLI? Follow [Copilot setup](contributions/README.md#copilot-setup) for standalone or parent workspaces.
+Start with the [local site quick start](README.md#quick-start). For Copilot CLI, follow [Copilot setup](contributions/README.md#copilot-setup) from the toolkit checkout, even if you plan to open its parent folder.
 
 ### Sign in to Drupal GitLab
 
-`scripts/setup.sh` needs no login. Reading issue comments and pushing to issue forks do. Use separate credentials on each computer:
+`scripts/setup.sh` needs no Drupal GitLab login. Reading issue comments and pushing to issue forks do. Signing in to GitHub Copilot or `gh` does not authenticate `glab`. Use separate credentials on each computer:
 
 | Credential | Used for |
 |---|---|
@@ -39,21 +39,40 @@ Using Copilot CLI? Follow [Copilot setup](contributions/README.md#copilot-setup)
 The commands are for macOS. On Linux, install the tools with your package manager and use another Git credential helper in step 5.
 
 1. Install `git`, `glab` and `jq`: `brew install git glab jq`.
-2. Create a key, and add `~/.ssh/id_drupal_ed25519.pub` on the [SSH keys page](https://git.drupalcode.org/-/user_settings/ssh_keys) with usage type **Authentication & Signing**.
+2. Reuse a suitable registered key or create one at an unused path. Never overwrite an existing key. Add the public key (`~/.ssh/id_drupal_ed25519.pub` below) on the [SSH keys page](https://git.drupalcode.org/-/user_settings/ssh_keys) with usage type **Authentication & Signing**.
 
    ```bash
    ssh-keygen -t ed25519 -f ~/.ssh/id_drupal_ed25519
    ```
 
-3. Set your Git identity and signing. The email must be a verified one on your Drupal account, or commits show as **Unverified**.
+3. Set your Git identity and signing. Use a verified Drupal account email. To avoid changing unrelated projects, run these commands **inside each module checkout** you contribute to. Confirm `git rev-parse --show-toplevel` points to the module, not the toolkit.
 
    ```bash
-   git config --global user.name "<name>"
-   git config --global user.email "<verified email>"
-   git config --global gpg.format ssh
-   git config --global user.signingkey ~/.ssh/id_drupal_ed25519.pub
-   git config --global commit.gpgsign true
+   git config --local user.name "<name>"
+   git config --local user.email "<verified email>"
+   git config --local gpg.format ssh
+   git config --local user.signingkey ~/.ssh/id_drupal_ed25519.pub
+   git config --local commit.gpgsign true
    ```
+
+   Repeat this step for each new checkout and whenever Composer replaces
+   one. Local settings live in the module's `.git/config`. Before committing,
+   check the effective settings from that module:
+
+   ```bash
+   git config --show-origin --get user.email
+   git var GIT_AUTHOR_IDENT
+   git var GIT_COMMITTER_IDENT
+   git config --get gpg.format
+   git config --get user.signingkey
+   git config --bool --get commit.gpgsign
+   ```
+
+   Expect your verified Drupal email for both identities, `ssh`, your
+   registered key and `true`. Stop if any value is missing or unexpected.
+   Before pushing, check the actual commits as well: replace `<base>` with
+   the target branch or base SHA in `git log --format='%h %ae %ce' <base>..HEAD`.
+   Confirm both email columns for your commits match your verified address.
 
 4. Create a token with the `api` and `write_repository` scopes on the [access tokens page](https://git.drupalcode.org/-/user_settings/personal_access_tokens). GitLab shows it only once. Log in and paste it:
 
@@ -61,18 +80,23 @@ The commands are for macOS. On Linux, install the tools with your package manage
    glab auth login --hostname git.drupalcode.org --git-protocol https --api-protocol https
    ```
 
-5. Let Git remember the token. On the first push to a fork, enter your Drupal GitLab username, and the token as the password.
+5. If you need a credential helper on macOS, configure it for Drupal GitLab. On the first HTTPS push to a fork, enter your Drupal GitLab username and the token as the password.
 
    ```bash
-   git config --global credential.helper osxkeychain
+   git config --global credential.https://git.drupalcode.org.helper osxkeychain
    ```
 
-6. Check both. The second should print "Welcome to GitLab". The SSH host is `git.drupal.org`; `git.drupalcode.org` does not answer on SSH.
+6. Check both. The second should print "Welcome to GitLab". The SSH host is `git.drupal.org`; `git.drupalcode.org` is for HTTPS and the API. Check the server fingerprint against Drupal's published host keys before accepting a new host.
 
    ```bash
    glab auth status --hostname git.drupalcode.org
-   ssh -i ~/.ssh/id_drupal_ed25519 -T git@git.drupal.org
+   ssh -o IdentitiesOnly=yes -i ~/.ssh/id_drupal_ed25519 -T git@git.drupal.org
    ```
+
+   SSH authentication and commit signing are separate:
+   if the greeting works but signing fails, check `ssh-add -l` and load the
+   matching private key with `ssh-add ~/.ssh/id_drupal_ed25519` in your own
+   terminal. Use your actual key path throughout.
 
 Tokens expire. To replace one, repeat step 4 and delete the saved `git.drupalcode.org` entry in Keychain Access, so the next push asks again. Never commit a token or paste it into an agent chat.
 
