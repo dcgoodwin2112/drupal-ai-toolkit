@@ -25,6 +25,8 @@ The [Drupal AI initiative](https://www.drupal.org/about/ai/initiatives): funded 
 
 This project matches the [official contribute guide](https://project.pages.drupalcode.org/ai/1.4.x/contribute/) setup. `ai` (1.5.x) and `ai_agents` (1.4.x) are git clones at `web/modules/contrib/{ai,ai_agents}` ready for issue-fork remotes. See CLAUDE.md.
 
+Using Copilot CLI? Follow [Copilot setup](contributions/README.md#copilot-setup) for standalone or parent workspaces.
+
 ### Sign in to Drupal GitLab
 
 `scripts/setup.sh` needs no login. Reading issue comments and pushing to issue forks do. Use separate credentials on each computer:

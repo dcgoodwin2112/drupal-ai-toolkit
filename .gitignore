@@ -55,6 +55,8 @@ __pycache__/
 
 # Per-machine reviewer roster overrides (see REVIEWERS.md)
 /REVIEWERS.local.md
+/.github/skills/ai-contrib-plan/SKILL.md
+/.github/hooks/drupal-activity.json
 /evals/results/
 
 # Golden-set eval output (scripts/local-ai/golden-set/run.mjs)

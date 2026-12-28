@@ -6,9 +6,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import runlog  # noqa: E402
+import copilot_runlog
 
 SID = "11111111-2222-3333-4444-555555555555"
 _n = [0]
@@ -75,6 +77,105 @@ def write(tmp, recs, name="s.jsonl", trailing=""):
 
 def newest_path(out):
     return sorted(f.relative_to(out) for f in out.rglob("*.json"))[0]
+
+
+class CopilotTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out = self.root / "runs"
+
+    def event(self, kind, **fields):
+        event = dict(sessionId=SID, timestamp=1788861600000, **fields)
+        copilot_runlog.handle(kind, event, self.out, self.root)
+
+    def test_skill_run_private_and_reportable(self):
+        self.event("prompt", prompt="/ai-contrib-plan private-text")
+        self.event("tool", toolName="skill", toolArgs='{"skill":"ai-contrib-build"}')
+        self.event("tool", toolName="bash", toolArgs={"command": "private-text contributions/issues/3500007/PLAN.md"})
+        self.event("stop")
+        self.event("stop")
+        path, = self.out.glob("*/*.json")
+        self.assertNotIn("private-text", path.read_text())
+        self.assertNotIn(SID, path.read_text())
+        rec = json.loads(path.read_text())
+        self.assertEqual(rec["tool_calls"], {"skill": 1, "bash": 1})
+        self.assertEqual(rec["items_touched"], {"3500007": 1})
+        sprint = int(path.parent.name.split("-")[-1])
+        self.assertIn("ai-contrib-plan\t1\t", runlog.summarize(sprint, self.out))
+        self.assertIn("3500007\t1\tai-contrib-plan\t1\t2\t-\t-\t-", runlog.summarize(sprint, self.out, items=True))
+        self.assertIn("ai-contrib-plan\t-\t-\t1\t1\t-\t-", runlog.summarize(sprint, self.out, models=True))
+
+    def test_ignore_unrelated_and_reset_unfinished_turn(self):
+        self.event("prompt", prompt="Discuss /ai-contrib-log")
+        self.event("tool", toolName="bash", toolArgs={})
+        self.assertFalse(self.out.exists())
+        self.event("tool", toolName="skill", toolArgs={"skill": "ai-sprint-hours"})
+        self.event("prompt", prompt="Unrelated work")
+        self.event("stop")
+        self.assertFalse(list(self.out.rglob("*.json")))
+
+    def test_only_explicit_turns_count_and_failed_skills_do_not_activate(self):
+        self.event("failure", toolName="skill", toolArgs={"skill": "ai-contrib-review"}, error="private")
+        self.assertFalse(self.out.exists())
+        self.event("prompt", prompt="/ai-contrib-build 3500007")
+        self.event("failure", toolName="skill", toolArgs={"skill": "ai-contrib-review"}, error="private")
+        self.event("stop")
+        self.event("prompt", prompt="Approved, continue")
+        self.event("tool", toolName="bash", toolArgs={})
+        self.event("stop")
+        path, = self.out.glob("*/*.json")
+        record = json.loads(path.read_text())
+        self.assertEqual(record["skill"], "ai-contrib-build")
+        self.assertEqual(record["tool_calls"], {"skill": 1})
+        self.assertEqual(record["budget"]["observed"], 1)
+        self.assertNotIn("private", path.read_text())
+        sprint = int(path.parent.name.split("-")[-1])
+        for options in ({}, {"models": True}, {"items": True}):
+            report = runlog.summarize(sprint, self.out, **options)
+            self.assertIn("\tcount_coverage\tclient", report)
+            self.assertIn("\tlower_bound\tcopilot", report)
+
+    def test_retro_running_evals_appears_in_summary(self):
+        self.event("prompt", prompt="/ai-sprint-retro")
+        self.event("tool", toolName="bash", toolArgs={"command": "python3 evals/run.py --tags quick"})
+        self.event("stop")
+        self.assertIn("ai-sprint-retro\t1\t", runlog.summarize(18, self.out, self.root))
+
+    def test_issue_work_uses_completed_turn_for_eval_threshold(self):
+        for calls, evals, expected in ((4, 1, False), (5, 1, True), (8, 2, False)):
+            with self.subTest(calls=calls, evals=evals):
+                self.out = self.root / str(calls)
+                self.event("prompt", prompt="/ai-contrib-build")
+                for _ in range(evals):
+                    self.event("tool", toolName="view", toolArgs={"path": "evals/run.py"})
+                for _ in range(calls - evals):
+                    self.event("tool", toolName="view", toolArgs={"path": "contributions/issues/3500007/PLAN.md"})
+                self.event("stop")
+                path, = self.out.glob("*/*.json")
+                self.assertIs(json.loads(path.read_text())["live"], expected)
+
+    def test_subagent_and_eval_events_do_not_affect_active_turn(self):
+        self.event("prompt", prompt="/ai-contrib-review")
+        self.event("tool", toolName="bash", agentId="child")
+        with patch.dict(os.environ, EVAL_DDEV_DIR=str(self.root)):
+            self.event("tool", toolName="bash")
+            self.event("stop")
+        self.event("tool", toolName="view")
+        self.event("stop")
+        path, = self.out.glob("*/*.json")
+        self.assertEqual(json.loads(path.read_text())["tool_calls"], {"view": 1})
+
+    def test_unknown_models_are_separate_by_client(self):
+        legacy = dict(skill="ai-contrib-build", turns=3, tokens={"output": 20, "cache_read": 5})
+        copilot = dict(legacy, client="copilot", turns=1, tokens=None)
+        header, claude_row, copilot_row = runlog.by_model([legacy, copilot]).splitlines()
+        self.assertTrue(header.endswith("\tclient"))
+        self.assertIn("\t1\t3\t20\t5\t", claude_row)
+        self.assertTrue(claude_row.endswith("\tclaude"))
+        self.assertIn("\t1\t1\t-\t-\t", copilot_row)
+        self.assertTrue(copilot_row.endswith("\tlower_bound\tcopilot"))
 
 
 class SegmentationTests(unittest.TestCase):

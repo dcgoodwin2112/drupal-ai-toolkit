@@ -69,6 +69,8 @@ Sprints are two weeks, label-scoped (`<year>SprintNN`) across the whole drupalco
 
 Two Stop hooks in `.claude/settings.json` close the loop: one warns when GitLab activity is not yet logged, one records each skill run (turns, tool calls, budget breaches, interruptions) for the retro.
 
+For Copilot CLI, [set up standalone or parent workspace skills](contributions/README.md#copilot-setup). Activity hooks and local reviewer overrides are optional.
+
 ## The skills
 
 Canonical location `.claude/skills/<name>/SKILL.md`; the same files are discovered from `.agents/skills/` by any [Agent Skills](https://agentskills.io/specification) client, with VS Code Copilot prompt adapters in `.github/prompts/`. Every external write is approval-gated and no skill merges anything. Scripts collect facts and models judge them: each skill names the exact `scripts/contrib/*.sh` call for every fetch and carries a call budget the evals enforce.
