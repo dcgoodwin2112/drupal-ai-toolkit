@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Cold read of one merge request: Opus 5.6 reads an isolated export of the MR head and returns candidates.
+"""Cold read of one merge request: a model reads an isolated export of the MR head and returns candidates.
 
-  coldread.py run --module-path DIR --base SHA --head SHA --title 'MR title' --out DIR [--name NAME] [--suffix] [--keep-log]
+  coldread.py run --tier small|medium|full --module-path DIR --base SHA --head SHA --title 'MR title' --out DIR
+                  [--name NAME] [--suffix] [--keep-log]     Sonnet 5.6 on small, Opus 5.6 on medium and full
   coldread.py canary        prove the isolation with one small Haiku run
   coldread.py selftest      check the leak gate on synthetic traces (no model call)
 
@@ -33,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BRIEF = HERE / "coldread-brief.md"
 MODEL, CANARY_MODEL = "claude-opus-5-6", "claude-haiku-5-5"
+TIER_MODELS = {"small": "claude-sonnet-5-6", "medium": MODEL, "full": MODEL}  # evidence: contributions/reference/replay.md "Results"
 TOOLS = "Read,Glob,Grep"
 TIMEOUT, BUDGET_USD = 2700, 12
 STALE_SECONDS = 7200
@@ -432,7 +434,7 @@ def run_cmd(a):
     module = Path(a.module_path).resolve()
     if sh(["git", "-C", str(module), "rev-parse", "--git-dir"]).returncode != 0:
         raise SystemExit("%s is not a git checkout" % module)
-    name = a.name or module.name
+    name, model = a.name or module.name, TIER_MODELS[a.tier]
     if a.suffix and not evidence.policy.LABEL.fullmatch(name):
         raise SystemExit("invalid cold-read suffix")
     try:
@@ -441,7 +443,7 @@ def run_cmd(a):
         raise SystemExit(str(exc)) from None
     out_file.parent.mkdir(exist_ok=True, parents=True)
     brief_sha = hashlib.sha256(BRIEF.read_bytes()).hexdigest()
-    rec = {"status": None, "module": name, "title": a.title, "base": a.base, "head": a.head, "model": MODEL, "served": {},
+    rec = {"status": None, "module": name, "title": a.title, "base": a.base, "head": a.head, "tier": a.tier, "model": model, "served": {},
            "brief_sha256": brief_sha, "candidates": [], "turns": None, "seconds": None, "cost_usd_nominal": None, "tool_calls": 0,
            "outside_refused": [], "overflow_reads": 0, "claude_version": claude_version(), "at": None}
     sweep()
@@ -459,8 +461,8 @@ def run_cmd(a):
                 rec["status"] = "invalid:canary"
         if not rec["status"]:
             log = work / "run.jsonl"
-            run = launch(command(prompt_for(name, a.title, ref), MODEL, ref, budget=BUDGET_USD), cwd, a.timeout, log)
-            status, findings = judge(run, MODEL, str(cwd), str(ref))
+            run = launch(command(prompt_for(name, a.title, ref), model, ref, budget=BUDGET_USD), cwd, a.timeout, log)
+            status, findings = judge(run, model, str(cwd), str(ref))
             _, refused, overflow = outside(run["trace"], str(cwd), str(ref), run.get("session"))
             rec.update(status=status, served=run["models"], turns=run["turns"], seconds=run["seconds"], cost_usd_nominal=run["cost"],
                        tool_calls=len(run["trace"]), outside_refused=refused, overflow_reads=len(overflow),
@@ -486,6 +488,7 @@ def main(argv=None):
     r.add_argument("--base", required=True, help="merge-base sha")
     r.add_argument("--head", required=True, help="MR head sha")
     r.add_argument("--title", required=True, help="MR title, shell-quoted")
+    r.add_argument("--tier", required=True, choices=sorted(TIER_MODELS), help="review tier; selects the model")
     r.add_argument("--out", required=True, help="private directory for cold-read.json (evidence/local/)")
     r.add_argument("--name", help="module name when the directory name differs")
     r.add_argument("--suffix", action="store_true", help="write cold-read-<name>.json (a review of two MRs)")

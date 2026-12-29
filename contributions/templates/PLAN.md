@@ -15,7 +15,7 @@ Prior art: <what the author/self-review already covered>. Our differentiators: <
 1. `ddev snapshot --name pre-<iid>`.
 2. Related issues: <list>. Recent commits in the same area: <list>.
 3. Fetch the MR branch (https fork remote); read the full diff.
-4. Start the cold read in the background (`scripts/contrib/coldread.sh run …`; skipped when `cold-read` is `none`). Its result is not opened before the Phase 1 verdicts.
+4. Start the cold read in the background (`scripts/contrib/coldread.sh run --tier <tier> …`; skipped when `cold-read` is `none`). Its result is not opened before the Phase 1 verdicts.
 5. Build the claim ledger from the issue's proposed resolution + diff (author's checklist used afterwards as a gap check).
 **Deliverable:** context brief + LEDGER.md claims. ⏸ Checkpoint A.
 
