@@ -2,6 +2,8 @@
 
 Text convergence = three fixed passes on the findings roster, each on one axis, by the `final-adversarial` role; on a Full-tier review (or on request) the `second-audit` role on the corrected text; then the draft with its statement and `scripts/contrib/draft_check.py` on it, then the `confirmation` role on the corrections (roles: `REVIEWERS.md`). Exit below. Log every pass below.
 
+Before pass (a), save the exact text given to `final-adversarial` as `audit-input.md` in the issue folder and never edit it: it is the uncorrected version for the [replay set](../reference/replay.md).
+
 ## Pass (a) — mechanism and evidence
 - Every explanatory sentence cites a file:line read in this session, a command output, or a tag. Unsupported sentence → verified now or cut.
 - Each finding's repro steps re-executed exactly as written, from a clean snapshot.

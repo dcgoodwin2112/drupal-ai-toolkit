@@ -9,6 +9,7 @@ Run helpers from the toolkit and resolve DATA per [record storage](../README.md#
 | `MANUAL-TESTS.md` | browser-first checklist for the `needs manual testing` tag, with state setup and coverage map | before the manual pass |
 | `GOAL.md` | the three text-convergence passes (mechanism, reachability, fix validity), the draft check and confirmation, with a pass log | before the passes start |
 | `review-draft*.md`, `manual-report-draft.md` | the texts to post, starting at their `## ` heading (no comment line on top: provenance lives in `GOAL.md`), each ending with the drafted statement | Phase 6 |
+| `audit-input.md` | the findings text exactly as the first text pass received it; never edited ([why](../reference/replay.md#audit-input)) | Phase 6, before pass (a) |
 | `issue-pointer-draft.md` | with a [review guide](../reference/tooling.md#project-specific-review-guides): the short issue comment that links the MR review; replaces `manual-report-draft.md` | Phase 6 |
 | `posted-<n>.md` | exact text of each posted comment as fetched back, starting at its `## ` heading; note id and head go in `LEDGER.md` "Posted" | after the user says "posted" |
 | `findings.json` | what each pass contributed and what others did with each finding ([format](../reference/findings.md)) | Phase 6, after posting, each delta round, retro |
