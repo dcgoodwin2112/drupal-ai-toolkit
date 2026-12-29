@@ -87,7 +87,7 @@ def export(module_path, base, head, work, repo_root=ROOT):
 
 def reference(repo_root=ROOT, cache=None):
     """Core and every contrib git clone at its composer-locked commit, cached per composer.lock; built aside and renamed
-    when complete, so a partial copy is never used."""
+    when complete, so a partial copy is never used. A finished copy is never replaced: a parallel run may be reading it."""
     cache = Path(cache or cache_dir())
     lock_text = (Path(repo_root) / "composer.lock").read_bytes()
     target = cache / hashlib.sha256(lock_text).hexdigest()[:16]
@@ -107,8 +107,15 @@ def reference(repo_root=ROOT, cache=None):
                     ref = "HEAD"
                 archive(d, ref, build / "modules" / d.name)
         (build / ".complete").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ\n", time.gmtime()))
-        shutil.rmtree(target, ignore_errors=True)
-        build.rename(target)
+        try:
+            if not (target / ".complete").exists():
+                shutil.rmtree(target, ignore_errors=True)
+                build.rename(target)
+        except OSError:  # a parallel run renamed its copy first
+            if not (target / ".complete").exists():
+                raise
+        finally:
+            shutil.rmtree(build, ignore_errors=True)
     for other in cache.iterdir():
         stale_build = other.name.startswith(".build-") and time.time() - other.stat().st_mtime > STALE_SECONDS
         if other.is_dir() and other != target and (stale_build or not other.name.startswith(".")):
@@ -252,11 +259,13 @@ def outside(trace, cwd, ref, session=None):
     served: the harness answered the call, so the content reached the model: the run does not count.
     refused: the harness denied the call (dontAsk), nothing was returned: recorded only.
     overflow: the run's own oversized tool results, which Claude Code saves under its session directory and tells the
-    model to read back; they hold only output of calls this gate already checked.
+    model to read back; they hold only output of calls this gate already checked. The directory can carry another id than
+    the one the stream reports, so any session under this export's own project directory counts too.
     """
     roots = [os.path.realpath(cwd), os.path.realpath(ref)]
     projects = os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude", "projects")) + os.sep
     own = "%s%s%stool-results%s" % (os.sep, session, os.sep, os.sep) if session else None
+    mine = re.compile(re.escape(projects + re.sub(r"[^A-Za-z0-9]", "-", roots[0])) + r"/[0-9a-f-]{36}/tool-results/[^/]+")
     served, refused, overflow = set(), set(), set()
     for t in trace:
         for p in call_paths(t, cwd):
@@ -264,7 +273,7 @@ def outside(trace, cwd, ref, session=None):
                 continue
             if t.get("denied"):
                 refused.add(p)
-            elif own and t["tool"] == "Read" and p.startswith(projects) and own in p:
+            elif t["tool"] == "Read" and (mine.fullmatch(p) or own and p.startswith(projects) and own in p):
                 overflow.add(p)
             else:
                 served.add(p)
@@ -399,6 +408,9 @@ def selftest():
         ("refused grep at root", run("Grep", {"pattern": "x", "path": "/r"}, denied=True), "ok"),
         ("own overflow read", run("Read", {"file_path": "%s/slug/%s/tool-results/toolu_1.txt" % (home, sid)}), "ok"),
         ("other session overflow", run("Read", {"file_path": "%s/slug/99999999-0000-0000-0000-000000000000/tool-results/toolu_1.txt" % home}), "invalid:leak"),
+        ("own overflow, other id", run("Read", {"file_path": "%s/-r-x-mr/99999999-0000-0000-0000-000000000000/tool-results/toolu_1.txt" % home}), "ok"),
+        ("own project transcript", run("Read", {"file_path": "%s/-r-x-mr/99999999-0000-0000-0000-000000000000.jsonl" % home}), "invalid:leak"),
+        ("longer project name", run("Read", {"file_path": "%s/-r-x-mr2/99999999-0000-0000-0000-000000000000/tool-results/toolu_1.txt" % home}), "invalid:leak"),
         ("own session transcript", run("Read", {"file_path": "%s/slug/%s.jsonl" % (home, sid)}), "invalid:leak"),
         ("grep own overflow dir", run("Grep", {"pattern": "x", "path": "%s/slug/%s/tool-results/" % (home, sid)}), "invalid:leak"),
         ("parent traversal", run("Read", {"file_path": "../../logs/a.jsonl"}), "invalid:leak"),

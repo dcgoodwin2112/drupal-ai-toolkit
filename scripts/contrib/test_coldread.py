@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline tests for coldread.py (no model call). Run: python3 scripts/contrib/test_coldread.py"""
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -140,6 +142,23 @@ class ColdReadTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertFalse(first.exists())
         self.assertTrue((cache / "claude-version").exists())
+
+    def test_reference_keeps_the_copy_a_parallel_run_finished_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site, cache = Path(tmp) / "site", Path(tmp) / "cache"
+            (site / "web/core").mkdir(parents=True)
+            (site / "composer.lock").write_text('{"packages": []}')
+            make_repo(site / "web/modules/contrib/m", {"m.module": "x"})
+            target = cache / hashlib.sha256((site / "composer.lock").read_bytes()).hexdigest()[:16]
+
+            def other_run_wins(*_):
+                target.mkdir()
+                (target / "in-use").write_text("x")
+                (target / ".complete").write_text("x")
+            with unittest.mock.patch.object(coldread, "archive", other_run_wins):
+                self.assertEqual(coldread.reference(site, cache), target)
+            self.assertTrue((target / "in-use").exists())
+            self.assertEqual([p.name for p in cache.iterdir()], [target.name])
 
     def test_incomplete_reference_is_rebuilt(self):
         site, cache = self.site(), self.tmp / "cache"
