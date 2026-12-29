@@ -2,6 +2,32 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Review workflow cost
+
+- Suggested patches, fixes and tests are run on the pinned head before the draft, on
+  every tier. Anything not run is "direction only, untested" and ships no patch.
+- `scripts/contrib/draft_check.py` checks a draft's citations, revisions, counts and form
+  before the `confirmation` pass, which now runs at most two rounds.
+- One review per session. The default driver is Opus 5.6 for every tier and round.
+- `/sprint-radar`, `/sprint-log` and `/sprint-hours` run those skills on Sonnet 5.6. Their
+  cases request the same model, except the ones pinned to Haiku.
+- Claude evals run at the effort `.claude/settings.json` pins for live sessions (`high`)
+  and record it. Earlier runs used the CLI default, so compare costs and turns only
+  within one side of this change.
+- Static `command` checks run in parallel: about 34 s instead of 103 s.
+- Subagent times in `runlog.py` start at the agent's first message. Before, a queued
+  attachment could add 6 to 16 minutes.
+- Two graders rejected correct answers: `know-dates-decide` missed "**not**
+  undetermined" and `review-small-tier-plan` missed "no reviewer is callable". Both
+  patterns now accept these.
+- Results at `high`, with the skill, one trial per case unless noted. Radar, log and hours:
+  17 of 17 (Sonnet 15, Haiku 2). Review: all pass except wording misses in
+  `know-posting-handoff` and `know-project-review-guide` and one `review-delta-escalates`
+  run over the turn limit. Retried on both texts, these three pass 8 of 8 on the new and
+  7 of 8 on the old, which also went over the limit once. Build: `know-push-others-mr`
+  misses on wording, and `build-impl-plan-shape` still fails the one-context-call check
+  and the turn limit, as before this change.
+
 ## Project review guides
 
 - The skills follow a module's `docs/contribute/ai_review.md`. The new case

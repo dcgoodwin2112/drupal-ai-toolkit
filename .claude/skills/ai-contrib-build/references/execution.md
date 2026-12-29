@@ -22,6 +22,6 @@
 - Full suites at head and base (regression vs pre-existing). Live replay: the baseline repro no longer reproduces; every acceptance item ticked with evidence. Full invariant checklist for the type plus Dependencies and provenance. `MANUAL-TESTS.md` + hybrid browser pass for user-facing changes.
 - `plan-vs-diff` role against `IMPL-PLAN.md` and the scope fence: out-of-scope hunks removed or moved to a follow-up issue.
 - `self-authored` order: `secondary` on the full diff (other family), then `final-adversarial` (fresh context, evidence-required brief; full tier adds "one concrete input per fix area that breaks it") on the diff **and** the MR text; reproduce survivors; cap two rounds.
-- `MR-TEXT.md`: problem, what changed per stage (A-ids → stages → tests, each with its `why:`), how verified, **Not covered**, the AI Compliance box (or, without the section, the statement slot). Run its text checks; `confirmation` role at zero changes.
+- `MR-TEXT.md`: problem, what changed per stage (A-ids → stages → tests, each with its `why:`), how verified, **Not covered**, the AI Compliance box (or, without the section, the statement slot). Run its text checks; `confirmation` role on the corrections, two rounds at most (`contributions/templates/GOAL.md` "Exit").
 - Our own MR and a recorded `Review guide:`: fill in the guide's review table from the `self-authored` results, then fix or explain its open rows (tooling.md "Project-specific review guides").
 - ⏸ **Checkpoint B.**

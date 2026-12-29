@@ -11,7 +11,7 @@ Invocation (every skill that resolves roles): `scripts/contrib/reviewers.sh --av
 | secondary | Phase 5 claim verification; manual-test-script review; confirmation pass | 1. codex `verify_claim` / `review_diff` (MR branch checked out; one attempt, ≤ 2 `context_globs` beyond the diff paths) · 2. Opus 5.6 fresh agent · 3. client's second model, fresh session · 4. local `qwen3.8-27b` via `mcp__local-reviewer__verify_claim` (diff + claim in, verdict with evidence out; ≤ 64k; 3–5 min per claim; `lms ps` must list it) | refute: one concrete input per claim, each with the command that demonstrates it; no command → dropped |
 | final-adversarial | Phase 6 on the findings roster, before posting; not the driver's model | 1. Opus 5.6 fresh agent · 2. Fable 5.2 fresh agent | the three axes of `contributions/templates/GOAL.md` (mechanism and evidence, reachability and strength, fix validity); every correction cites file:line or a command |
 | second-audit | optional; Phase 6 after final-adversarial on a Full-tier review, or on request; the driver's own model, distinct from final-adversarial | 1. Fable 5.2 fresh agent · 2. Opus 5.6 fresh agent | the same three axes on the corrected roster; report only what the first pass left or introduced; every correction cites file:line or a command |
-| confirmation | on the final-adversarial and second-audit corrections; exit at zero changes | = secondary | verify each correction; report counter-evidence only |
+| confirmation | on the final-adversarial and second-audit corrections, after `draft_check.py`; two rounds at most (`GOAL.md` "Exit") | = secondary | verify each correction; report counter-evidence only |
 | plan-review | review Phase 0, before Phase 1, on Full tier and on Medium with two repos or a public API contract; build Stage 1, before Checkpoint A | 1. codex `review_plan` (one attempt, `context_globs` = plan + ledger only) · 2. `project-review:plan-reviewer` agent (reads the working tree: check out the MR heads first) · 3. Opus 5.6 fresh agent · 4. local `qwen3-coder-next` via `mcp__local-coder__review_plan` (plan + cited files in; ≤ 64k; `lms ps` must list it) | sequencing, missing risks, unstated decisions, scope creep |
 | cold-read | optional; started in Phase 0 once the tree is pinned (every tier, round 1); triaged in Phase 1 | 1. Opus 5.6 via `scripts/contrib/coldread.sh run` (exported copy of the MR head, read-only tools, one run, no substitute reader) | whole-MR read of code, tests and docs from the tree and the diff only: no plan, ledger, issue text or hypothesis; ≤ 15 candidates, each a claim with zero weight until its premise is checked |
 | plan-vs-diff | after implementing our own fixes, before pushing | 1. codex `plan_vs_diff` · 2. `project-review:plan-diff-reviewer` agent | implemented / missing / out of scope |
@@ -19,15 +19,15 @@ Invocation (every skill that resolves roles): `scripts/contrib/reviewers.sh --av
 
 ## Driver
 
-The default driver depends on the tier and round. Configure available alternatives in the ignored `REVIEWERS.local.md`.
+Configure available alternatives in the ignored `REVIEWERS.local.md`.
 
 | Round | Default driver | Effort |
 |---|---|---|
-| Medium or Full tier, round 1 | Fable 5.2 | high |
-| Small tier, round 1 (covers docs-only MRs) | Opus 5.6 | high |
-| Delta round (round 2+), any tier; one that escalates to a full review takes its tier's row | Opus 5.6 | high |
+| Every tier, every round | Opus 5.6 | high |
 
-The skill prints `Driver: <id this session reports> · default for this tier: <id>` at Checkpoint A and at the start of a delta round, and records it. It never switches the model: the user picks it when the session starts.
+The skill prints `Driver: <id this session reports> · default for this tier: <id>` at Checkpoint A and at the start of a delta round, and records it. It never switches the model: the user picks it when the session starts. With Opus driving, `final-adversarial` is Fable and `second-audit` Opus.
+
+`/sprint-radar`, `/sprint-log` and `/sprint-hours` (`.claude/commands/`) run those skills on Sonnet 5.6 for that turn, at the session's effort. Start them in a new session: a model change re-reads the whole context uncached.
 
 ## Availability
 

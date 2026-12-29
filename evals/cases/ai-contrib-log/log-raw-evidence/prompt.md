@@ -1,6 +1,7 @@
 ---
 name: log-raw-evidence
 skill: ai-contrib-log
+claude_model: claude-sonnet-5-6
 tier: knowledge
 scenario: smoke
 tools: [Read, Glob, Grep]

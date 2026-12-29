@@ -1,6 +1,7 @@
 ---
 name: know-rollover-rule
 skill: ai-sprint-radar
+claude_model: claude-sonnet-5-6
 tier: knowledge
 scenario: smoke
 today: 2026-09-03

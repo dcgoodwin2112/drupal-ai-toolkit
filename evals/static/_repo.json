@@ -182,6 +182,12 @@
    "description": "Copilot standalone and parent installs, conflicts and private activity hooks",
    "check": "command",
    "run": "python3 scripts/contrib/test_setup_copilot.py"
+  },
+  {
+   "id": "R31",
+   "description": "Draft checker: citations, revisions, counts and form",
+   "check": "command",
+   "run": "python3 scripts/contrib/test_draft_check.py"
   }
  ]
 }

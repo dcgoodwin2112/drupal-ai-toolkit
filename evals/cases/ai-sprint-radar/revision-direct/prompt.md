@@ -1,6 +1,7 @@
 ---
 name: revision-direct
 skill: ai-sprint-radar
+claude_model: claude-sonnet-5-6
 tier: regression
 scenario: smoke
 tools: [Read, Glob, Grep]

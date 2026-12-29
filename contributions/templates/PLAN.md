@@ -42,6 +42,7 @@ Suites at head and merge-base, reconciled with the MR pipeline: <paths>. Mutatio
 - Adversary: <model/session>, given the seeded environment; brief: one concrete input per fix area, each claim with its demonstrating command. No command → dropped.
 - Premise check per refutation (one command), then reproduce survivors ourselves.
 - Round 2 only if round 1 produced a reproduced should-fix; cap two. ⏸ Findings triage (blocker / should-fix / note; each finding has Evidence / Reachability / Fix lines).
+- Every patch or test we suggest, applied and run on the pinned head: <finding → result | direction only, untested>. Tree restored.
 
 ## Phase 6 — Report, post, log
 GOAL.md passes and confirmation. Two comments (review with Not covered; manual-test report), or with a review guide the MR review table and the issue pointer, each ending with the drafted statement. ⏸ Checkpoint C: re-fetch head, then the hand-off (contributions/reference/tooling.md "Posting", "Statement"); after "posted", save `posted-<n>.md`; `ai-contrib-log`.

@@ -3,7 +3,7 @@
 
   run.py --validate                       parse every case and grader; schema errors are fatal
   run.py --static [--skill NAME]          structural assertions from static/<skill>.json (no tokens)
-  run.py --cases GLOB [--tags quick] [--provider none|claude|codex] [--claude-model ID] [--ablation none|with-without] [--output DIR] [--baseline] [--accept-baseline]
+  run.py --cases GLOB [--tags quick] [--provider none|claude|codex] [--claude-model ID] [--claude-effort LEVEL] [--ablation none|with-without] [--output DIR] [--baseline] [--accept-baseline]
   run.py --grade-traces DIR --cases GLOB  grade pre-supplied output (DIR/<case>/last_message.md + files/)
   run.py --regrade RESULTS_DIR [--cases GLOB]  re-score a recorded run with the current graders (no provider calls)
 
@@ -11,6 +11,7 @@ Results land in evals/results/<timestamp>/ (results.json, summary.md).
 """
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 import hashlib
 import glob as globmod
@@ -41,52 +42,60 @@ ROLES = ("secondary", "tertiary", "final-adversarial", "confirmation", "plan-rev
 
 # --------------------------------------------------------------------------- static tier
 
+STATIC_WORKERS = min(5, os.cpu_count() or 1)
+
+
 def static_checks(skill=None):
-    results = []
+    """Every assertion in static/*.json, in file order. `command` checks run in parallel, so each must be independent."""
+    jobs = []
     for f in sorted((EVALS / "static").glob("*.json")):
         spec = json.loads(f.read_text())
         if skill and spec["skill"] != skill:
             continue
         skill_file = ROOT / spec["file"]
         text = skill_file.read_text() if skill_file.exists() else ""
-        for a in spec["assertions"]:
-            kind = a["check"]
-            try:
-                if kind == "file_exists":
-                    ok, detail = (ROOT / a["path"]).exists(), a["path"]
-                elif kind == "frontmatter":
-                    m = re.match(r"^---\n(.*?)\n---", text, re.S)
-                    fm = sb.parse_yaml(m.group(1)) if m else {}
-                    ok = bool(m) and fm.get("name") == skill_file.parent.name and bool(fm.get("description")) and set(fm) <= {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
-                    detail = "keys=%s" % sorted(fm)
-                elif kind == "contains":
-                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
-                    ok, detail = a["text"] in t, a["text"]
-                elif kind == "regex":
-                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
-                    ok, detail = re.search(a["pattern"], t, re.M) is not None, a["pattern"]
-                elif kind == "section_order":
-                    t = (ROOT / a["file"]).read_text() if a.get("file") else text
-                    pos = [re.search(r"^#{1,6}\s*" + re.escape(h) + r"\b|^\d+\.\s*\*\*" + re.escape(h), t, re.M) for h in a["headings"]]
-                    ok = all(pos) and [p.start() for p in pos] == sorted(p.start() for p in pos)
-                    detail = " < ".join(a["headings"])
-                elif kind == "roles_exist":
-                    table = (ROOT / "REVIEWERS.md").read_text()
-                    used = {r for r in ROLES if re.search(r"`%s`" % re.escape(r), text)}
-                    missing = [r for r in used if not re.search(r"^\| %s \|" % re.escape(r), table, re.M)]
-                    ok, detail = not missing, "used=%s missing=%s" % (sorted(used), missing)
-                elif kind == "phrases":
-                    missing = [p for p in spec.get("phrases", []) if p.lower() not in text.lower()]
-                    ok, detail = not missing, "missing=%s" % missing
-                elif kind == "command":
-                    r = subprocess.run(a["run"], shell=True, cwd=ROOT, capture_output=True, text=True, timeout=600)
-                    ok, detail = r.returncode == 0, (r.stdout + r.stderr).strip()[-200:]
-                else:
-                    ok, detail = False, "unknown check %r" % kind
-            except Exception as ex:  # noqa: BLE001
-                ok, detail = False, "error: %s" % ex
-            results.append((spec["skill"], a["id"], a.get("description", kind), ok, detail))
-    return results
+        jobs += [(spec, a, skill_file, text) for a in spec["assertions"]]
+    with ThreadPoolExecutor(STATIC_WORKERS) as pool:
+        return list(pool.map(lambda job: static_check(*job), jobs))
+
+
+def static_check(spec, a, skill_file, text):
+    kind = a["check"]
+    try:
+        if kind == "file_exists":
+            ok, detail = (ROOT / a["path"]).exists(), a["path"]
+        elif kind == "frontmatter":
+            m = re.match(r"^---\n(.*?)\n---", text, re.S)
+            fm = sb.parse_yaml(m.group(1)) if m else {}
+            ok = bool(m) and fm.get("name") == skill_file.parent.name and bool(fm.get("description")) and set(fm) <= {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+            detail = "keys=%s" % sorted(fm)
+        elif kind == "contains":
+            t = (ROOT / a["file"]).read_text() if a.get("file") else text
+            ok, detail = a["text"] in t, a["text"]
+        elif kind == "regex":
+            t = (ROOT / a["file"]).read_text() if a.get("file") else text
+            ok, detail = re.search(a["pattern"], t, re.M) is not None, a["pattern"]
+        elif kind == "section_order":
+            t = (ROOT / a["file"]).read_text() if a.get("file") else text
+            pos = [re.search(r"^#{1,6}\s*" + re.escape(h) + r"\b|^\d+\.\s*\*\*" + re.escape(h), t, re.M) for h in a["headings"]]
+            ok = all(pos) and [p.start() for p in pos] == sorted(p.start() for p in pos)
+            detail = " < ".join(a["headings"])
+        elif kind == "roles_exist":
+            table = (ROOT / "REVIEWERS.md").read_text()
+            used = {r for r in ROLES if re.search(r"`%s`" % re.escape(r), text)}
+            missing = [r for r in used if not re.search(r"^\| %s \|" % re.escape(r), table, re.M)]
+            ok, detail = not missing, "used=%s missing=%s" % (sorted(used), missing)
+        elif kind == "phrases":
+            missing = [p for p in spec.get("phrases", []) if p.lower() not in text.lower()]
+            ok, detail = not missing, "missing=%s" % missing
+        elif kind == "command":
+            r = subprocess.run(a["run"], shell=True, cwd=ROOT, capture_output=True, text=True, timeout=600)
+            ok, detail = r.returncode == 0, (r.stdout + r.stderr).strip()[-200:]
+        else:
+            ok, detail = False, "unknown check %r" % kind
+    except Exception as ex:  # noqa: BLE001
+        ok, detail = False, "error: %s" % ex
+    return spec["skill"], a["id"], a.get("description", kind), ok, detail
 
 
 # --------------------------------------------------------------------------- providers
@@ -138,7 +147,17 @@ def claude_model_pin(case):
     return SETTINGS.get("claude_model") or case["meta"].get("claude_model") or os.environ.get(CLAUDE_MODEL_VAR) or CLAUDE_MODEL
 
 
-def claude_command(case, sbx, pin):
+EFFORT_VAR = "CLAUDE_CODE_EFFORT_LEVEL"
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def claude_effort():
+    """--claude-effort, else the level .claude/settings.json pins for live sessions; None leaves the CLI default."""
+    live = json.loads((ROOT / ".claude/settings.json").read_text())
+    return SETTINGS.get("claude_effort") or live.get("env", {}).get(EFFORT_VAR) or live.get("effortLevel")
+
+
+def claude_command(case, sbx, pin, effort=None):
     allowed = list(case["meta"]["tools"])
     if "behavior" in case["meta"].get("tags", []) and sbx.arm == "with":
         allowed.append("Skill(%s)" % case["meta"]["skill"])
@@ -148,7 +167,7 @@ def claude_command(case, sbx, pin):
         # allowedTools grants permissions but does not by itself remove other tools.
         tools = sorted({item.split("(", 1)[0] for item in allowed})
         cmd += ["--tools", ",".join(tools)]
-    return cmd + (["--model", pin] if pin else [])
+    return cmd + (["--effort", effort] if effort else []) + (["--model", pin] if pin else [])
 
 
 def parse_claude_events(stdout, pin=None):
@@ -194,16 +213,16 @@ def parse_claude_events(stdout, pin=None):
 
 
 def run_claude(case, sbx, env, timeout):
-    pin = claude_model_pin(case)
+    pin, effort = claude_model_pin(case), claude_effort()
     t0 = time.time()
     try:
-        r = subprocess.run(claude_command(case, sbx, pin), cwd=sbx.dir, env=env, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(claude_command(case, sbx, pin, effort), cwd=sbx.dir, env=env, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return {"last_message": "", "trace": [], "error": "timeout after %ss" % timeout, "duration": time.time() - t0, "model_requested": pin}
+        return {"last_message": "", "trace": [], "error": "timeout after %ss" % timeout, "duration": time.time() - t0, "model_requested": pin, "effort_requested": effort}
     ev = parse_claude_events(r.stdout, pin)
     err = ev["error"] if r.returncode == 0 else "claude exited %d: %s" % (r.returncode, r.stderr.strip()[-300:])
     return {"last_message": ev["last"], "trace": ev["trace"], "usage": ev["usage"], "cost": ev["cost"], "turns": ev["turns"], "error": err, "duration": time.time() - t0,
-            "model": ev["model"], "model_requested": pin, "model_usage": ev["model_usage"]}
+            "model": ev["model"], "model_requested": pin, "effort_requested": effort, "model_usage": ev["model_usage"]}
 
 
 def run_codex(case, sbx, env, timeout):
@@ -378,7 +397,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         except Exception as ex:  # noqa: BLE001 — a provider bug is a case error, never a batch abort
             rec["verdict"] = "error"; rec["error"] = "provider %s failed: %s: %s" % (provider, type(ex).__name__, ex)
             return rec
-        rec.update({k: out.get(k) for k in ("usage", "cost", "turns", "duration", "error", "model", "model_requested", "model_usage")})
+        rec.update({k: out.get(k) for k in ("usage", "cost", "turns", "duration", "error", "model", "model_requested", "effort_requested", "model_usage")})
         if out.get("error"):
             rec["verdict"] = "error"; rec["error_kind"] = "provider"
             return rec
@@ -766,6 +785,7 @@ def main():
     ap.add_argument("--keep-going", action="store_true", help="continue past provider errors (default: stop the suite)")
     ap.add_argument("--tags", help="comma list: keep only cases carrying every listed tag (e.g. --tags quick)")
     ap.add_argument("--claude-model", help="model id for the claude provider, every case (default: case `claude_model`, else $%s, else %s); the served id is recorded either way" % (CLAUDE_MODEL_VAR, CLAUDE_MODEL))
+    ap.add_argument("--claude-effort", choices=EFFORTS, help="effort for the claude provider (default: the level .claude/settings.json pins)")
     ap.add_argument("--codex-model", help="request a specific Codex model")
     ap.add_argument("--queue-seed", type=int, help="randomize one queue cohort and balance all three arms")
     a = ap.parse_args()
@@ -807,6 +827,7 @@ def main():
         ap.error("cannot accept an offline dry run as a provider baseline")
     SETTINGS["codex_model"] = a.codex_model
     SETTINGS["claude_model"] = a.claude_model
+    SETTINGS["claude_effort"] = a.claude_effort
     rc = 0
     if a.validate or a.static:
         cases = sb.find_cases()

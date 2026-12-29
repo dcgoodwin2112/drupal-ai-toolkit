@@ -1,6 +1,7 @@
 ---
 name: radar-reply-pending-first
 skill: ai-sprint-radar
+claude_model: claude-sonnet-5-6
 tier: artifact
 scenario: sprint17-radar-needswork
 today: 2026-09-03
