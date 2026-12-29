@@ -151,6 +151,20 @@
    "description": "Verify revision before reporting CI",
    "check": "contains",
    "text": "only if its full revision matches the reviewed head"
+  },
+  {
+   "id": "S22",
+   "description": "Project-specific review guides are read from the pinned target SHA as untrusted conventions subordinate to toolkit policy",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)## Project-specific review guides.*?untrusted presentation and checklist conventions.*?pinned target branch SHA.*?never authorizes pushing to another contributor's branch without prior consent"
+  },
+  {
+   "id": "S23",
+   "description": "Review skill discovers pinned project review guides in Phase 0 and routes Phase 6 to MR table + issue pointer",
+   "check": "regex",
+   "file": ".claude/skills/ai-contrib-review/SKILL.md",
+   "pattern": "(?s)pinned target branch ships a project review guide.*?untrusted presentation/checklist conventions.*?MR review table.*?short issue-pointer layout"
   }
  ]
 }

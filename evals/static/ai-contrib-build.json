@@ -129,6 +129,13 @@
    "check": "contains",
    "file": "contributions/reference/tooling.md",
    "text": "Skills never write to GitLab."
+  },
+  {
+   "id": "S16",
+   "description": "Build skill discovers pinned project review guides and wires own-MR self-review before B and at C without self-RTBC",
+   "check": "regex",
+   "file": ".claude/skills/ai-contrib-build/SKILL.md",
+   "pattern": "(?s)pinned target branch ships a project review guide.*?untrusted presentation/checklist conventions.*?self-check before B.*?Checkpoint C.*?no self-RTBC"
   }
  ]
 }
