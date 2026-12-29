@@ -48,6 +48,17 @@ An unchecked candidate is not a false alarm. Check it against the code, add it t
 - One trial per case is noisy. Use three before changing a default.
 - The set is for choosing models. Do not tune the brief on it.
 
+## Results
+
+2026-12-29: 12 cases, three trials each, high effort, reading only.
+
+| Model | Should-fix, Small | Medium | Full | Notes | Median nominal cost |
+|---|---|---|---|---|---|
+| Opus 5.6 | 6/9 | 7/9 | 21/33 | 150/234 | $1.84 |
+| Sonnet 5.6 | 6/9 | 5/9 | 21/33 | 128/234 | $0.69 |
+
+The cold read therefore runs on Sonnet for Small tier and on Opus for Medium and Full. The models that drive and audit a review did not change: this test does not cover them.
+
 ## Audit input
 
 `audit-input.md`, saved by the review before its text passes ([GOAL.md](../templates/GOAL.md)), keeps the uncorrected findings. With the pass log it can later show which audit model catches the errors. Nothing replays it yet.

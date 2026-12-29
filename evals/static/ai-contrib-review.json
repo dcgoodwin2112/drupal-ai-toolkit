@@ -98,7 +98,7 @@
    "id": "S14",
    "description": "Setup starts the cold read from the runner and keeps it out of the plan",
    "check": "regex",
-   "pattern": "(?s)\\*\\*Cold read\\*\\*.*?scripts/contrib/coldread\\.sh run.*?no plan, ledger, issue text or hypothesis"
+   "pattern": "(?s)\\*\\*Cold read\\*\\*.*?scripts/contrib/coldread\\.sh run --tier.*?Sonnet 5\\.6 on Small tier, Opus 5\\.6 on Medium and Full.*?no plan, ledger, issue text or hypothesis"
   },
   {
    "id": "S15",

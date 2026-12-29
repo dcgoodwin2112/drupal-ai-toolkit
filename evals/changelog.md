@@ -7,6 +7,9 @@ Record shared changes and synthetic eval results here. Keep live evidence privat
 - `scripts/contrib/replay.py` runs a model on past MRs with known findings and scores what
   it finds by reading. Cases are private ([format](../contributions/reference/replay.md)).
 - Reviews save the text given to the first audit pass as `audit-input.md`.
+- The cold read uses Sonnet 5.6 on Small tier and Opus 5.6 on Medium and Full
+  ([results](../contributions/reference/replay.md#results)). `coldread.sh run` now needs
+  `--tier`, so the review sets the tier before it starts the read.
 - Cold read: two runs started together no longer delete each other's reference copy, and a
   run may read its own oversized tool results when Claude Code stores them under another
   session id (before, such a run was rejected as a leak).

@@ -284,9 +284,33 @@ class ColdReadTests(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("EVAL_DDEV_DIR", None))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(3, coldread.main(["canary"]))
-            self.assertEqual(3, coldread.main(["run", "--module-path", str(self.tmp), "--base", "a", "--head", "b", "--title", "t", "--out", str(self.tmp / "out")]))
+            self.assertEqual(3, coldread.main(["run", "--module-path", str(self.tmp), "--base", "a", "--head", "b", "--title", "t", "--tier", "small", "--out", str(self.tmp / "out")]))
         self.assertIn("disabled in eval sandboxes", out.getvalue())
         self.assertFalse((self.tmp / "out").exists())
+
+    def test_tier_selects_the_model_that_runs_and_is_checked(self):
+        module = self.tmp / "example"
+        base = make_repo(module, {"a.php": "1\n"})
+        head = commit(module, {"a.php": "2\n"}, "change")
+        saved = []
+        for tier, model in (("small", "claude-sonnet-5-6"), ("medium", "claude-opus-5-6"), ("full", "claude-opus-5-6")):
+            run = {"models": {model: 1}, "turns": 1, "seconds": 1, "cost": 0, "trace": []}
+            with unittest.mock.patch.multiple(
+                    coldread, reference=lambda: self.tmp, needs_canary=lambda *_: False, claude_version=lambda: "1",
+                    launch=unittest.mock.Mock(return_value=run), judge=unittest.mock.Mock(return_value=("ok", []))), \
+                    unittest.mock.patch.object(coldread.evidence, "reviewer_path", lambda p: p), \
+                    unittest.mock.patch.object(coldread.evidence, "save_review", lambda _, rec: saved.append(rec) or {"status": "ok", "claims": 0, "served": [model]}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(0, coldread.main(["run", "--module-path", str(module), "--base", base, "--head", head, "--title", "t",
+                                                   "--tier", tier, "--out", str(self.tmp / "out")]))
+                cmd = coldread.launch.call_args.args[0]
+                self.assertEqual((model, model), (cmd[cmd.index("--model") + 1], coldread.judge.call_args.args[1]))
+            self.assertEqual((tier, model), (saved[-1]["tier"], saved[-1]["model"]))
+
+    def test_run_needs_a_tier(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            coldread.main(["run", "--module-path", "x", "--base", "a", "--head", "b", "--title", "t", "--out", "o"])
+        self.assertIn("--tier", err.getvalue())
 
     def test_selftest_passes(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
