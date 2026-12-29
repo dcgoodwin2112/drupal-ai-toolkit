@@ -21,8 +21,8 @@ PAGES = {
     "publish": (BUILD, ("Publish", "After"), "Push, pipeline, handoff, logging and follow-up"),
     "policy": (TOOLING, ("Policy and credit", "AI Compliance (MR description on a project whose template has the section)"),
                "Templates, compliance options and credit"),
-    "posting": (TOOLING, ("Posting (all projects)", "Statement (every other posted text)"),
-                "Posting mechanics and disclosure wording"),
+    "posting": (TOOLING, ("Posting (all projects)", "Statement (every other posted text)", "Project-specific review guides"),
+                "Posting mechanics, disclosure wording and project review guides"),
 }
 INTRO = """# Drupal workflow index
 

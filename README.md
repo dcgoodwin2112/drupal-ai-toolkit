@@ -100,7 +100,7 @@ Canonical location `.claude/skills/<name>/SKILL.md`; the same files are discover
 - **Purpose**: review an MR on executed evidence, not reading: pinned tree, control run at the merge-base, invariant scenarios, mutation-testing the MR's own tests, then a claim ledger where every finding cites `path:line` or a command.
 - **Loads when**: invoked by name, or asked to review or test an MR from the initiative queues, or from a radar "Review MRs" item.
 - **Output**: `PLAN.md`, `LEDGER.md`, `MANUAL-TESTS.md`, and the two-comment report with the AI-use disclosure; a Checkpoint A pause after Phase 0 before any long work; a reviewer roster (secondary, final-adversarial, confirmation, and a cold read of the whole MR by a model that sees none of our notes) from [REVIEWERS.md](REVIEWERS.md), never the author's own context.
-- **Write boundary**: read-only against GitLab; hands the user the texts, issue URLs and label lines to post by hand.
+- **Write boundary**: read-only against GitLab; hands the user the texts, issue (and MR, when applicable) URLs and label lines to post by hand.
 - **Hands off**: `ai-contrib-log`.
 
 ### ai-contrib-build — [SKILL.md](.claude/skills/ai-contrib-build/SKILL.md)
@@ -217,7 +217,7 @@ Composer prefers source checkouts for the modules listed under `config.preferred
 
 ## Guardrails and policies
 
-- Drupal's [policy on AI use when contributing](https://www.drupal.org/docs/develop/issues/issue-procedures-and-etiquette/policy-on-the-use-of-ai-when-contributing-to-drupal) requires disclosure of significant AI use. The build skill ticks the ai module MR template's AI Compliance box; every other posted text ends with a statement in the policy's example form, `AI-Generated: Yes (…)`, typed by the user from a fact checklist naming the model ids actually run, verified against the roster. Evidence goes in details blocks or attachments, never a link into this repository.
+- Drupal's [policy on AI use when contributing](https://www.drupal.org/docs/develop/issues/issue-procedures-and-etiquette/policy-on-the-use-of-ai-when-contributing-to-drupal) requires disclosure of significant AI use. The build skill ticks the ai module MR template's AI Compliance box; every other posted text ends with a statement in the policy's example form, `AI-Generated: Yes (…)`, drafted by the skill and edited by the user from a fact checklist naming the model ids actually run, verified against the roster (a module's own `docs/contribute/ai_review.md` can add a table layout and a checkbox that the user confirms, never replace the statement; see `contributions/reference/tooling.md`). Evidence goes in details blocks or attachments, never a link into this repository.
 - Confirm dependency changes with the user before editing Composer requirements.
 - Eval runs are isolated: fresh workspace and home, shimmed `glab`/`gh`/`ddev`, a fixture server instead of GitLab, no outbound network.
 - The [Drupal Code of Conduct](https://www.drupal.org/dcoc) applies in the queues and in Slack.

@@ -61,6 +61,8 @@ One card per finding; a card without the first four lines does not enter the ros
 - Severity: <blocker | should-fix | note> — <why the maintainer acts before the next tag>
 - Passes: <driver | cold-read | secondary | …>: <found | duplicate | promoted | corrected> (reference/findings.md)
 
+Table rows (review guide only): <row → F-id/N-id, per posted table>
+
 Notes (N1…): <pre-existing / out-of-scope / release-note material>
 
 # Not covered

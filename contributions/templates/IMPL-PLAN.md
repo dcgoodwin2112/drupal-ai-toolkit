@@ -8,6 +8,7 @@ Base: `<sha>` on `<branch>` (pinned <date>) → target `<target>`. Rollback ref:
 Reviewers: plan-review=<id> · secondary=<id> · plan-vs-diff=<id> · final-adversarial=<id> · confirmation=<id>
 Keep the line above exactly in that one-line `role=id · role=id` form (ids from `scripts/contrib/reviewers.sh`, `unresolved` for roles no client can run here — list those under Not covered; no table, no prose) — graders and the statement's fact checklist parse it.
 Baseline suites at base: <suite → counts>. CI matrix the module opts into: <previous major / max PHP / …> — green there is the definition of done for compatibility, not the local run.
+Review guide: <none | blob at commit (branch)>. Supported cores: <`core_version_requirement` at base; each **Also for** branch>.
 Related review docs (fix round): `LEDGER.md` findings <F1…Fn>; acceptance items below cite them.
 
 ## Acceptance ledger

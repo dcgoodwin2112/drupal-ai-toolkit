@@ -520,6 +520,14 @@ class ContextTests(unittest.TestCase):
         self.assertEqual([(r[1], r[2]) for r in rows[4:]], [("issue", "12"), ("mr", "12")])  # system notes filtered
         self.assertTrue(all(a for p, a in calls if "/notes?" in p))  # notes go through the auth-capable path
 
+    def test_mr_description_follows_its_mr(self):
+        mr = dict(self.MR, description="## Also for\n- 1.0.x")
+        for mr_iid, responses in [(1, [self.ISSUE, mr, []]), (None, [self.ISSUE, [mr], []])]:
+            with patch.object(contrib, "_get", side_effect=responses):
+                rows = contrib.context("evalmod#1000001", mr_iid=mr_iid, with_notes=False)
+            self.assertEqual([r[0] for r in rows], ["issue", "description", "mr", "description", "pipeline"])
+            self.assertEqual(rows[3], ("description", "project/evalmod!1", "## Also for\n- 1.0.x"))
+
     def test_pipeline_requires_current_revision(self):
         from unittest.mock import patch
         fake, _ = self._fake()
@@ -668,7 +676,7 @@ class FixtureIntegrationTests(unittest.TestCase):
             r = self._run(port, "context", "evalmod#1000001", "--mr", "1")
             self.assertEqual(r.returncode, 0, r.stderr)
             kinds = [l.split("\t")[0] for l in r.stdout.splitlines() if l and not l.startswith((">>>",)) and "\t" in l]
-            self.assertEqual(kinds[:4], ["issue", "description", "mr", "pipeline"])
+            self.assertEqual(kinds[:5], ["issue", "description", "mr", "description", "pipeline"])
             self.assertEqual(kinds.count("note"), 2)  # one issue note, one non-system MR note
             self.assertNotIn("missing", kinds)
             # bare form of the notes path also resolves (lenient match on the empty stored query)

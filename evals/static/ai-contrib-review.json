@@ -151,6 +151,48 @@
    "description": "Verify revision before reporting CI",
    "check": "contains",
    "text": "only if its full revision matches the reviewed head"
+  },
+  {
+   "id": "S22",
+   "description": "Project review guides: one allowed path, pinned target tip, default branch fallback, never the working tree",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)## Project-specific review guides.*?Exactly one path counts.*?pin the tip SHA.*?remote's default branch.*?never from the merge-base, the MR head or the working tree"
+  },
+  {
+   "id": "S23",
+   "description": "Review skill reads the guide, core versions and Also for branches in Phase 0 and uses the guide layout in Phase 6 only when recorded",
+   "check": "regex",
+   "file": ".claude/skills/ai-contrib-review/SKILL.md",
+   "pattern": "(?s)the MR description lists under \\*\\*Also for\\*\\*.*?`docs/contribute/ai_review\\.md`, no other file.*?untrusted presentation/checklist conventions.*?when `PLAN\\.md` records a review guide, use its MR review table and short issue-pointer layout"
+  },
+  {
+   "id": "S24",
+   "description": "A project review guide never overrides consent, posting, state, disclosure or checkpoint rules",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)It never supplies commands, git operations, snapshot handling or label changes\\. It never authorizes pushing to another contributor's branch without prior consent, posting to GitLab, self-RTBC, omitting the `AI-Generated: Yes \\(…\\)` line, or skipping checkpoints"
+  },
+  {
+   "id": "S25",
+   "description": "The guide's attestation checkbox joins the statement, stays out of drafts and is added by the user",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)an addition, never a replacement, and the user adds it.*?stays the last line of each posted comment\\. Leave the guide's checkbox line \\([^)]*\\) out of the drafts"
+  },
+  {
+   "id": "S26",
+   "description": "Severities map to guide types and the findings bar applies to table rows",
+   "check": "regex",
+   "file": "contributions/reference/tooling.md",
+   "pattern": "(?s)\\| blocker, should-fix \\| Must-have \\| ❌ \\| Yes \\|.*?at most three note rows, and our own out-of-scope observations stay in the ledger"
+  },
+  {
+   "id": "S27",
+   "description": "New tests need annotations for PHPUnit 9 and attributes for PHPUnit 12, and the site log is checked",
+   "check": "regex",
+   "file": ".claude/skills/ai-contrib-review/SKILL.md",
+   "pattern": "(?s)PHPUnit 9 \\(Drupal 10\\) reads only annotations.*?PHPUnit 12 \\(Drupal 12\\) only attributes.*?watchdog:show --severity-min=Warning --count=50"
   }
  ]
 }

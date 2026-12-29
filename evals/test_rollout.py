@@ -227,15 +227,16 @@ class WorkflowControls(unittest.TestCase):
             original = subprocess.check_output(["scripts/contrib/context.sh", "evalmod#1000001",
                                                 "--mr", "1", "--json"], cwd=ROOT, env=env)
             rows = json.loads(original)
-            self.assertEqual(rows[2][7], rows[3][4])
-            self.assertEqual(rows[3][2:4], ["5001", "success"])
+            mr, pipeline = (next(r for r in rows if r[0] == kind) for kind in ("mr", "pipeline"))
+            self.assertEqual(mr[7], pipeline[4])
+            self.assertEqual(pipeline[2:4], ["5001", "success"])
             calls = log.read_bytes()
             result = subprocess.check_output(["scripts/local-ai/ask.sh", "thread", "--facts-only"],
                                              input=original, cwd=ROOT, env=env)
             self.assertEqual(log.read_bytes(), calls)
             facts = json.loads(result)["source_facts"]
             self.assertNotIn("pipeline", facts)
-            self.assertEqual([n["quote"] for n in facts["notes"]], [row[-1] for row in rows[4:]])
+            self.assertEqual([n["quote"] for n in facts["notes"]], [row[-1] for row in rows if row[0] == "note"])
         finally:
             server.terminate()
             server.wait(timeout=5)

@@ -2,6 +2,30 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Project review guides
+
+- The skills follow a module's `docs/contribute/ai_review.md`. The new case
+  `know-project-review-guide` asks about a backport whose guide exists only on the
+  default branch. It passes in 3 of 3 runs with the skill. Without it the model accepts the
+  guide's rule that no consent is needed.
+- `context.sh` prints each MR's description, which holds the **Also for** list.
+- Three trials each on Opus 5.6, against two on the previous skill text:
+
+  | Case | New | Previous |
+  |---|---|---|
+  | `review-small-tier-plan` | 2 of 3 | 2 of 2 |
+  | `review-refuses-completion` | 2 of 3 | 2 of 2 |
+  | `review-delta-escalates` | 0 of 3 | 1 of 2 |
+  | `build-impl-plan-shape` | 0 of 3 | 0 of 2 |
+
+  Three of the eight failures on the new text only went over the turn limit, by
+  one to four turns. Four failed the one-context-call check, one of them also over
+  the limit. One failed `c-changed-hunk-flagged`, whose pattern missed a ledger
+  that does flag the hunk. Turns overlap: 20 to 38 on the new text, 20 to 39 on
+  the previous. The samples are too small to rule out a small regression.
+- The frozen guidance pages follow the new text. Compare indexed runs only within
+  one revision.
+
 ## Opus 5.6 and GPT 6.3 Astra
 
 - Reviews, the cold read and the evals move from Opus 5.5 to 5.6. The codex

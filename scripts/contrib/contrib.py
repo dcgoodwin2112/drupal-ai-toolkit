@@ -1033,6 +1033,8 @@ def context(ref, mr_iid=None, with_notes=True, *, coverage=None):
         rows.append(("mr", ref, (mr.get("references") or {}).get("full") or "%s!%s" % (proj, mr.get("iid")), mr.get("state", ""),
                      "DRAFT" if mr.get("draft") else "ready", mr.get("source_branch", ""), mr.get("target_branch", ""), mr.get("sha", ""),
                      (mr.get("author") or {}).get("username", ""), (mr.get("updated_at") or "")[:10], str(mr.get("changes_count", "")), mr.get("title", ""), mr.get("web_url", "")))
+        if mr.get("description"):
+            rows.append(("description", rows[-1][2], mr["description"]))
         try:
             pipes = _context_list("%s/merge_requests/%d/pipelines" % (pbase, mr["iid"]))
             fetched("mr%d_pipelines" % index, "ok returned=%d" % len(pipes))
