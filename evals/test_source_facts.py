@@ -104,6 +104,17 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(rows[3][3], "none")
         self.assertEqual(source.thread(json.dumps(rows))["notes"][0]["scope"], "mr")
 
+    def test_mr_description_is_accepted_only_after_its_mr(self):
+        rows = json.loads(CASES["locale"].source)
+        i = next(n for n, r in enumerate(rows) if r[0] == "mr")
+        body = ["description", rows[i][2], "## Also for\n- 1.0.x"]
+        plain = source.thread(json.dumps(rows))
+        self.assertEqual(source.thread(json.dumps(rows[:i + 1] + [body] + rows[i + 1:])), plain)
+        for bad in (rows[:i + 1] + [["description", "ai!1", "x"]] + rows[i + 1:], rows[:i + 2] + [body] + rows[i + 2:],
+                    rows[:i + 1] + [body, body] + rows[i + 1:]):
+            with self.assertRaises(source.Unsupported):
+                source.thread(json.dumps(bad))
+
     def test_gold_rejects_mutations(self):
         for name in ("typed", "retry", "locale"):
             case = CASES[name]

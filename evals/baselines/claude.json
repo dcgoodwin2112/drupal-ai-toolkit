@@ -287,6 +287,24 @@
   "from": "20260909T051932Z"
  },
  {
+  "case": "know-project-review-guide",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "cost": 0.3050626,
+  "from": "base"
+ },
+ {
+  "case": "know-project-review-guide",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-opus-5-6",
+  "turns": 13,
+  "cost": 0.2597224,
+  "from": "base"
+ },
+ {
   "case": "know-push-others-mr",
   "arm": "with",
   "verdict": "pass",

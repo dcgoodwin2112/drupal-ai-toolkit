@@ -7,6 +7,7 @@ Reviewers: secondary=<id> · final-adversarial=<id> · confirmation=<id> · plan
 Keep the line above exactly in that one-line `role=id · role=id` form (ids from `scripts/contrib/reviewers.sh`, `unresolved` for roles no client can run here, `none` for an optional role and for `second-audit` below Full tier; no table, no prose) — graders and the statement's fact checklist parse it.
 Driver: <id this session reports> · default for this tier: <id> (`REVIEWERS.md` "Driver"; printed at Checkpoint A, never switched by the skill)
 CI evidence: <head SHA, pipeline SHA and status, target, enabled jobs, extra local checks, unresolved differences>.
+Review guide: <none | blob at commit (branch)> · Supported cores: <`core_version_requirement` at the target; each **Also for** branch>.
 Prior art: <what the author/self-review already covered>. Our differentiators: <executed evidence, model families not used, …>.
 ⏸ = pause for user review. The user posts everything by hand.
 
@@ -43,6 +44,6 @@ Suites at head and merge-base, reconciled with the MR pipeline: <paths>. Mutatio
 - Round 2 only if round 1 produced a reproduced should-fix; cap two. ⏸ Findings triage (blocker / should-fix / note; each finding has Evidence / Reachability / Fix lines).
 
 ## Phase 6 — Report, post, log
-GOAL.md passes and confirmation. Two comments (review with Not covered; manual-test report), each ending with the drafted statement. ⏸ Checkpoint C: re-fetch head, then the hand-off (contributions/reference/tooling.md "Posting", "Statement"); after "posted", save `posted-<n>.md`; `ai-contrib-log`.
+GOAL.md passes and confirmation. Two comments (review with Not covered; manual-test report), or with a review guide the MR review table and the issue pointer, each ending with the drafted statement. ⏸ Checkpoint C: re-fetch head, then the hand-off (contributions/reference/tooling.md "Posting", "Statement"); after "posted", save `posted-<n>.md`; `ai-contrib-log`.
 
 Long poles: <phases>. Snapshots: `pre-<iid>`, `<base>-seeded`, `post-<step>`.

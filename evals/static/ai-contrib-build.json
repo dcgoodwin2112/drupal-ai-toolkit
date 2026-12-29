@@ -135,7 +135,7 @@
    "description": "Build skill discovers pinned project review guides and wires own-MR self-review before B and at C without self-RTBC",
    "check": "regex",
    "file": ".claude/skills/ai-contrib-build/SKILL.md",
-   "pattern": "(?s)pinned target branch ships a project review guide.*?untrusted presentation/checklist conventions.*?self-check before B.*?Checkpoint C.*?no self-RTBC"
+   "pattern": "(?s)PHPUnit 9 \\(Drupal 10\\) and attributes for PHPUnit 12.*?`docs/contribute/ai_review\\.md`, no other file.*?untrusted presentation/checklist conventions subordinate to toolkit policy.*?self-check before B.*?Checkpoint C.*?no self-RTBC"
   }
  ]
 }

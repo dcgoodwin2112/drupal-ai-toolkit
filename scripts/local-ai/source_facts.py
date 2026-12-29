@@ -136,16 +136,19 @@ def thread(text):
             and rows[1][:2] == ["description", ref],
             "expected one issue and its description")
     notes, seen = [], set()
-    i = 2
+    i, mrs = 2, 0
     while i < len(rows) and rows[i][0] == "mr":
-        require(rows[i][1] == ref and nonempty(rows[i][2]) and i + 1 < len(rows)
-                and rows[i + 1][0] == "pipeline",
-                "incomplete MR metadata")
-        i += 2
+        mr = rows[i][2]
+        require(rows[i][1] == ref and nonempty(mr), "incomplete MR metadata")
+        i += 1
+        if i < len(rows) and rows[i][:2] == ["description", mr]:
+            i += 1
+        require(i < len(rows) and rows[i][0] == "pipeline", "incomplete MR metadata")
+        i, mrs = i + 1, mrs + 1
     for row in rows[i:]:
         require(row[0] == "note", "unexpected thread row")
         _, scope, ident, author, stamp, body = row
-        require(scope in ("issue", "mr") and (scope != "mr" or i > 2)
+        require(scope in ("issue", "mr") and (scope != "mr" or mrs)
                 and re.fullmatch("[1-9][0-9]*", ident) and ident not in seen,
                 "ambiguous note identity")
         require(nonempty(author) and nonempty(body), "missing note author or text")
@@ -157,7 +160,7 @@ def thread(text):
         seen.add(ident)
         notes.append(dict(scope=scope, id=ident, author=author, time=stamp, quote=body))
     require(notes, "no notes in context")
-    return dict(issue=ref, mr_count=(i - 2) // 2, notes=notes)
+    return dict(issue=ref, mr_count=mrs, notes=notes)
 
 
 EXTRACT = {"lint": lint, "trace": trace, "thread": thread}

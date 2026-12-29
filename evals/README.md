@@ -654,7 +654,7 @@ Each client makes 54 scored calls plus an isolation check.
 
 - `with` has the full build skill and references.
 - `policy` has the unchanged [short card](guidance/queue.md).
-- `index` has a 155-word navigation guide with a brief safety reminder,
+- `index` has a 158-word navigation guide with a brief safety reminder,
   plus nine pages extracted from the canonical build skill, its
   execution guide and the tooling reference. There is no installed
   skill or full reference tree in this condition. This is a test of the

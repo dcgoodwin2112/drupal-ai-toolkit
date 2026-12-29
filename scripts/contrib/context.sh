@@ -6,6 +6,7 @@
 # Lines: issue <ref> <state> <labels> <assignees> <updated> <title> <url>
 #        description <ref> <<< … >>>
 #        mr <ref> <mr-ref> <state> DRAFT|ready <source> <target> <head-sha> <author> <updated> <changes> <title> <url>
+#        description <mr-ref> <<< … >>>  (only when the MR has one)
 #        pipeline <mr-ref> <id> <status> <sha> <url>
 #        status unverified = none of the returned pipeline revisions matched the MR head.
 #        For a merged-results pipeline, verify target and parents independently.

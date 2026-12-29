@@ -1,12 +1,12 @@
 {
+  "workflow.md": "874d6ec791a79c323cb22d83ceafba7059bf51bdb06f6f74a89912a4303de3b0",
   "guide/approval.md": "b1bfa9256ecd53a9fedd8f9075cf8853b86bc8404878e6589368ec9d8c503a72",
-  "guide/intake.md": "5e69fc09cbeabbb5c8326e650bbd6893a5d7d9eb40fb74ac1390f3b694587099",
-  "guide/integration.md": "081af52132eb2fe3024a4f738d5195c3e1fc480c50c0662f48aff60aa94d8645",
+  "guide/intake.md": "a6ab8df854cbab0c20c06d016f9211d4f42eeaf69929b6df73e2c293bcdfe19f",
   "guide/plan.md": "6846f7fa74bebc88219e42ba4ab86b74d83f23680e691097281d7ccbe971eca9",
-  "guide/policy.md": "29618cf71e08f3d8b30a5d4136fbdf6aeff91730e82cc29bf608b996f8610aba",
-  "guide/posting.md": "c6e32c50ac7e7cb2d1d2542b544e6b74f8b4c64a5b0505c403cd398648ed971b",
-  "guide/publish.md": "bf5530c0770e5ad1bf39d3204af35fa637a089b55be41d16cefe6a31de304b9d",
   "guide/setup.md": "0b608e230b38dd13b37805e147d4fd9d6375dfae78b85e27725830c8b1969d18",
   "guide/stage.md": "40590ca025d44e7930838b57a931173589a36d84bedf02009edbedd58f5171c4",
-  "workflow.md": "874d6ec791a79c323cb22d83ceafba7059bf51bdb06f6f74a89912a4303de3b0"
+  "guide/integration.md": "e63ec4df753225075a08b8c424a3f83ab7e2d7c119207f297163c6ecc0b1b09d",
+  "guide/publish.md": "327e99e6ad7c61b1d85a52548d5a8d5038edce8fd3aeb6af8940084f400e8be1",
+  "guide/policy.md": "5bd1ac5a65af560043c6912dcc9f098f53fa574d6f7d7a0fac9f88a66ae60a82",
+  "guide/posting.md": "66865e823c12e039d17ae487ebe8770a73a633a0063f4493da6f40968be6ee32"
 }
