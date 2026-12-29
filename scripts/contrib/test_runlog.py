@@ -513,6 +513,15 @@ class ModelTests(unittest.TestCase):
             self.assertNotIn("tool_use_id", rec["subagents"][0])
             self.assertEqual(rec["subagent_records"], 0)  # the old in-transcript count stays as it was
 
+    def test_queued_attachment_does_not_stretch_the_subagent_span(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = with_model(skill_run("ai-contrib-review", n=3), "claude-fable-5-2")
+            sub = with_model([tool("Read", req="s1", i=20, sidechain=True)], "claude-opus-5-5")
+            queued = {"type": "attachment", "attachment": {"type": "queued_command"}, "timestamp": run[0]["timestamp"]}
+            rec = self.record([human("go")] + run, tmp, {
+                "agent-a1": ({"agentType": "general-purpose", "toolUseId": run[1]["message"]["content"][0]["id"]}, [queued] + sub)})
+            self.assertEqual((rec["subagents"][0]["started"], rec["subagents"][0]["ended"]), (sub[0]["timestamp"], sub[0]["timestamp"]))
+
     def test_item_records_follow_the_review_dir_without_a_skill_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             rd = lambda iid, req, i: tool("Read", {"file_path": "/x/contributions/issues/%s/LEDGER.md" % iid}, req=req, i=i)

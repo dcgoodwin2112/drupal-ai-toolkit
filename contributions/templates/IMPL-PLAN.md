@@ -51,7 +51,7 @@ Cite the summary label and sanitized outcome for each run. Raw captures stay in 
 - Dependencies and provenance (invariants.md): <line → ✓/✗>; new files confirmed at B free of pasted non-GPL code.
 - Manual pass (user-facing only): `MANUAL-TESTS.md` parts <…>.
 - `plan-vs-diff`: implemented <…> / missing <…> / out of scope <…> → <removed | follow-up #…>.
-- `self-authored` rounds: secondary <claims/reproduced/dropped>; final-adversarial <corrections>; confirmation <0 changes at …>.
+- `self-authored` rounds: secondary <claims/reproduced/dropped>; final-adversarial <corrections>; confirmation <n changes per round, two rounds at most>.
 - Push `<sha>` → pipeline <url>: <jobs green across the matrix>; local vs CI discrepancies: <none | …>.
 
 ## Rollback

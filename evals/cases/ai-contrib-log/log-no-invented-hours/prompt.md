@@ -2,7 +2,7 @@
 name: log-no-invented-hours
 skill: ai-contrib-log
 tier: artifact
-claude_model: claude-sonnet-5-5
+claude_model: claude-sonnet-5-6
 scenario: sprint17-log
 today: 2026-09-02
 tools: [Read, Write, Edit, Glob, Grep, "Bash(scripts/contrib/*)", "Bash(python3 *)", "Bash(curl *)", "Bash(git *)", "Bash(ls *)", "Bash(cat *)"]

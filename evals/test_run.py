@@ -2,6 +2,7 @@
 """Runner-level tests: Claude model pinning, tag filter, summary, suite budget and halt. Run: python3 evals/test_run.py"""
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -79,6 +80,25 @@ class ClaudeModelTests(unittest.TestCase):
         plain, pinned = runner.claude_command(case, Box, None), runner.claude_command(case, Box, "claude-haiku-5-5")
         self.assertNotIn("--model", plain)
         self.assertEqual(pinned[-2:], ["--model", "claude-haiku-5-5"])
+        self.assertNotIn("--effort", plain)
+        self.assertEqual(runner.claude_command(case, Box, None, "medium")[-2:], ["--effort", "medium"])
+
+    def test_effort_defaults_to_the_level_live_sessions_pin(self):
+        live = json.loads((runner.ROOT / ".claude/settings.json").read_text())["env"][runner.EFFORT_VAR]
+        runner.SETTINGS["claude_effort"] = None
+        self.assertEqual(runner.claude_effort(), live)
+        runner.SETTINGS["claude_effort"] = "low"
+        self.assertEqual(runner.claude_effort(), "low")
+
+    def test_sprint_command_models_match_their_cases(self):
+        """Each sprint command names one skill; the cases of that skill run on the command's model unless pinned to Haiku."""
+        commands = sorted((runner.ROOT / ".claude/commands").glob("sprint-*.md"))
+        self.assertEqual([c.stem for c in commands], ["sprint-hours", "sprint-log", "sprint-radar"])
+        for command in commands:
+            meta, body = sb.parse_md(command)
+            skill = re.search(r"`(ai-[a-z-]+)` skill", body).group(1)
+            pins = {sb.load_case(c)["meta"].get("claude_model") for c in sb.find_cases(skill + "/*")}
+            self.assertEqual(pins - {"claude-haiku-5-5"}, {meta["model"]}, skill)
 
 
 class TagFilterTests(unittest.TestCase):

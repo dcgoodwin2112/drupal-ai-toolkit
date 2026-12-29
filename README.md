@@ -87,6 +87,8 @@ Two Stop hooks in `.claude/settings.json` close the loop: one warns when GitLab 
 
 Canonical location `.claude/skills/<name>/SKILL.md`; the same files are discovered from `.agents/skills/` by any [Agent Skills](https://agentskills.io/specification) client, with VS Code Copilot prompt adapters in `.github/prompts/`. Every external write is approval-gated and no skill merges anything. Scripts collect facts and models judge them: each skill names the exact `scripts/contrib/*.sh` call for every fetch and carries a call budget the evals enforce.
 
+In Claude Code, `/sprint-radar`, `/sprint-log` and `/sprint-hours` run the radar, log and hours skills on Sonnet 5.6. Start them in a new session.
+
 ### ai-sprint-radar — [SKILL.md](.claude/skills/ai-sprint-radar/SKILL.md)
 
 - **Purpose**: rank the current sprint's queue — reviewable MRs before pickups, then high-value off-sprint issues — against an optional private expertise profile (fit, urgency, verifiability).

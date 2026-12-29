@@ -193,6 +193,31 @@
    "check": "regex",
    "file": ".claude/skills/ai-contrib-review/SKILL.md",
    "pattern": "(?s)PHPUnit 9 \\(Drupal 10\\) reads only annotations.*?PHPUnit 12 \\(Drupal 12\\) only attributes.*?watchdog:show --severity-min=Warning --count=50"
+  },
+  {
+   "id": "S28",
+   "description": "One review per session, new session offered before Phase 0",
+   "check": "regex",
+   "pattern": "(?s)One review per session\\..*?say so before Phase 0.*?only when they ask for it"
+  },
+  {
+   "id": "S29",
+   "description": "Suggested patches and tests run on the pinned head before any draft, on Small tier too",
+   "check": "regex",
+   "pattern": "(?s)Test our suggestions here\\*\\* \\(Small tier: at the end of Phase 4\\), before any draft.*?fails without its fix.*?ships no patch"
+  },
+  {
+   "id": "S30",
+   "description": "Draft check runs before confirmation, which is capped at two rounds",
+   "check": "regex",
+   "pattern": "(?s)draft_check\\.py <iid>.*?`confirmation` role verifies every correction, two rounds at most"
+  },
+  {
+   "id": "S31",
+   "description": "GOAL.md exit names what a second round may leave open",
+   "check": "regex",
+   "file": "contributions/templates/GOAL.md",
+   "pattern": "(?s)at most two rounds.*?run the command that decides it.*?cut the claim, or label the fix"
   }
  ]
 }

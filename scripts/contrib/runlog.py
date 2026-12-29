@@ -328,7 +328,8 @@ def load_subagents(transcript):
         except (OSError, ValueError):
             continue
         u = model_usage([o for o in recs if o.get("type") == "assistant"])
-        stamps = [o["timestamp"] for o in recs if o.get("timestamp")]
+        # attachments can carry the time a command was queued, minutes before the agent started
+        stamps = [o["timestamp"] for o in recs if o.get("timestamp") and o.get("type") in ("user", "assistant")]
         if not u["models"] or not stamps:
             continue
         tokens = {k: sum(t[k] for t in u["tokens_by_model"].values()) for k, _ in TOKEN_KEYS}

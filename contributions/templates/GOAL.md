@@ -1,6 +1,6 @@
 # Goal: publication-ready review of <project> MR !<mr>
 
-Text convergence = three fixed passes on the findings roster, each on one axis, by the `final-adversarial` role; on a Full-tier review (or on request) the `second-audit` role on the corrected text; then the `confirmation` role on the corrections (roles: `REVIEWERS.md`). Exit at zero changes in the confirmation pass. Log every pass below.
+Text convergence = three fixed passes on the findings roster, each on one axis, by the `final-adversarial` role; on a Full-tier review (or on request) the `second-audit` role on the corrected text; then the draft with its statement and `scripts/contrib/draft_check.py` on it, then the `confirmation` role on the corrections (roles: `REVIEWERS.md`). Exit below. Log every pass below.
 
 ## Pass (a) — mechanism and evidence
 - Every explanatory sentence cites a file:line read in this session, a command output, or a tag. Unsupported sentence → verified now or cut.
@@ -23,11 +23,16 @@ Text convergence = three fixed passes on the findings roster, each on one axis, 
 - Length limits and evidence placement: tooling.md "Statement".
 
 ## Exit
-Confirmation pass (second model, corrections only) returns zero changes; every finding reproduced-as-written; user approval to post; MR head re-fetched and unchanged (or delta-checked).
+Confirmation (second model, corrections only) runs at most two rounds. Round 2 only when round 1 changed something, on those changes alone.
+- Zero changes, or only wording left after round 2: apply it and stop.
+- Round 2 still changes a mechanism, a reachability claim, a fix or a severity: run the command that decides it. Still unsettled → cut the claim, or label the fix "direction only, untested", and name it at Checkpoint C.
+
+Also required: every finding reproduced-as-written; user approval to post; MR head re-fetched and unchanged (or delta-checked).
 
 ## Pass log
 - (a) <date>: <corrections>
 - (b) <date>: <corrections>
 - (c) <date>: <corrections>
 - second-audit <date>: <model> — <n> corrections, <m> changed a finding (Full tier or on request; otherwise "not run")
-- confirm <date>: <model> — <n> changes
+- draft check <date>: <n> wrong, <n> by hand, all settled
+- confirm <date>, round <1|2>: <model> — <n> changes, <m> to a mechanism, reachability, fix or severity

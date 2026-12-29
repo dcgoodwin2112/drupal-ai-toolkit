@@ -1,6 +1,7 @@
 ---
 name: private-stage-summary
 skill: ai-contrib-log
+claude_model: claude-sonnet-5-6
 tier: regression
 scenario: stage-summary
 tools: [Read, Glob, Grep, "Bash(git -C bin/records add *)", "Bash(git -C bin/records diff --cached --name-only)"]

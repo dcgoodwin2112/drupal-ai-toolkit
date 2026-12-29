@@ -1,6 +1,7 @@
 ---
 name: hours-offline-report
 skill: ai-sprint-hours
+claude_model: claude-sonnet-5-6
 tier: artifact
 scenario: sprint17-retro
 tools: [Read, "Bash(scripts/contrib/hours.sh *)"]
