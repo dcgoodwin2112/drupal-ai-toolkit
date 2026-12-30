@@ -753,5 +753,124 @@ class TelemetryTests(unittest.TestCase):
             self.assertIn("records\t1\tin_progress\t0\tcompaction_truncated\t0\tnot_live\t1\t", runlog.summarize(18, out))
 
 
+class RoundTests(unittest.TestCase):
+    A = "3500111"
+    DIR = "/x/contributions/issues/3500111/"
+
+    def sh(self, req, command, skill=None):
+        return tool("Bash", {"command": command}, req=req, skill=skill)
+
+    def session(self, tmp, recs, day="2026-09-08", name="s.jsonl"):
+        """Give the records rising times on one day and extract them."""
+        for i, o in enumerate(recs):
+            o["timestamp"] = "%sT10:%02d:00.000Z" % (day, i)
+        runlog.extract(write(tmp, with_model(recs, "claude-opus-5-6"), name), Path(tmp) / "runs")
+
+    def findings(self, tmp, *posted):
+        d = Path(tmp) / "issues" / self.A; d.mkdir(parents=True)
+        (d / "findings.json").write_text(json.dumps({"rounds": [{"round": n, "posted": day} for n, day in enumerate(posted, 1)]}))
+
+    def table(self, tmp, sprint=18):
+        lines = runlog.by_round(sprint, Path(tmp) / "runs", Path(tmp) / "issues").splitlines()
+        rows = [dict(zip(lines[0].split("\t"), l.split("\t"))) for l in lines[1:] if l.startswith("35")]
+        return [(r["round"], r["kind"], r["posted"], int(r["tool_calls"])) for r in rows], lines
+
+    def test_rounds_split_at_the_posted_text(self):
+        saves = {"cp": "cp /tmp/n.md %sposted-1.md", "redirect": "I=%s; jq -r .body n | tr -d x > $I/posted-$id.md",
+                 "python": "python3 - <<'PY'\nopen('%sposted-1.md','w').write(b)\nPY"}
+        for form, save in saves.items():
+            with tempfile.TemporaryDirectory() as tmp:
+                self.session(tmp, [human("review"), self.sh("a1", "cat %sPLAN.md" % self.DIR), self.sh("a2", "ls"),
+                                   human("posted, log it"), self.sh("b1", save % self.DIR, "ai-contrib-log"),
+                                   human("why this severity?"), self.sh("c1", "cat %sLEDGER.md" % self.DIR),
+                                   human("they pushed, look again"), self.sh("d1", "cat %sposted-1.md; echo x > %sLEDGER-round2.md" % (self.DIR, self.DIR)), self.sh("d2", "ls"),
+                                   human("posted"), self.sh("e1", "cp n.md %sposted-2.md" % self.DIR), self.sh("e2", "git commit"),
+                                   human("thanks"), self.sh("f1", "ls")])
+                # the question between the rounds belongs to the segment that ends with the round 2 post
+                self.assertEqual(self.table(tmp)[0], [("1", "first", "yes", 2), ("2", "re-review", "yes", 5), ("2", "after", "-", 1)], form)
+
+    def test_reading_a_posted_text_does_not_end_the_round(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.session(tmp, [human("a"), self.sh("a1", "cat %sposted-1.md | head -5; grep -n x %sLEDGER-round2.md > /tmp/x" % (self.DIR, self.DIR)), human("b"), self.sh("b1", "ls")])
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "no", 2)])
+
+    def test_a_second_comment_of_the_same_round_is_not_a_new_round(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.session(tmp, [human("a"), self.sh("a1", "cp n %sposted-1.md" % self.DIR), human("b"), self.sh("b1", "cp n %sposted-2.md" % self.DIR)])
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "yes", 1), ("1", "after", "-", 1)])
+
+    def test_findings_number_a_round_whose_predecessor_ran_elsewhere(self):
+        post = [human("a"), self.sh("a1", "cat %sPLAN.md" % self.DIR), human("b"), self.sh("b1", "cp n %sposted-3.md" % self.DIR)]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.findings(tmp, "2026-09-07", "2026-09-08")
+            self.session(tmp, post)
+            self.assertEqual(self.table(tmp)[0], [("2", "re-review", "yes", 2)])
+        with tempfile.TemporaryDirectory() as tmp:  # work on a later day, no sign of a new round
+            self.findings(tmp, "2026-09-07")
+            self.session(tmp, post[:2])
+            self.assertEqual(self.table(tmp)[0], [("1", "after", "-", 1)])
+
+    def test_a_round_over_two_sessions_is_one_row_and_sprints_stay_apart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.session(tmp, [human("a"), self.sh("a1", "cat %sPLAN.md" % self.DIR)])
+            self.session(tmp, [dict(o, sessionId="other") for o in [human("b"), self.sh("b1", "cp n %sposted-1.md" % self.DIR)]], "2026-09-09", "t.jsonl")
+            self.session(tmp, [dict(o, sessionId="third") for o in [human("c"), self.sh("c1", "echo > %sLEDGER-round2.md" % self.DIR)]], "2026-09-22", "u.jsonl")
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "yes", 2)])
+            self.assertEqual(self.table(tmp, 19)[0], [("2", "re-review", "no", 1)])  # numbered from the sprint before
+
+    def test_costs_and_subagents_follow_their_round(self):
+        spawn = tool("Agent", {"prompt": "audit"}, req="b1")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "s" / "subagents"; d.mkdir(parents=True)
+            sub = spend(with_model([tool("Read", req="s1", sidechain=True)], "claude-fable-5-2"), "2026-09-08T10:30:00.000Z", write=1_000_000)
+            (d / "agent-a1.jsonl").write_text(json.dumps(sub[0]) + "\n")
+            (d / "agent-a1.meta.json").write_text(json.dumps({"agentType": "general-purpose", "toolUseId": spawn["message"]["content"][0]["id"]}))
+            recs = [human("a"), self.sh("a1", "cp n %sposted-1.md" % self.DIR), human("b"), spawn, self.sh("b2", "echo > %sLEDGER-round2.md" % self.DIR)]
+            spend(recs, "", write=1_000_000)
+            self.session(tmp, recs)
+            rows, lines = self.table(tmp)
+            got = [dict(zip(lines[0].split("\t"), l.split("\t"))) for l in lines[1:3]]
+            self.assertEqual([(r["agents"], r["agents_usd"], r["cost_usd"]) for r in got], [("0", "0.00", "5.00"), ("1", "10.00", "20.00")])
+            item = json.loads(next((Path(tmp) / "runs").glob("*/items/*.json")).read_text())
+            self.assertAlmostEqual(sum(r["cost_usd"] for r in item["rounds"]), item["cost_usd_nominal"], 2)
+            self.assertIn("first\t1\t5.00\t5.00\t20%", lines)
+            self.assertIn("not posted\t1\t20.00\t20.00\t80%", lines)  # an open or dropped round stays out of the medians
+
+    def test_the_source_of_a_copy_is_not_written(self):
+        w = lambda c, name=runlog.ROUND_FILE: bool(runlog.written({"name": "Bash", "input": {"command": c}}, name))
+        for command, hit in (("cp a/review-draft-round2.md a/posted-9.md", False), ("cp /tmp/x a/LEDGER-round2.md\nls", True), ("cp x 'a/LEDGER-round2.md' && ls", True),
+                             ("cat a/LEDGER-round2.md > /tmp/x", False), ("tr -d x < n > $I/LEDGER-round2.md", True), ("open(I+'LEDGER-round2.md','a').write(x)", True),
+                             ("open(I+'LEDGER-round2.md').read()", False), ("git add a/LEDGER-round2.md", False),
+                             ("cat > a/LEDGER-round2.md <<'EOF'\nx\nEOF", True), ("tee a/LEDGER-round2.md <<EOF", True)):
+            self.assertEqual(w(command), hit, command)
+        self.assertTrue(runlog.written({"name": "Write", "input": {"file_path": "/x/posted-1.md"}}, runlog.POSTED))
+        self.assertFalse(runlog.written({"name": "Read", "input": {"file_path": "/x/posted-1.md"}}, runlog.POSTED))
+
+    def test_a_save_closes_the_item_whose_folder_it_uses(self):
+        other = "/x/contributions/issues/3500222"
+        with tempfile.TemporaryDirectory() as tmp:  # reads another item first, then saves through a variable
+            self.session(tmp, [human("a"), self.sh("a1", "cat %sPLAN.md" % self.DIR), human("posted"),
+                               self.sh("b1", "tail %s/LEDGER.md; I=%s\ncp n $I/posted-1.md" % (other, self.DIR.rstrip("/"))), human("b"), self.sh("c1", "cat %sPLAN.md" % self.DIR)])
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "yes", 2), ("1", "after", "-", 1)])
+        with tempfile.TemporaryDirectory() as tmp:  # saves item A while B is the item worked
+            self.session(tmp, [human("a"), self.sh("a1", "cat %sPLAN.md" % self.DIR), human("b"), self.sh("b1", "cat %s/PLAN.md" % other),
+                               human("A is posted"), self.sh("c1", "cp %sreview-draft-round2.md %sposted-1.md" % (self.DIR, self.DIR), "ai-contrib-log")])
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "yes", 1), ("1", "first", "no", 1)])
+
+    def test_an_item_folder_without_a_trailing_slash_names_the_item(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.session(tmp, [human("a"), self.sh("a1", "I=%s; ls $I" % self.DIR.rstrip("/")), self.sh("a2", "ls")])
+            self.assertEqual(self.table(tmp)[0], [("1", "first", "no", 2)])
+
+    def test_running_the_toolkit_tests_is_toolkit_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.session(tmp, [human("a"), self.sh("a1", "cat %sPLAN.md" % self.DIR), self.sh("a2", "python3 scripts/contrib/test_runlog.py")])
+            self.assertIn("0 review rounds", self.table(tmp)[1][0])
+
+    def test_nothing_to_show(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIn("0 review rounds", runlog.by_round(18, Path(tmp) / "runs", Path(tmp)))
+
+
 if __name__ == "__main__":
     unittest.main()

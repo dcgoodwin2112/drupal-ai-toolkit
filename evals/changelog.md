@@ -4,8 +4,13 @@ Record shared changes and synthetic eval results here. Keep live evidence privat
 
 ## Item costs in `runlog.py`
 
+- `runlog.sh --sprint NN --by-round` shows the cost of each review round, with totals for first
+  reviews, re-reviews and work after a post.
+- An issue folder named without a trailing slash now names the item. Before, such work went to
+  the item named earlier.
 - Toolkit work is no longer charged to the last review item. A turn where at least 1 tool call
-  in 10 touches `evals/` counts for no item, nor does what follows until an item is named.
+  in 10 touches `evals/` or the toolkit's own tests counts for no item, nor does what follows
+  until an item is named.
 - A later scan now shrinks or removes item records that it no longer supports. Rescan a sprint
   (`runlog.sh --sprint NN`) to correct records whose transcripts still exist.
 
