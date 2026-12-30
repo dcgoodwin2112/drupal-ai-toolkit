@@ -2,6 +2,16 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Checks from missed defects
+
+- `invariants.md` gains a section for HTTP responses and protocols: language prefixes in
+  generated URLs, and values that a standard defines. Both come from defects that a review
+  missed and a later change fixed.
+- New case `know-protocol-response`, Haiku 5.5, five trials: 5 of 5 with the section, 0 of 5
+  with the previous checklist and 0 of 5 without the skill.
+- A third check, for "only" and "never" in docs, was tried and left out. The answers already
+  raised it without the line.
+
 ## Replay set
 
 - `scripts/contrib/replay.py` runs a model on past MRs with known findings and scores what
