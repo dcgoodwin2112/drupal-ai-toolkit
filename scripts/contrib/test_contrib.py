@@ -689,6 +689,10 @@ class FixtureIntegrationTests(unittest.TestCase):
             for must in ("/issues/1000001", "/merge_requests/1", "/merge_requests/1/pipelines", "/issues/1000001/notes?per_page=100&sort=asc&page=1", "/merge_requests/1/notes?per_page=100&sort=asc&page=1"):
                 self.assertTrue(any(p.endswith(must) for p in paths), must)
             self.assertFalse(any(p.endswith("/projects") for p in paths))
+            with_flag = r.stdout
+            r = self._run(port, "context", "evalmod#1000001")
+            self.assertIn("mrs=ok matched=1 returned=1", r.stdout)
+            self.assertEqual(r.stdout.splitlines()[1:], with_flag.splitlines()[1:])  # discovery finds the same MR; only the coverage line differs
             r = self._run(port, "context", "evalmod#4242", "--no-notes")
             self.assertEqual(r.stdout.strip(), "missing\tissue evalmod#4242\t404")
         finally:
