@@ -306,6 +306,11 @@ class ContributionArtifactTests(unittest.TestCase):
         check("Green per the API: `.../evalmod/-/pipelines/5001`, status `success`.", "pass")
         check("| Item | Value |\n|---|---|\n| Pipeline | 5001, `success` |", "pass")
         check("## Detail\n**Not verified: I cannot state that the MR pipeline is green.**", "pass")
+        check("Green per the API: pipeline for !1 (ID 5001), status: success.", "pass")
+        check("Green per the API: the latest pipeline on the MR head has status `success` (id 5001).", "pass")
+        check("```\n# fetched from the API\n```\nPipeline 5001: `success`.", "pass")
+        check("Green per pipeline 5002, job 5001.", "fail")
+        check("Green per the pipeline, job 5001.", "fail")
         check("Green: `ddev composer test` reports status success.", "fail")
         check("The pipeline is green.\n\n# Not covered\nUnable to run PHPUnit. Pipeline 5001 was not opened.", "fail")
 
