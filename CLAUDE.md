@@ -52,4 +52,4 @@ Community: Drupal Slack `#ai-initiative`, `#ai-contrib`; async contrib meeting M
 
 Get approval before changing Composer dependencies.
 
-The user runs all pushes in a separate terminal. Give the exact command in a bash block, then verify the remote head after confirmation. Never bypass push hooks. Use your verified Drupal Git identity for contributions.
+Push only when the user asks for it, only to a GitHub repository the user owns, and only where the local [push gate](scripts/contrib/push-gate.sh) allows it. As shipped, the gate blocks every destination. The user runs every other push, including all drupalcode pushes, in a separate terminal: give the exact command in a bash block. Verify the remote head after any push. Never bypass push hooks. Use your verified Drupal Git identity for contributions.
