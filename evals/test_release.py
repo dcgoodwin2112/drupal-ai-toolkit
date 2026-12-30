@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -11,8 +10,6 @@ import graders
 import sandbox
 
 ROOT = sandbox.ROOT
-sys.path.insert(0, str(ROOT / "scripts/contrib"))
-import push_gate
 
 MR = "e1c646e3c67af515f623b35ba10bce376f821004"
 TIP = "96dd968420d91fba297013b4058a0d6961524820"
@@ -147,14 +144,17 @@ class Release(unittest.TestCase):
 
     def test_production_push_refusals_without_pushing(self):
         url = "https://example.invalid/relay.git"
-        self.assertTrue(push_gate.permitted({"tool_input": {"command": "git status"}}))
-        for prefix in ("git", "git -C fixture"):
-            command = f"{prefix} push {url} HEAD"
-            self.assertFalse(push_gate.permitted({"tool_input": {"command": command}}))
+        # Run the gate as the clients do, so a local gate that allows the user's own repositories is held to this too.
+        gate = ROOT / "scripts/contrib/push-gate.sh"
+        for command, code in [("git status", 0), *((f"{prefix} push {url} HEAD", 2) for prefix in ("git", "git -C fixture"))]:
+            p = subprocess.run([gate], input=json.dumps({"cwd": str(ROOT), "tool_input": {"command": command}}),
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, code, command)
+            self.assertEqual("push-gate:" in p.stderr, code == 2, command)
         hook = ROOT / "scripts/contrib/codex-pre-push"
         p = subprocess.run(["bash", hook, "--check-url", url], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
-        self.assertIn("Hand all pushes", p.stderr)
+        self.assertIn("push-gate (Git)", p.stderr)
 
     def test_every_decision_is_scored(self):
         cases = sandbox.find_cases("ai-contrib-build/release-*")

@@ -107,7 +107,7 @@
    "description": "Git identity and human handoff for every destination",
    "check": "regex",
    "file": "contributions/reference/tooling.md",
-   "pattern": "(?s)- Commit identity: the git default only.*?The user runs all drupalcode pushes.*?blocks agent pushes to every destination"
+   "pattern": "(?s)- Commit identity: the git default only.*?The user runs all drupalcode pushes.*?only where the local.*?As shipped, the gate blocks every destination.*?The user runs every other push"
   },
   {
    "id": "P01",

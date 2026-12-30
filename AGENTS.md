@@ -10,7 +10,7 @@ Contribution tracking, review, and implementation: `ai-contrib-review` (MR revie
 
 When **Codex** drives a contribution, follow [the Codex adapter](contributions/reference/codex.md) alongside the same project skills. Use `--driver codex` and fresh Claude CLI reviewers. Keep the human checkpoints and posting handoffs. Start Codex from this project root and [verify the push gate](contributions/reference/codex.md#one-time-setup). Claude Code and Copilot keep their existing workflows.
 
-**Push policy for both clients.** The user runs all pushes in a separate terminal. Give the exact command in a bash block, then verify the remote head after confirmation. Never bypass push hooks.
+**Push policy for both clients.** Push only when the user asks for it, only to a GitHub repository the user owns, and only where the local [push gate](scripts/contrib/push-gate.sh) allows it. As shipped, the gate blocks every destination. The user runs every other push, including all drupalcode pushes, in a separate terminal: give the exact command in a bash block. Verify the remote head after any push. Never bypass push hooks.
 
 <!-- ai-best-practices:start -->
 <!-- Do not edit by hand inside the ai-best-practices markers in AGENTS.md; this block is regenerated when you update drupal/ai_best_practices. -->
