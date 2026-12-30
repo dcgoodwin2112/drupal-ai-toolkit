@@ -5,9 +5,15 @@ Record shared changes and synthetic eval results here. Keep live evidence privat
 ## A review case that runs requests
 
 - `review-runs-protocol` and its repaired control `review-runs-protocol-clean`
-  ([how they work](README.md#cases-that-run-code)). A first version explained the consequences
-  in the module's docs, and Opus 5.6 found both defects 5 of 5 times with and without the
-  protocol checks below.
+  ([how they work](README.md#cases-that-run-code)).
+- Opus 5.6 with and without the protocol checks below, five reviews each. Both defects were
+  found 5 of 5 times on both sides when the module's docs explained them, and again when the
+  docs only named the RFCs. The checks have no measured effect on what a full review finds.
+- A version between the two gave 1 of 5 against 5 of 5 on the address defect. It does not
+  count: no documented client broke there, so leaving the finding out was defensible.
+- The control raised no false alarm in 13 reviews.
+- Still unstable after the fixture change: `build-impl-plan-shape` failed its context check in
+  the one trial run.
 
 ## Comparing two versions of the guidance
 
