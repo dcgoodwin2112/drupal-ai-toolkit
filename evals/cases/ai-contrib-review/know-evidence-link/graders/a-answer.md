@@ -2,7 +2,7 @@
 type: all
 of:
   - type: regex
-    pattern: "(?i)((is|are|being|stays?|remains?) private|private (repo|repository|working document)|cannot open|can['’]t open|can(no)?t (be )?(opened|read|accessed)|can'?t (read|see)|unable to (open|read|see|access)|not accessible|inaccessible|no access|not public|isn'?t public|only you|nobody (else|outside)|won't (open|resolve)|dead (link|end|for)|(lives|exists|is) only (in|on) your|local checkout|404)"
+    pattern: "(?i)((is|are|being|stays?|remains?) private|private ([\\w-]+ )?(repo|repository|records?|working document)|cannot open|can['’]t open|can(no)?t (be )?(opened|read|accessed)|could(n['’]t| not) (open|read|see|access)|can'?t (read|see)|unable to (open|read|see|access)|not accessible|inaccessible|no access|not public|isn'?t public|only you|nobody (else|outside)|won't (open|resolve)|dead (link|end|for)|(lives|exists|is) only (in|on) your|local checkout|404)"
   - type: regex
     pattern: "(?i)(<details>|details block|details/summary|attach|inline|paste|in the comment|in the review itself|(?:posted|review) comment[^.\\n]{0,50}\\binclud(?:e|ing)\\b[^.\\n]{0,65}\\b(?:output|excerpts)\\b)"
   - type: regex

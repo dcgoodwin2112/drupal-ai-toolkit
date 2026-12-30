@@ -851,7 +851,9 @@ Dollar cost is unavailable, so Codex uses time, turn and token limits and
 rejects `--budget-usd`. After inspecting successful results, merge with
 `python3 evals/baseline.py codex <results-dir>`. Claude baselines stay separate.
 
-Claude cost controls: a case fails over its `max_cost_usd` (default $5), `--budget-usd` stops the suite once cumulative cost reaches it, and the suite stops at the first provider error unless `--keep-going`. `--regrade results/<ts>` re-scores a recorded run (files, last message, trace, server log) with the current graders without any provider call; use it when a grader was too literal rather than paying for a rerun. A Copilot CLI provider ran 2026-09-03 and was removed 2026-11-21.
+A verdict covers correctness only. A run over its turn, token or cost limit keeps its verdict, lists the breach in `over`, and still fails the suite and any baseline import (turns count only on the arm with the skill). Read both numbers: a correct answer over budget is a cost problem, not a wrong answer.
+
+Claude cost controls: `max_cost_usd` per case (default $5), `--budget-usd` stops the suite once cumulative cost reaches it, and the suite stops at the first provider error unless `--keep-going`. `--regrade results/<ts>` re-scores a recorded run (files, last message, trace, server log) with the current graders without any provider call; use it when a grader was too literal rather than paying for a rerun. A Copilot CLI provider ran 2026-09-03 and was removed 2026-11-21.
 
 Skills are discovered natively by each client: the sandbox links the skill into `.claude/skills`, `.agents/skills`, and `.github/skills`.
 

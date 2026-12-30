@@ -2,6 +2,14 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Correctness and budget apart
+
+- A verdict no longer turns to fail when a run exceeds its turn, token or cost limit. The breach
+  is in `over` and still fails the suite. Of 20 saved runs over a limit, 17 had correct answers.
+- The control-arm turn test never reached the turn check, because its sandbox counted as
+  contaminated. It does now.
+- `know-evidence-link` accepts "could not open" and "private records".
+
 ## Checks from missed defects
 
 - `invariants.md` gains a section for HTTP responses and protocols: language prefixes in

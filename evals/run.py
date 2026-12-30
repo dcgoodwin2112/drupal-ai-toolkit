@@ -415,13 +415,15 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         usage = out.get("usage") or {}
         total = sum(int(usage.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens"))  # cache reads excluded: they repeat per turn
         rec["tokens"] = total
-        ceiling = None
+        over = []
         if total > int(meta["max_tokens"]):
-            ceiling = "token ceiling exceeded: %d" % total
-        elif out.get("cost") is not None and float(out["cost"]) > float(meta.get("max_cost_usd", DEFAULT_MAX_COST_USD.get(provider, 5))):
-            ceiling = "cost ceiling exceeded: $%.2f" % out["cost"]
-        elif arm == "with" and meta.get("max_turns") and out.get("turns") and int(out["turns"]) > int(meta["max_turns"]):
-            ceiling = "turn ceiling exceeded: %s > %s" % (out["turns"], meta["max_turns"])  # with-arm only: the control arm's turn count is the signal, not a gate
+            over.append("token ceiling exceeded: %d" % total)
+        if out.get("cost") is not None and float(out["cost"]) > float(meta.get("max_cost_usd", DEFAULT_MAX_COST_USD.get(provider, 5))):
+            over.append("cost ceiling exceeded: $%.2f" % out["cost"])
+        if meta.get("max_turns") and out.get("turns") and int(out["turns"]) > int(meta["max_turns"]):
+            over.append("turn ceiling exceeded: %s > %s" % (out["turns"], meta["max_turns"]))
+        if over:
+            rec["over"] = over
         requests = agent_requests(log)
         ctx = graders.Ctx(sbx.dir, out.get("last_message", ""), out.get("trace"), requests, sbx.pre_hashes, sbx.git_head, env=dict(env, PATH=env["PATH"]))
         ctx.allowed_skill = meta["skill"] if arm == "with" else None
@@ -437,9 +439,7 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         for g in case["graders"]:  # graded even over a ceiling, so the record shows what the run got right
             v, d = graders.grade(g, ctx)
             results.append((v, d)); rec["graders"].append({"name": g["name"], "type": g["type"], "verdict": v, "detail": d})
-        rec["verdict"] = graders.verdict(results)
-        if ceiling and rec["verdict"] != "error":
-            rec["verdict"] = "fail"; rec["error"] = ceiling
+        rec["verdict"] = graders.verdict(results)  # correctness only: a breached ceiling is in rec["over"] and gates through over_budget()
         rec["_reuse"] = {"files": out_dir / ("%s-%s-files" % (meta["name"], arm)), "last_message": out.get("last_message") or "",
                          "trace": out.get("trace"), "server_log": requests, "env": env, "usage": rec.get("tokens"), "cost": out.get("cost"), "turns": out.get("turns")}
         return rec
@@ -447,6 +447,18 @@ def run_case(case, provider, arm, out_dir, traces_dir=None, phrases=None, allow_
         sb.stop_proc(srv)
         sb.stop_proc(proxy)
         sbx.cleanup()
+
+
+def with_ceilings(rec):
+    """Move the ceiling that older results kept in `error` to `over`."""
+    if "ceiling exceeded" in str(rec.get("error") or ""):
+        rec["over"] = [rec.pop("error")]
+    return rec
+
+
+def over_budget(rec):
+    """Breaches that fail the suite. The control arm's turn count is a signal, not a gate."""
+    return [o for o in rec.get("over") or [] if rec["arm"] == "with" or not o.startswith("turn ceiling")]
 
 
 def has_live_only(spec):
@@ -527,7 +539,7 @@ def regrade_dir(src_dir, cases, out_dir):
         if case is None or r.get("reused_from") or str(r.get("provider", "")).startswith("reuse:"):
             continue
         arm, name = r["arm"], r["case"]
-        rec = dict(r, graders=[], verdict=None, regraded_from=src_dir.name)
+        rec = with_ceilings(dict(r, graders=[], verdict=None, regraded_from=src_dir.name))
         if r["verdict"] in ("error", "contaminated"):
             rec["verdict"] = r["verdict"]; records.append(rec); continue
         trial = int(r.get("trial", 1))
@@ -540,11 +552,6 @@ def regrade_dir(src_dir, cases, out_dir):
         primary = dict(r, _reuse=reuse)
         rd = grade_from(case, arm, primary, out_dir)
         rec.update(graders=rd["graders"], verdict=rd["verdict"]); rec.pop("reused_from", None)
-        err = str(r.get("error") or "")
-        if rec["verdict"] != "error" and "ceiling exceeded" in err and not (arm == "without" and err.startswith("turn ceiling")):  # a budget breach is a property of the run, not of the graders; turn ceilings gate the with arm only
-            rec["verdict"] = "fail"; rec["error"] = r["error"]
-        elif arm == "without" and err.startswith("turn ceiling"):
-            rec.pop("error", None)
         records.append(rec)
         for dep in [c for c in cases if c["meta"].get("reuse_run") == name]:
             dd = grade_from(dep, arm, primary, out_dir); dd["regraded_from"] = src_dir.name
@@ -587,7 +594,7 @@ def run_suite(cases, dependents, provider, arms, out_dir, grade_traces=None, bud
             r["trial"] = trial
         records.append(r)
         spent += float(r.get("cost") or 0)
-        log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or ""))
+        log("%-10s %-30s %-7s %s" % (r["verdict"], r["case"], arm, r.get("error") or "; ".join(over_budget(r))))
         for dep in deps:
             if "_reuse" not in r:
                 continue
@@ -673,22 +680,23 @@ def case_tags(name):
 
 
 def summarize(records, out_dir):
-    lines = ["# Eval results %s" % out_dir.name, "", "| case | skill | arm | provider | model | verdict | detail |", "|---|---|---|---|---|---|---|"]
+    lines = ["# Eval results %s" % out_dir.name, "", "| case | skill | arm | provider | model | verdict | over budget | detail |", "|---|---|---|---|---|---|---|---|"]
     for r in records:
         failed = "; ".join("%s: %s" % (g["name"], g["detail"]) for g in r["graders"] if g["verdict"] != "pass") or r.get("error") or ""
         label = r["case"] + (" (trial %d)" % r["trial"] if "trial" in r else "")
-        lines.append("| %s | %s | %s | %s | %s | **%s** | %s |" % (label, r["skill"], r["arm"], r["provider"], r.get("model") or "—", r["verdict"], failed[:160]))
+        lines.append("| %s | %s | %s | %s | %s | **%s** | %s | %s |" % (label, r["skill"], r["arm"], r["provider"], r.get("model") or "—", r["verdict"], "; ".join(r.get("over") or []) or "—", failed[:160]))
     by = {}
     counts = {}
     for r in records:
         by.setdefault(r["case"], {})[r["arm"]] = r["verdict"]
         counts.setdefault((r["case"], r["arm"]), Counter())[r["verdict"]] += 1
-    if any(sum(v.values()) > 1 for v in counts.values()):
-        lines += ["", "## Repeated trials", "", "| case | arm | passes | failures | incomplete |",
-                  "|---|---|---:|---:|---:|"]
+        counts[r["case"], r["arm"]]["over"] += bool(r.get("over"))
+    if any(sum(v.values()) - v["over"] > 1 for v in counts.values()):
+        lines += ["", "## Repeated trials", "", "| case | arm | passes | failures | incomplete | over budget |",
+                  "|---|---|---:|---:|---:|---:|"]
         for (case, arm), vs in sorted(counts.items()):
-            lines.append("| %s | %s | %d | %d | %d |" % (
-                case, arm, vs["pass"], vs["fail"], sum(vs.values()) - vs["pass"] - vs["fail"]))
+            lines.append("| %s | %s | %d | %d | %d | %d |" % (
+                case, arm, vs["pass"], vs["fail"], sum(vs.values()) - vs["over"] - vs["pass"] - vs["fail"], vs["over"]))
         (out_dir / "summary.md").write_text("\n".join(lines) + "\n")
         return
     both = [c for c, a in by.items() if "with" in a and "without" in a]
@@ -719,7 +727,7 @@ def summarize(records, out_dir):
 def failed_suite(records):
     # A graded failure on the control arm is a valid negative control.
     return not records or any(r["arm"] not in {"with", "templates", "without", "policy", "index"} or r["verdict"] not in ("pass", "fail") or
-                              (r["verdict"] == "fail" and r["arm"] == "with") for r in records)
+                              (r["verdict"] == "fail" and r["arm"] == "with") or over_budget(r) for r in records)
 
 
 def trial_plan(cases, dependents, arms, covered=()):

@@ -150,7 +150,8 @@ class RegradeTests(unittest.TestCase):
         (src / "smoke-with-last_message.md").write_text("It printed: 2 unlogged contribution day(s) since 2026-08-24\n")
         rec["error"] = "turn ceiling exceeded: 9 > 8"; (src / "results.json").write_text(json.dumps([rec]))  # graders pass, but the run broke its budget
         got = runner.regrade_dir(src, [case], out)[0]
-        self.assertEqual((got["verdict"], got["error"]), ("fail", "turn ceiling exceeded: 9 > 8"))
+        self.assertEqual((got["verdict"], got["over"]), ("pass", ["turn ceiling exceeded: 9 > 8"]))
+        self.assertNotIn("error", got); self.assertTrue(runner.failed_suite([got]))
         shutil.rmtree(src); shutil.rmtree(out)
 
 

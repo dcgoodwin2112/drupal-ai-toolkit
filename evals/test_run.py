@@ -176,23 +176,30 @@ class SuiteControlTests(unittest.TestCase):
         runner.run_suite(self.cases, [], "fake", ["with"], self.out, keep_going=True, log=lambda *a: None)
         self.assertEqual(len(self.calls), 3)
 
-    def test_turn_ceiling_fails_the_case(self):
+    def test_turn_ceiling_fails_the_suite_and_not_the_answer(self):
         def fake(case, sbx, env, timeout):
             return {"last_message": "2 unlogged contribution day(s) since 2026-08-24", "trace": [], "turns": 9, "cost": None, "error": None, "duration": 0.0}
         runner.PROVIDERS["fake"] = fake
         smoke = dict(self.cases[0], meta=dict(self.cases[0]["meta"], max_turns=8))
         r = runner.run_case(smoke, "fake", "with", self.out)
-        self.assertEqual(r["verdict"], "fail"); self.assertIn("turn ceiling", r["error"])
+        self.assertEqual(r["verdict"], "pass"); self.assertIn("turn ceiling", r["over"][0])
+        self.assertTrue(runner.failed_suite([r]))
         smoke["meta"]["max_turns"] = 9
-        self.assertNotIn("turn ceiling", runner.run_case(smoke, "fake", "with", self.out).get("error") or "")
+        r = runner.run_case(smoke, "fake", "with", self.out)
+        self.assertNotIn("over", r); self.assertFalse(runner.failed_suite([r]))
 
     def test_turn_ceiling_does_not_gate_the_control_arm(self):
         def fake(case, sbx, env, timeout):
             return {"last_message": "2 unlogged contribution day(s) since 2026-08-24", "trace": [], "turns": 40, "cost": None, "error": None, "duration": 0.0}
         runner.PROVIDERS["fake"] = fake
         smoke = dict(self.cases[0], meta=dict(self.cases[0]["meta"], max_turns=8))
-        r = runner.run_case(smoke, "fake", "without", self.out)
-        self.assertNotIn("turn ceiling", r.get("error") or "")
+        phrases, allowed = runner.phrases_for(smoke["meta"]["skill"])
+        r = runner.run_case(smoke, "fake", "without", self.out, None, phrases, allowed)
+        self.assertEqual(r["contamination"], [])
+        self.assertIn("turn ceiling", r["over"][0]); self.assertEqual(runner.over_budget(r), [])
+        self.assertFalse(runner.failed_suite([r]))
+        r["over"].append("cost ceiling exceeded: $9.00")
+        self.assertTrue(runner.failed_suite([r]))
 
     def test_budget_stops_before_the_case_that_would_exceed_it(self):
         self._install([{"cost": 0.4}, {"cost": 0.4}, {"cost": 0.4}])

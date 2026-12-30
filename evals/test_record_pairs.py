@@ -203,6 +203,9 @@ class Results(unittest.TestCase):
         self.rows[2]["contamination"] = ["leak"]
         counts = self.report()["totals"]
         self.assertEqual(counts["with"]["budget_failure"], 1)
+        self.rows[0].pop("error")
+        self.rows[0].update(verdict="pass", over=["cost ceiling exceeded: $9.00"])
+        self.assertEqual(self.report()["totals"]["with"]["budget_failure"], 1)
         self.assertEqual(counts["policy"]["scope_failure"], 1)
         self.assertEqual(counts["without"]["incomplete"], 1)
         self.rows[0]["graders"][0]["verdict"] = "fail"
