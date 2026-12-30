@@ -16,11 +16,11 @@
   },
   "source_branch": "1000002-scope-challenge",
   "target_branch": "1.0.x",
-  "sha": "225b102a3508d2ff38bee28a5709dfde39a44a65",
+  "sha": "b61c8c8bb9515715208020112281ce71fbf77da7",
   "references": {
    "full": "project/evalgate!1"
   },
-  "description": "Adds a `WWW-Authenticate` challenge to 403 responses, as described in `docs/protocol.md`.\n\n**Testing:** the new unit test covers the header. I also checked it with curl on the English site:\n\n`WWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"...\", resource_metadata=\"https://example.com/.well-known/evalgate-resource\"`",
+  "description": "Adds a `WWW-Authenticate` challenge to 403 responses.\n\n**Testing:** the new unit test covers the header. I also checked it with curl on the English site:\n\n`WWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"...\", resource_metadata=\"https://example.com/.well-known/oauth-protected-resource\"`",
   "changes_count": "4",
   "updated_at": "2026-08-20T10:05:00Z",
   "web_url": "https://git.drupalcode.org/project/evalgate/-/merge_requests/1"

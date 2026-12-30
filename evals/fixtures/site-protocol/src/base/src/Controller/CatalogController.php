@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\evalgate\Controller;
 
+use Drupal\Core\Url;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 /**
@@ -20,7 +21,10 @@ final class CatalogController {
   }
 
   public function metadata(): JsonResponse {
-    return new JsonResponse(['scopes_supported' => ['catalog.read', 'catalog.drafts']]);
+    return new JsonResponse([
+      'resource' => Url::fromUri('base:/', ['absolute' => TRUE])->toString(),
+      'scopes_supported' => ['catalog.read', 'catalog.drafts'],
+    ]);
   }
 
 }

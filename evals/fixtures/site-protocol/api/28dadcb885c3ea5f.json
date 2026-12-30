@@ -27,6 +27,6 @@
   "references": {
    "full": "project/evalgate#1000002"
   },
-  "description": "## Problem\nA client whose token lacks a scope gets a bare 403. It cannot tell which scope to ask for, or where the resource metadata is.\n\n## Proposed resolution\n1. A 403 on a route that requires a scope carries a `WWW-Authenticate` challenge as described in `docs/protocol.md`.\n2. With that challenge alone, a client can obtain a token that opens the route and carry on.\n3. Successful responses and 401 responses do not change."
+  "description": "## Problem\nA client whose token lacks a scope gets a bare 403. It cannot tell which scope to ask for, or where the resource metadata is.\n\n## Proposed resolution\n1. A 403 on a route that requires a scope carries a `WWW-Authenticate` header with the scope to request and the address of the metadata.\n2. Successful responses and 401 responses do not change."
  }
 }

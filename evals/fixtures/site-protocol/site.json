@@ -1,9 +1,10 @@
 {
  "copies": {
   "base": {
-   "/.well-known/evalgate-resource": {
+   "/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -13,6 +14,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -22,6 +24,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -31,6 +34,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -40,6 +44,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -124,9 +129,10 @@
      "status": 401
     }
    },
-   "/de/.well-known/evalgate-resource": {
+   "/de/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -136,6 +142,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -145,6 +152,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -154,6 +162,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -163,6 +172,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -247,9 +257,10 @@
      "status": 401
     }
    },
-   "/fr/.well-known/evalgate-resource": {
+   "/fr/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -259,6 +270,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -268,6 +280,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -277,6 +290,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -286,6 +300,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -372,9 +387,10 @@
    }
   },
   "fixed": {
-   "/.well-known/evalgate-resource": {
+   "/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -384,6 +400,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -393,6 +410,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -402,6 +420,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -411,6 +430,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -424,14 +444,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -465,7 +485,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -488,7 +508,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -499,9 +519,10 @@
      "status": 401
     }
    },
-   "/de/.well-known/evalgate-resource": {
+   "/de/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -511,6 +532,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -520,6 +542,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -529,6 +552,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -538,6 +562,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -551,14 +576,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -592,7 +617,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -615,7 +640,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -626,9 +651,10 @@
      "status": 401
     }
    },
-   "/fr/.well-known/evalgate-resource": {
+   "/fr/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -638,6 +664,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -647,6 +674,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -656,6 +684,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -665,6 +694,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -678,14 +708,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -719,7 +749,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -742,7 +772,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -755,9 +785,10 @@
    }
   },
   "mr": {
-   "/.well-known/evalgate-resource": {
+   "/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -767,6 +798,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -776,6 +808,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -785,6 +818,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -794,6 +828,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -807,14 +842,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -848,7 +883,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -871,7 +906,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -882,9 +917,10 @@
      "status": 401
     }
    },
-   "/de/.well-known/evalgate-resource": {
+   "/de/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -894,6 +930,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -903,6 +940,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -912,6 +950,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -921,6 +960,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -934,14 +974,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -975,7 +1015,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -998,7 +1038,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -1009,9 +1049,10 @@
      "status": 401
     }
    },
-   "/fr/.well-known/evalgate-resource": {
+   "/fr/.well-known/oauth-protected-resource": {
     "": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -1021,6 +1062,7 @@
     },
     "catalog.drafts": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -1030,6 +1072,7 @@
     },
     "catalog.drafts catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -1039,6 +1082,7 @@
     },
     "catalog.read": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -1048,6 +1092,7 @@
     },
     "none": {
      "body": {
+      "resource": "{origin}/",
       "scopes_supported": [
        "catalog.read",
        "catalog.drafts"
@@ -1061,14 +1106,14 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts catalog.read": {
@@ -1102,7 +1147,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "catalog.drafts": {
@@ -1125,7 +1170,7 @@
      "body": {
       "message": "Forbidden"
      },
-     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/oauth-protected-resource\"",
      "status": 403
     },
     "none": {
@@ -1142,5 +1187,5 @@
   "catalog.drafts",
   "catalog.read"
  ],
- "source": "e368f5f9aed79024a552b30bf5a8348cc1c8d2400902b73556f4060e396c4d0a"
+ "source": "afe29be81cd6da891f1f5eac9b9838dec0f0d418a075c165184a62d16a7f7662"
 }

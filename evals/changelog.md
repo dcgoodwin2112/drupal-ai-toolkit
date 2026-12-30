@@ -2,6 +2,13 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## A review case that runs requests
+
+- `review-runs-protocol` and its repaired control `review-runs-protocol-clean`
+  ([how they work](README.md#cases-that-run-code)). A first version explained the consequences
+  in the module's docs, and Opus 5.6 found both defects 5 of 5 times with and without the
+  protocol checks below.
+
 ## Comparing two versions of the guidance
 
 - `evals/compare.py` runs the same cases on an old and a new version of the skills and

@@ -45,24 +45,27 @@ ROLES = ("secondary", "tertiary", "final-adversarial", "confirmation", "plan-rev
 STATIC_WORKERS = min(5, os.cpu_count() or 1)
 
 
+def answer_graders(case):
+    """The checks that read only the final answer. The parts of an `all` count one by one."""
+    units = [u for g in case["graders"] for u in (g["of"] if g["type"] == "all" else [g])]
+    text = ("regex", "not_regex", "contains", "not_contains")
+    return [u for u in units if all(x["type"] in text and x.get("target", "last_message") == "last_message" for x in (u.get("of") or [u]))]
+
+
 def answer_problems(cases):
     """Stored answers a case must accept (answers/pass-*.md) or reject (answers/fail-*.md), and cases that lack them."""
     problems = []
     for case in cases:
-        name = case["meta"]["name"]
+        name, checks = case["meta"]["name"], answer_graders(case)
         files = sorted((case["dir"] / "answers").glob("*.md"))
         kinds = {f.name.split("-")[0] for f in files}
+        if checks and not kinds >= {"pass", "fail"}:
+            problems.append("%s: needs answers/pass-*.md and answers/fail-*.md" % name)
         for f in files:
-            ctx = graders.Ctx(case["dir"], f.read_text().strip(), trace=[])
-            got = graders.verdict([graders.grade(g, ctx) for g in case["graders"]])
+            ctx = graders.Ctx(case["dir"], f.read_text().strip())
+            got = graders.verdict([graders.grade(g, ctx) for g in checks])
             if got != f.name.split("-")[0]:
                 problems.append("%s: %s scored %s" % (name, f.name, got))
-        flat = [s for g in case["graders"] for s in (g.get("of") or [g])]
-        by_pattern = [s for s in flat if s["type"] in ("regex", "not_regex")]
-        if (by_pattern and all(s.get("target", "last_message") == "last_message" for s in by_pattern)
-                and all(s["type"] in ("regex", "not_regex", "contains", "not_contains", "tool_not_used") for s in flat)
-                and not kinds >= {"pass", "fail"}):
-            problems.append("%s: needs answers/pass-*.md and answers/fail-*.md" % name)
     return problems
 
 
@@ -734,11 +737,12 @@ def summarize(records, out_dir):
             for arm in ("with", "without"):
                 rr = next(r for r in records if r["case"] == c and r["arm"] == arm)
                 cost = "—" if rr.get("cost") is None else "$%.2f" % rr["cost"]
-                cells.append("%s / %s / %s" % (rr["verdict"], rr.get("turns") if rr.get("turns") is not None else "—", cost))
+                cells.append("%s%s / %s / %s" % (rr["verdict"], " (over budget)" if rr.get("over") else "", rr.get("turns") if rr.get("turns") is not None else "—", cost))
             lines.append("| %s | %s | %s |" % (c, cells[0], cells[1]))
         invalid = [c for c in both if any(v not in ("pass", "fail") for v in by[c].values())]
         both = [c for c in both if c not in invalid]
         calibration = {c for c in both if "calibration" in case_tags(c)}
+        costly = {r["case"] for r in records if r["arm"] == "with" and r.get("over")}
         lines += ["", "| outcome | cases |", "|---|---|"]
         if invalid:
             lines.append("| incomplete comparison | %s |" % ", ".join(invalid))
@@ -747,7 +751,7 @@ def summarize(records, out_dir):
                             ("both pass (no signal)", lambda a, c: a["with"] == "pass" and a["without"] == "pass" and c not in calibration),
                             ("both pass (calibration: the rule is in the sandbox data, both arms are expected to pass)", lambda a, c: a["with"] == "pass" and a["without"] == "pass" and c in calibration),
                             ("neither (broken or hard)", lambda a, c: a["with"] != "pass" and a["without"] != "pass")):
-            lines.append("| %s | %s |" % (label, ", ".join(c for c in both if cond(by[c], c)) or "—"))
+            lines.append("| %s | %s |" % (label, ", ".join(c + (" (over budget)" if c in costly else "") for c in both if cond(by[c], c)) or "—"))
     (out_dir / "summary.md").write_text("\n".join(lines) + "\n")
 
 

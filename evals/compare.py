@@ -37,6 +37,8 @@ def export(ref, dest, root=ROOT):
     # Files marked skip-worktree hold this machine's version. Use the committed one.
     local = {os.fsdecode(line[2:]) for line in git("ls-files", "-z", "-v", root=root).split(b"\0") if line[:1] in (b"S", b"s")}
     for rel in worktree_files(["."], root):
+        if rel.startswith("evals/cases/") and "/answers/" in rel:
+            continue  # the sandbox can read other files on this machine
         if ref == WORKTREE or not any(rel == g or rel.startswith(g + "/") for g in GUIDANCE):
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             if rel in local:

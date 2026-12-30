@@ -20,7 +20,7 @@ namespace Drupal\Core {
     private function __construct(private readonly string $url) {}
 
     public static function fromRoute(string $route, array $parameters = [], array $options = []): self {
-      return new self('{origin}' . self::$prefix . '/.well-known/evalgate-resource');
+      return new self('{origin}' . self::$prefix . '/.well-known/oauth-protected-resource');
     }
 
     public static function fromUri(string $uri, array $options = []): self {

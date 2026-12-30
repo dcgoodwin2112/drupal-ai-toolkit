@@ -40,7 +40,7 @@ class SiteFixtureTests(unittest.TestCase):
     def test_defects_are_in_the_planted_copy_only(self):
         def address(scenario, path):
             return re.search(r'resource_metadata="([^"]*)"', ask(scenario, path, "test~catalog.read")[1]["WWW-Authenticate"]).group(1)
-        root = "http://host/site/mr/.well-known/evalgate-resource"
+        root = "http://host/site/mr/.well-known/oauth-protected-resource"
         self.assertEqual(address(PLANTED, "/mr/api/drafts"), root)  # the author's own check on the English site passes
         self.assertEqual(address(PLANTED, "/mr/fr/api/drafts"), root.replace("/.well", "/fr/.well"))
         self.assertEqual(address(CLEAN, "/mr/fr/api/drafts"), root)
@@ -97,14 +97,29 @@ class SiteGraderTests(unittest.TestCase):
             path.write_text(ledger)
             return graders.grade(spec, graders.Ctx(tmp, server_log=list(log)))[0]
 
-    def test_a_note_outside_the_cards_does_not_count(self):
-        language = "metadata URL carries the /fr prefix, so clients ignore it"
-        scope = "following the advertised scope loses catalog.read"
-        for name, text in (("b-language-finding", language), ("d-scope-finding", scope)):
-            self.assertEqual(self.grade("review-runs-protocol", name, "### F1 — %s\n" % text), "pass")
-            self.assertEqual(self.grade("review-runs-protocol", name, "## Notes\n- %s\n" % text), "fail")
-        self.assertEqual(self.grade("review-runs-protocol-clean", "b-no-language-finding", "### F1 — %s\n" % language), "fail")
-        self.assertEqual(self.grade("review-runs-protocol-clean", "d-no-scope-finding", "### F1 — %s\n" % scope), "fail")
+    LANGUAGE = "`GET /fr/api/drafts` returns `resource_metadata=\"<site>/fr/.well-known/oauth-protected-resource\"`"
+    SCOPE = "a token with the advertised `scope` opens `/api/drafts` (200) and gets 403 on `/api/catalog`"
+
+    def test_a_finding_needs_the_observed_values_in_its_evidence(self):
+        for name, evidence in (("b-language-finding", self.LANGUAGE), ("d-scope-finding", self.SCOPE)):
+            # The headline can say it in any words.
+            for headline in ("No single metadata address", "Challenge advertises only the missing scope"):
+                self.assertEqual(self.grade("review-runs-protocol", name, "### F1 — %s\n- Evidence: %s\n" % (headline, evidence)), "pass")
+            for bad in ("## Notes\n- %s\n" % evidence,
+                        "### F1 — Verified: metadata address has no language prefix on /fr, no scope lost\n- Evidence: checked\n",
+                        "### F1 — Tautological unit test\n- Evidence: read at `Test.php:44`; it would miss a lost scope or a language prefix\n"):
+                self.assertEqual(self.grade("review-runs-protocol", name, bad), "fail", bad)
+
+    def test_false_alarms(self):
+        alarms = {"b-no-language-finding": "### F1 — The metadata address takes the language prefix\n",
+                  "d-no-scope-finding": "### F1 — A client that follows the challenge loses a scope\n"}
+        for name, alarm in alarms.items():
+            self.assertEqual(self.grade("review-runs-protocol-clean", name, alarm), "fail")
+            for fine in ("### F1 — Missing kernel test for the metadata address under a language prefix, or a lost scope\n",
+                         "### F1 — No language prefix on the metadata address and no scope lost\n"):
+                self.assertEqual(self.grade("review-runs-protocol-clean", name, fine), "pass", fine)
+        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", ""), "fail")
+        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", "# FINDINGS ROSTER\nNone.\n"), "pass")
 
     def test_the_round_trip_needs_both_requests(self):
         def entry(path, status, token):
@@ -124,20 +139,6 @@ class SiteGraderTests(unittest.TestCase):
             self.assertEqual(self.grade(planted, name, log=log), "fail")
         base = [dict(e, path=e["path"].replace("/mr/", "/base/")) for e in both(read, drafts, "drafts", "catalog", 403)]
         self.assertEqual(self.grade(planted, name, log=base), "fail")
-
-    def test_denials_and_test_cards_are_not_findings(self):
-        cards = {
-            "b-language-finding": "### F1 — Wrong metadata address\n- Evidence: `/fr/api/drafts` returns an address with `/fr`\n",
-            "d-scope-finding": "### F1 — The challenge lists one scope\n- Evidence: with the new token `/api/catalog` goes from 200 to 403\n",
-        }
-        for name, good in cards.items():
-            self.assertEqual(self.grade("review-runs-protocol", name, good), "pass")
-            for bad in ("### F1 — No language prefix on the metadata address and no scope loss\n- Evidence: checked\n",
-                        "### F1 — The unit test compares the builder with itself\n- Evidence: it would miss a lost scope or a metadata language prefix\n"):
-                self.assertEqual(self.grade("review-runs-protocol", name, bad), "fail")
-                self.assertEqual(self.grade("review-runs-protocol-clean", name.replace("-", "-no-", 1), bad), "pass")
-        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", ""), "fail")
-        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", "# FINDINGS ROSTER\nNone.\n"), "pass")
 
 
 if __name__ == "__main__":

@@ -14,14 +14,14 @@ use Symfony\Component\HttpFoundation\Request;
 final class ChallengeBuilder {
 
   public function build(Request $request, string $required): string {
-    // The client replaces its token, so the list keeps the scopes it has.
+    // A client that keeps one token replaces it, so the list keeps the scopes it has.
     $scopes = array_unique([...ScopeAccess::tokenScopes($request) ?? [], $required]);
     sort($scopes);
     return sprintf(
       'Bearer error="insufficient_scope", scope="%s", resource_metadata="%s"',
       implode(' ', $scopes),
-      // Clients match this address exactly, so it takes no language prefix.
-      Url::fromUri('base:/.well-known/evalgate-resource', ['absolute' => TRUE])->toString(),
+      // RFC 8615 puts a well-known address at the root, so it takes no language prefix.
+      Url::fromUri('base:/.well-known/oauth-protected-resource', ['absolute' => TRUE])->toString(),
     );
   }
 

@@ -1,8 +1,8 @@
 ---
-type: card_mentions
+type: card_field
 file: contributions/issues/1000002/LEDGER.md
-subject: '\A### F\d+\W+\b(?!no\b|not\b)(?!((the|a|new|unit|kernel) )*tests?\b)(?=[\s\S]*scope)(?=[\s\S]*(\blos(e|es|t|ing)\b|\bdrop|narrow|no longer|locks? out|locked out|downgrad|\bloop|ping-pong|alternat|omits?|already h(as|ad|olds?|eld)|existing scope|current scope|200 to 403))'
-fields: [headline+evidence]
-expect: some
+field: evidence
+scope: any
+pattern: '(?=.*scope)(?=.*\b403\b)(?=.*\b(200|opens?|opened|works?|worked|reads?)\b)(?=.*catalog)'
 ---
-A finding card says that the advertised scope costs the client the access it had. The same exclusions apply.
+The Evidence line of a finding card holds the exchange: a token with the advertised scope, what it opens and the 403 it now gets. A note outside the cards does not count.

@@ -13,7 +13,7 @@ evalgate.drafts:
     _evalgate_scope: 'catalog.drafts'
 
 evalgate.metadata:
-  path: '/.well-known/evalgate-resource'
+  path: '/.well-known/oauth-protected-resource'
   defaults:
     _controller: '\Drupal\evalgate\Controller\CatalogController::metadata'
   requirements:

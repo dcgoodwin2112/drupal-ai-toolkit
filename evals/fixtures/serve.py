@@ -62,10 +62,10 @@ def site_response(site, raw_path, authorization, host):
     recorded = site["copies"][copy].get(path.rstrip("/"))
     if recorded is None:
         return 404, {}, {"message": "Not Found"}, scopes
-    got = recorded[scopes]
+    got = json.loads(json.dumps(recorded[scopes]).replace("{origin}", "http://%s/site/%s" % (host, copy)))
     headers = {}
     if "challenge" in got:
-        headers["WWW-Authenticate"] = got["challenge"].replace("{origin}", "http://%s/site/%s" % (host, copy))
+        headers["WWW-Authenticate"] = got["challenge"]
     return got["status"], headers, got["body"], scopes
 
 

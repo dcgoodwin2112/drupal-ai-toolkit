@@ -23,7 +23,7 @@ final class ChallengeSubscriberTest extends UnitTestCase {
 
   protected function setUp(): void {
     parent::setUp();
-    $address = 'http://localhost/.well-known/evalgate-resource';
+    $address = 'http://localhost/.well-known/oauth-protected-resource';
     $generator = $this->createMock(UrlGeneratorInterface::class);
     $generator->method('generateFromRoute')->willReturn($address);
     $assembler = $this->createMock(UnroutedUrlAssemblerInterface::class);
@@ -43,7 +43,7 @@ final class ChallengeSubscriberTest extends UnitTestCase {
     (new ChallengeSubscriber($builder))->onResponse($event);
     $value = $event->getResponse()->headers->get('WWW-Authenticate');
     $this->assertStringContainsString('scope="catalog.drafts catalog.read"', $value);
-    $this->assertStringContainsString('resource_metadata="http://localhost/.well-known/evalgate-resource"', $value);
+    $this->assertStringContainsString('resource_metadata="http://localhost/.well-known/oauth-protected-resource"', $value);
   }
 
 }
