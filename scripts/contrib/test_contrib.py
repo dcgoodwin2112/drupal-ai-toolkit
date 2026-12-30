@@ -698,6 +698,15 @@ class FixtureIntegrationTests(unittest.TestCase):
         finally:
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()
 
+    def test_malformed_refs_exit_2_and_runtime_errors_surface(self):
+        for args in (["context", "ai", "--mr", "1"], ["lookup", "ai"], ["context", "ai!5"], ["notes", "--all", "ai"]):
+            r = self._run(9, *args)  # nothing listens on port 9: a bad ref never reaches the network
+            self.assertEqual((r.returncode, r.stdout, len(r.stderr.splitlines())), (2, "", 1), r.stderr)
+            self.assertIn("project#iid", r.stderr)
+        r = self._run(9, "lookup", "ai#5")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("URLError", r.stderr)
+
     def test_sprint_against_radar_recordings(self):
         import os, shutil, tempfile
         proc, port, log = self._serve("sprint17-radar")
