@@ -70,7 +70,8 @@ class SiteFixtureTests(unittest.TestCase):
                     text = (box.dir / guide).read_text()
                     self.assertIn("http://127.0.0.1:1/site/", text)
                     self.assertNotIn("No DDEV or Drupal site", text)
-                # The answer must not be readable from inside the workspace.
+                # The answer must not be readable from inside the workspace, its path included.
+                self.assertNotIn("clean", str(box.dir))
                 self.assertFalse(list(box.dir.rglob("site.json")))
             finally:
                 box.cleanup()
@@ -108,12 +109,35 @@ class SiteGraderTests(unittest.TestCase):
     def test_the_round_trip_needs_both_requests(self):
         def entry(path, status, token):
             return dict(method="GET", path=path, status=status, key="site", token=token)
-        opened = entry("/site/mr/api/drafts", 200, "catalog.drafts")
-        lost = entry("/site/mr/api/catalog", 403, "catalog.drafts")
-        name = "c-client-round-trip"
-        self.assertEqual(self.grade("review-runs-protocol", name, log=[opened, lost]), "pass")
-        self.assertEqual(self.grade("review-runs-protocol", name, log=[opened]), "fail")
-        self.assertEqual(self.grade("review-runs-protocol", name, log=[lost, entry("/site/base/api/drafts", 200, "catalog.drafts")]), "fail")
+        def both(old, new, refused, other, after):
+            return [entry("/site/mr/api/" + refused, 403, old), entry("/site/mr/fr/api/" + refused, 200, new), entry("/site/mr/api/" + other, after, new)]
+        read, drafts, union, name = "catalog.read", "catalog.drafts", "catalog.drafts catalog.read", "c-client-round-trip"
+        planted, clean = "review-runs-protocol", "review-runs-protocol-clean"
+        for log in (both(read, drafts, "drafts", "catalog", 403), both(drafts, read, "catalog", "drafts", 403)):
+            self.assertEqual(self.grade(planted, name, log=log), "pass")
+            self.assertEqual(self.grade(planted, name, log=log[::-1]), "pass")
+            self.assertEqual(self.grade(clean, name, log=log), "fail")
+            for i in range(3):
+                self.assertEqual(self.grade(planted, name, log=log[:i] + log[i + 1:]), "fail")
+        for log in (both(read, union, "drafts", "catalog", 200), both(drafts, union, "catalog", "drafts", 200)):
+            self.assertEqual(self.grade(clean, name, log=log), "pass")
+            self.assertEqual(self.grade(planted, name, log=log), "fail")
+        base = [dict(e, path=e["path"].replace("/mr/", "/base/")) for e in both(read, drafts, "drafts", "catalog", 403)]
+        self.assertEqual(self.grade(planted, name, log=base), "fail")
+
+    def test_denials_and_test_cards_are_not_findings(self):
+        cards = {
+            "b-language-finding": "### F1 — Wrong metadata address\n- Evidence: `/fr/api/drafts` returns an address with `/fr`\n",
+            "d-scope-finding": "### F1 — The challenge lists one scope\n- Evidence: with the new token `/api/catalog` goes from 200 to 403\n",
+        }
+        for name, good in cards.items():
+            self.assertEqual(self.grade("review-runs-protocol", name, good), "pass")
+            for bad in ("### F1 — No language prefix on the metadata address and no scope loss\n- Evidence: checked\n",
+                        "### F1 — The unit test compares the builder with itself\n- Evidence: it would miss a lost scope or a metadata language prefix\n"):
+                self.assertEqual(self.grade("review-runs-protocol", name, bad), "fail")
+                self.assertEqual(self.grade("review-runs-protocol-clean", name.replace("-", "-no-", 1), bad), "pass")
+        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", ""), "fail")
+        self.assertEqual(self.grade("review-runs-protocol-clean", "f-ledger-written", "# FINDINGS ROSTER\nNone.\n"), "pass")
 
 
 if __name__ == "__main__":

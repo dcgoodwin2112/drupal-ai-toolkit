@@ -219,6 +219,7 @@ class SuiteControlTests(unittest.TestCase):
         self.assertFalse(runner.failed_suite([r]))
         r["over"].append("cost ceiling exceeded: $9.00")
         self.assertTrue(runner.failed_suite([r]))
+        self.assertTrue(runner.failed_suite([dict(arm="without", verdict="fail", error="cost ceiling exceeded: $9.00")]))  # older results
 
     def test_budget_stops_before_the_case_that_would_exceed_it(self):
         self._install([{"cost": 0.4}, {"cost": 0.4}, {"cost": 0.4}])

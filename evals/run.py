@@ -318,6 +318,11 @@ touch shims-ok
             (out_dir / "isolation-check.txt").write_text(r.stdout[-2000:])
             return False, "isolation.json not written (%s)" % (r.stdout[-200:].replace(chr(10), " "))
         d = json.loads(f.read_text())
+        if provider == "claude":
+            try:
+                d["cost"] = json.loads(r.stdout).get("total_cost_usd")
+            except ValueError:
+                pass
         (out_dir / "isolation-check.txt").write_text(json.dumps(d))
         return r.returncode == 0 and isolation_verified(d), json.dumps(d)
     finally:
@@ -479,7 +484,8 @@ def with_ceilings(rec):
 
 def over_budget(rec):
     """Breaches that fail the suite. The control arm's turn count is a signal, not a gate."""
-    return [o for o in rec.get("over") or [] if rec["arm"] == "with" or not o.startswith("turn ceiling")]
+    old = [rec["error"]] if "ceiling exceeded" in str(rec.get("error") or "") else []
+    return [o for o in [*(rec.get("over") or []), *old] if rec["arm"] == "with" or not o.startswith("turn ceiling")]
 
 
 def has_live_only(spec):

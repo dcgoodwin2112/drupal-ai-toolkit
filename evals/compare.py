@@ -85,6 +85,14 @@ def case_groups(dirs):
     return groups
 
 
+def probe_cost(directory):
+    """Every trial also pays for one isolation check."""
+    try:
+        return float(json.loads((directory / "isolation-check.txt").read_text()).get("cost") or 0)
+    except (OSError, ValueError, AttributeError):
+        return 0.0
+
+
 def grader_table(old, new):
     """Passes per grader, for cases with more than one."""
     def count(rows):
@@ -175,6 +183,8 @@ def main():
         if not inside:
             ap.error("the guidance is the same in both versions")
         print("changed guidance: %s" % ", ".join(inside), flush=True)
+        if any(p.startswith("scripts/contrib/") for p in inside):
+            print("note: scripts differ too. A grader that runs one uses the version of its own side.", flush=True)
         # Alternate the sides, so neither gets a different time of day.
         jobs = [(side, name, trial) for trial in range(1, a.repeat + 1) for name in groups for side in ("old", "new")]
         spent = []
@@ -193,7 +203,8 @@ def main():
             done = subprocess.run(cmd, cwd=trees[side], capture_output=True, text=True)
             found = target / "results.json"
             rows = json.loads(found.read_text()) if found.exists() else failed
-            spent.extend(float(r.get("cost") or 0) for r in rows)
+            spent.extend([probe_cost(target), *(float(r.get("cost") or 0) for r in rows)])
+            rows += [f for f in failed if f["case"] not in {r["case"] for r in rows}]  # a failed primary leaves its dependents out
             for r in rows:
                 if r["verdict"] not in ("pass", "fail"):
                     lines = (done.stderr.strip() or done.stdout.strip()).splitlines() or ["no output"]

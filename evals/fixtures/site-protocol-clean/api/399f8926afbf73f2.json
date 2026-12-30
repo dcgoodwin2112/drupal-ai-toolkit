@@ -16,7 +16,7 @@
   },
   "source_branch": "1000002-scope-challenge",
   "target_branch": "1.0.x",
-  "sha": "4f57bda7947f00ae421e7215e4db11309f9d8097",
+  "sha": "bddff43a67dd0a91d3730a827e2907d4f8b12fbf",
   "references": {
    "full": "project/evalgate!1"
   },

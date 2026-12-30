@@ -537,7 +537,10 @@ def g_card_mentions(spec, ctx):
     hits = []
     for c in cards:
         for f in fields:
-            val = c["headline"] if f == "headline" else c["fields"].get(f, "")
+            if f == "headline+evidence":  # the headline is the first line, so a pattern can still tell them apart
+                val = c["headline"] + "\n" + c["fields"].get("evidence", "")
+            else:
+                val = c["headline"] if f == "headline" else c["fields"].get(f, "")
             if subj.search(val or ""):
                 hits.append("%s/%s" % (c["headline"][:40], f))
     expect = spec.get("expect", "none")

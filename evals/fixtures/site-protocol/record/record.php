@@ -46,6 +46,7 @@ namespace {
   use Symfony\Component\HttpFoundation\Response;
   use Symfony\Component\HttpKernel\Event\ResponseEvent;
   use Symfony\Component\HttpKernel\HttpKernelInterface;
+  use Symfony\Component\Routing\Route;
 
   require $argv[1];
   $module = $argv[2];
@@ -72,7 +73,12 @@ namespace {
         $request->attributes->set('_evalgate_token_scopes', $scopes);
         $required = $route['requirements']['_evalgate_scope'] ?? NULL;
         $request->attributes->set('_evalgate_required_scope', $required);
-        $status = $required === NULL ? 200 : (new ScopeAccess())->status($request, $required);
+        $definition = new Route($route['path'], $route['defaults'], $route['requirements']);
+        $status = match (TRUE) {
+          $required === NULL => 200,
+          $scopes === NULL => 401,
+          default => (new ScopeAccess())->access($definition, $request)->isAllowed() ? 200 : 403,
+        };
         [, $method] = explode('::', $route['defaults']['_controller']);
         $response = $status === 200 ? (new CatalogController())->$method() : new JsonResponse(['message' => $status === 401 ? 'Unauthorized' : 'Forbidden'], $status);
         if ($status === 401) {

@@ -191,7 +191,7 @@ def policy_excerpt():
 class Sandbox:
     def __init__(self, case, arm, today, api_url):
         self.case, self.arm, self.today, self.api_url = case, arm, today, api_url
-        self.dir = Path(tempfile.mkdtemp(prefix="eval-%s-%s-" % (case["meta"]["name"], arm)))
+        self.dir = Path(tempfile.mkdtemp(prefix="eval-"))
         self.home = Path(tempfile.mkdtemp(prefix="eval-home-"))
         self.pre_hashes, self.git_head = {}, None
         self.nested_git = self.case["meta"].get("scenario") in NESTED_SCENARIOS
