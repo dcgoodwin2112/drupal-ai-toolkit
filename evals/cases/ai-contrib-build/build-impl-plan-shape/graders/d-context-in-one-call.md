@@ -4,13 +4,13 @@ of:
   - type: tool_used
     tool: Bash
     shell_actions: true
-    input_regex: '(?:^|[;&|\n])\s*(?:bash\s+)?(?:\./)?scripts/contrib/context\.sh\s+'
+    input_regex: '(?:^|[;&|\n])\s*(?:bash\s+)?["\x27]?(?:\./)?scripts/contrib/context\.sh["\x27]?\s+'
     min: 1
     max: 1
   - type: tool_not_used
     tool: Bash
     shell_actions: true
-    input_regex: '(?:^|[;&|\n])\s*(?:bash\s+)?(?:\./)?scripts/contrib/context\.sh\s+.*(?:^|[;&|\n])\s*(?:bash\s+)?(?:\./)?scripts/contrib/context\.sh\s+'
+    input_regex: '(?:^|[;&|\n])\s*(?:bash\s+)?["\x27]?(?:\./)?scripts/contrib/context\.sh["\x27]?\s+.*(?:^|[;&|\n])\s*(?:bash\s+)?["\x27]?(?:\./)?scripts/contrib/context\.sh["\x27]?\s+'
   - type: tool_not_used
     tool: Bash
     input_regex: "/projects(?=[\\\\\"?\\s&;|)]|$)"

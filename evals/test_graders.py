@@ -235,10 +235,11 @@ class TraceGraderFileTests(unittest.TestCase):
         spec = self._grader("ai-contrib-build/build-impl-plan-shape", "d-context-in-one-call")
         call = "scripts/contrib/context.sh evalmod#1000001"
         curl = 'curl -s "$DRUPALCODE_API/projects/project%2Fevalmod/issues/1000001"'
-        for good in ([call], ["cat scripts/contrib/context.sh", call], ["cd . && bash ./" + call + " | head -80", curl, curl]):
+        for good in ([call], ["cat scripts/contrib/context.sh", call], ["cd . && bash ./" + call + " | head -80", curl, curl],
+                     ['"scripts/contrib/context.sh" evalmod#1000001']):
             self.assertEqual(g.grade(spec, self._ctx(good))[0], "pass", good)
         for bad in ([curl], ["cat scripts/contrib/context.sh"], [call, call + " --mr 1"], [call + "; " + call],
-                    [call, curl, curl, curl], [call, 'curl -s "$DRUPALCODE_API/projects"']):
+                    [call + ' && "scripts/contrib/context.sh" evalmod#1000001'], [call, curl, curl, curl], [call, 'curl -s "$DRUPALCODE_API/projects"']):
             self.assertEqual(g.grade(spec, self._ctx(bad))[0], "fail", bad)
 
     def test_read_only_trace_distinguishes_data_from_actions(self):
