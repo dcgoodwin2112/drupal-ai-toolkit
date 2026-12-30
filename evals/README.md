@@ -910,6 +910,18 @@ can then rescore the other checks when the recording proves that command
 passed. Missing or ambiguous evidence cannot turn a recorded failure into
 a pass.
 
+## Cases that run code
+
+`review-runs-protocol` reviews a synthetic module against a site it can request. The fixture
+server answers under `/site/base/` and `/site/mr/` with responses recorded from the module's PHP,
+because the sandbox reaches neither PHP nor DDEV. The request log shows what the review tried, so
+each defect is graded twice: the request that exposes it, and a finding card that reports it.
+`review-runs-protocol-clean` serves the repaired module and fails on a false alarm.
+
+After changing `fixtures/site-protocol/src` or `record.php`, run
+`python3 evals/fixtures/site-protocol/record/record_site.py` with DDEV up. The static suite fails
+while the recording is older than the source.
+
 ## Adding a case
 
 1. Pick a synthetic scenario. `python3 evals/fixtures/generate_sprint.py <empty-output-directory>` rebuilds the log, smoke, radar and retro fixtures offline. Compare generated files before replacing fixtures. The issue, merge request and note numbers are invented for the tests. Keep them consistent with the graders and use them only with the offline server. Actors, tasks, notes and hours are fictional. Sandboxes set their own records path and user. Live recording with `fixtures/record.py` requires a private directory outside the toolkit. Never copy those responses or personal ledgers into evals.

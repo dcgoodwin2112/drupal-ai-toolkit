@@ -1,0 +1,11 @@
+{
+ "recorded": "2026-08-21",
+ "note": "synthetic project evalgate: issue #1000002, MR !1 (control: neither defect)",
+ "site": {
+  "file": "../site-protocol/site.json",
+  "copies": {
+   "base": "base",
+   "mr": "fixed"
+  }
+ }
+}

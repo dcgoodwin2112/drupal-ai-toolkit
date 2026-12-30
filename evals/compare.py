@@ -34,10 +34,16 @@ def worktree_files(paths, root=ROOT):
 
 def export(ref, dest, root=ROOT):
     """Guidance from `ref`, everything else from the working tree, so only the guidance differs."""
+    # Files marked skip-worktree hold this machine's version. Use the committed one.
+    local = {os.fsdecode(line[2:]) for line in git("ls-files", "-z", "-v", root=root).split(b"\0") if line[:1] in (b"S", b"s")}
     for rel in worktree_files(["."], root):
         if ref == WORKTREE or not any(rel == g or rel.startswith(g + "/") for g in GUIDANCE):
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(root / rel, dest / rel, follow_symlinks=False)
+            if rel in local:
+                (dest / rel).write_bytes(git("show", ":" + rel, root=root))
+                shutil.copymode(root / rel, dest / rel)
+            else:
+                shutil.copy2(root / rel, dest / rel, follow_symlinks=False)
     if ref != WORKTREE:
         present = [g for g in GUIDANCE if git("ls-tree", "--name-only", ref, "--", g, root=root).strip()]
         archive = git("archive", ref, "--", *present, root=root)
@@ -140,8 +146,8 @@ def main():
     ap.add_argument("new", nargs="?", default=WORKTREE, help="Git revision, or `worktree` (default) for uncommitted guidance")
     ap.add_argument("--cases", required=True, action="append", help="<skill>/<case> glob, repeatable")
     ap.add_argument("--repeat", type=int, default=5)
-    ap.add_argument("--budget-usd", type=float, required=True, help="limit for the whole comparison, split evenly over cases and versions")
-    ap.add_argument("--jobs", type=int, default=4, help="cases run at the same time")
+    ap.add_argument("--budget-usd", type=float, required=True, help="no new trial starts once this is spent")
+    ap.add_argument("--jobs", type=int, default=4, help="trials run at the same time")
     ap.add_argument("--claude-model")
     ap.add_argument("--output", type=Path)
     ap.add_argument("--plan", action="store_true", help="list the runs without starting them")
@@ -169,25 +175,29 @@ def main():
         if not inside:
             ap.error("the guidance is the same in both versions")
         print("changed guidance: %s" % ", ".join(inside), flush=True)
-        # Both sides of a case start together, so neither gets a different time of day.
-        jobs = [(side, name) for name in groups for side in ("old", "new")]
-        share = a.budget_usd / len(jobs)
+        # Alternate the sides, so neither gets a different time of day.
+        jobs = [(side, name, trial) for trial in range(1, a.repeat + 1) for name in groups for side in ("old", "new")]
+        spent = []
 
         def run(job):
-            side, name = job
-            target = out / side / name.replace("/", "__")
-            cmd = [sys.executable, "evals/run.py", "--cases", ",".join(groups[name]), "--provider", "claude", "--arms", "with", "--repeat", str(a.repeat),
-                   "--budget-usd", "%.4f" % share, "--keep-going", "--output", str(target)]
+            side, name, trial = job
+            failed = [dict(case=n.split("/")[1], verdict="error") for n in groups[name]]
+            if sum(spent) >= a.budget_usd:
+                print("incomplete: %s %s trial %d: budget reached" % (side, name, trial), flush=True)
+                return side, failed
+            target = out / side / name.replace("/", "__") / ("trial-%d" % trial)
+            cmd = [sys.executable, "evals/run.py", "--cases", ",".join(groups[name]), "--provider", "claude", "--arms", "with",
+                   "--repeat", "1", "--output", str(target)]
             if a.claude_model:
                 cmd += ["--claude-model", a.claude_model]
             done = subprocess.run(cmd, cwd=trees[side], capture_output=True, text=True)
             found = target / "results.json"
-            rows = json.loads(found.read_text()) if found.exists() else []
-            if len({r.get("trial", 1) for r in rows if r["case"] == name.split("/")[1]}) < a.repeat:
-                rows.append(dict(case=name.split("/")[1], verdict="error"))
-                lines = (done.stderr.strip() or done.stdout.strip()).splitlines() or ["no output"]
-                why = next((l for l in lines if l.startswith("budget reached")), lines[-1])
-                print("incomplete: %s %s: %s" % (side, name, why), flush=True)
+            rows = json.loads(found.read_text()) if found.exists() else failed
+            spent.extend(float(r.get("cost") or 0) for r in rows)
+            for r in rows:
+                if r["verdict"] not in ("pass", "fail"):
+                    lines = (done.stderr.strip() or done.stdout.strip()).splitlines() or ["no output"]
+                    print("incomplete: %s %s trial %d: %s" % (side, r["case"], trial, r.get("error") or lines[-1]), flush=True)
             return side, rows
 
         rows = {"old": [], "new": []}
@@ -195,7 +205,7 @@ def main():
             for side, got in pool.map(run, jobs):
                 rows[side] += got
     old, new = tally(rows["old"]), tally(rows["new"])
-    cost = sum(float(r.get("cost") or 0) for side in rows.values() for r in side)
+    cost = sum(spent)
     text = "# %s against %s\n\nChanged guidance: %s\n\n%s\n\n%s\n\nCost $%.2f. Read the answers under %s before trusting a count.\n" % (
         a.new, a.old, ", ".join(inside), table(old, new), grader_table(rows["old"], rows["new"]), cost, out.name)
     (out / "compare.md").write_text(text)

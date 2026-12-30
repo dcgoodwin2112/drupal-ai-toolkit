@@ -7,6 +7,7 @@
  "body": [
   {
    "iid": 1,
+   "project_id": 999001,
    "title": "Issue #1000001: Emit consumer rows in schema key order so imports converge",
    "state": "opened",
    "draft": false,
@@ -17,7 +18,7 @@
    },
    "source_branch": "1000001-converge-imports",
    "target_branch": "1.0.x",
-   "sha": "mr",
+   "sha": "a6d269aae0be1f1b7140a825c7fcdc5e40d14a0a",
    "references": {
     "full": "project/evalmod!1"
    },

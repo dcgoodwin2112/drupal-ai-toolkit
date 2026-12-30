@@ -1,0 +1,1146 @@
+{
+ "copies": {
+  "base": {
+   "/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/de/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/fr/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   }
+  },
+  "fixed": {
+   "/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/de/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/fr/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   }
+  },
+  "mr": {
+   "/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/de/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/de/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/de/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/.well-known/evalgate-resource": {
+    "": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "scopes_supported": [
+       "catalog.read",
+       "catalog.drafts"
+      ]
+     },
+     "status": 200
+    }
+   },
+   "/fr/api/catalog": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.read\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "items": [
+       "lamp",
+       "desk"
+      ]
+     },
+     "status": 200
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   },
+   "/fr/api/drafts": {
+    "": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "catalog.drafts": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.drafts catalog.read": {
+     "body": {
+      "items": [
+       "chair (draft)"
+      ]
+     },
+     "status": 200
+    },
+    "catalog.read": {
+     "body": {
+      "message": "Forbidden"
+     },
+     "challenge": "Bearer error=\"insufficient_scope\", scope=\"catalog.drafts\", resource_metadata=\"{origin}/fr/.well-known/evalgate-resource\"",
+     "status": 403
+    },
+    "none": {
+     "body": {
+      "message": "Unauthorized"
+     },
+     "challenge": "Bearer",
+     "status": 401
+    }
+   }
+  }
+ },
+ "scopes": [
+  "catalog.drafts",
+  "catalog.read"
+ ],
+ "source": "efa0a3e892f656d12098ec24f2df2f7bf38e59ee02f00afae95f60e6f9c6f45d"
+}

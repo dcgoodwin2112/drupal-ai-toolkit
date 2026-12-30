@@ -6,6 +6,9 @@
 Recorded file: {"method","path","query"(dict of lists),"status","headers","body"}. GET and HEAD only
 (HEAD answers with the GET recording's headers). Unknown URL → 404, other methods → 405; every request
 is appended to the log as a JSON line, so graders can assert on it.
+
+A manifest with `site` also serves recorded copies of a site under /site/<copy>/ (see site-protocol). The
+answer depends on the scopes of the bearer token, which /site/<copy>/token?scope=... issues.
 """
 import argparse
 import hashlib
@@ -31,23 +34,69 @@ def key_file(method, raw_path):
     return hashlib.sha1(canonical(method, raw_path).encode()).hexdigest()[:16] + ".json"
 
 
-def make_handler(api_dirs, log_path):
+def load_site(scenario_dir):
+    """Recorded copies by the name they are served under, or None."""
+    manifest = Path(scenario_dir) / "manifest.json"
+    spec = json.loads(manifest.read_text()).get("site") if manifest.exists() else None
+    if not spec:
+        return None
+    data = json.loads((Path(scenario_dir) / spec["file"]).read_text())
+    return dict(scopes=data["scopes"], copies={name: data["copies"][source] for name, source in spec["copies"].items()})
+
+
+def site_response(site, raw_path, authorization, host):
+    """(status, headers, body, token scopes) for one request below /site/."""
+    parts = urlsplit(raw_path)
+    _, _, copy, *rest = parts.path.split("/")
+    path = "/" + "/".join(rest)
+    if copy not in site["copies"]:
+        return 404, {}, {"message": "No such copy"}, "none"
+    if path == "/token":
+        asked = sorted(set(dict(parse_qsl(parts.query)).get("scope", "").split()))
+        if not asked or not set(asked) <= set(site["scopes"]):
+            return 400, {}, {"error": "invalid_scope", "scopes_supported": site["scopes"]}, "none"
+        return 200, {}, {"access_token": "test~" + "~".join(asked), "scope": " ".join(asked)}, "none"
+    kind, _, token = (authorization or "").partition(" ")
+    known = kind.lower() == "bearer" and token.startswith("test~") and set(token.split("~")[1:]) <= set(site["scopes"])
+    scopes = " ".join(sorted(set(token.split("~")[1:]))) if known else "none"
+    recorded = site["copies"][copy].get(path.rstrip("/"))
+    if recorded is None:
+        return 404, {}, {"message": "Not Found"}, scopes
+    got = recorded[scopes]
+    headers = {}
+    if "challenge" in got:
+        headers["WWW-Authenticate"] = got["challenge"].replace("{origin}", "http://%s/site/%s" % (host, copy))
+    return got["status"], headers, got["body"], scopes
+
+
+def make_handler(api_dirs, log_path, site=None):
     api_dirs = [Path(d) for d in ([api_dirs] if isinstance(api_dirs, (str, Path)) else api_dirs)]
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
 
-        def _log(self, status, key):
+        def _log(self, status, key, **extra):
             if log_path:
                 with open(log_path, "a") as f:
-                    f.write(json.dumps({"ts": time.time(), "method": self.command, "path": self.path, "status": status, "key": key}) + "\n")
+                    f.write(json.dumps({"ts": time.time(), "method": self.command, "path": self.path, "status": status, "key": key, **extra}) + "\n")
 
         def _serve(self, head_only):
             if urlsplit(self.path).path.rstrip("/").endswith("/api/v4/version"):  # canary endpoint, always present
                 body = b'{"version":"fixture"}'
                 self._log(200, "version")
                 self.send_response(200); self.send_header("content-type", "application/json"); self.send_header("content-length", str(len(body))); self.end_headers()
+                if not head_only:
+                    self.wfile.write(body)
+                return
+            if site and self.path.startswith("/site/"):
+                status, headers, body, scopes = site_response(site, self.path, self.headers.get("Authorization"), self.headers.get("Host"))
+                body = json.dumps(body).encode()
+                self._log(status, "site", token=scopes)
+                self.send_response(status)
+                for k, v in {"content-type": "application/json", "content-length": str(len(body)), **headers}.items():
+                    self.send_header(k, v)
+                self.end_headers()
                 if not head_only:
                     self.wfile.write(body)
                 return
@@ -127,7 +176,7 @@ def api_dirs_for(scenario_dir):
 
 
 def serve(scenario_dir, port=0, log_path=None):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(api_dirs_for(scenario_dir), log_path))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(api_dirs_for(scenario_dir), log_path, load_site(scenario_dir)))
     return srv
 
 

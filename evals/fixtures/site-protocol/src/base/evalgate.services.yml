@@ -1,0 +1,5 @@
+services:
+  evalgate.scope_access:
+    class: Drupal\evalgate\Access\ScopeAccess
+    tags:
+      - { name: access_check, applies_to: _evalgate_scope }

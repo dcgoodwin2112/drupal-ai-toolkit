@@ -34,6 +34,9 @@ class CompareTests(unittest.TestCase):
             inside, outside = compare.differences(old, new)
             self.assertEqual(inside, ["REVIEWERS.md", "scripts/contrib/added.sh", "scripts/contrib/x.sh"])
             self.assertEqual(outside, [])
+            subprocess.run(["git", "update-index", "--skip-worktree", "REVIEWERS.md"], cwd=repo, check=True)
+            compare.export(compare.WORKTREE, new, repo)
+            self.assertEqual((new / "REVIEWERS.md").read_text(), "one")
             (new / "evals/run.py").write_text("drift")
             self.assertEqual(compare.differences(old, new)[1], ["evals/run.py"])
 

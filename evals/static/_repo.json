@@ -200,6 +200,12 @@
    "description": "Guidance comparison: only the guidance differs, only clear differences are called",
    "check": "command",
    "run": "python3 evals/test_compare.py"
+  },
+  {
+   "id": "R34",
+   "description": "Review fixtures: recorded site matches its source, planted defects, real commit ids",
+   "check": "command",
+   "run": "python3 evals/test_site_fixture.py"
   }
  ]
 }

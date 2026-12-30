@@ -1,0 +1,32 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalgate/issues/1000002",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": {
+  "iid": 1000002,
+  "project_id": 999002,
+  "title": "Tell clients which scope a 403 needs",
+  "state": "opened",
+  "labels": [
+   "2026Sprint17",
+   "ai::inside",
+   "category::bug",
+   "priority::major",
+   "state::needsReview"
+  ],
+  "author": {
+   "username": "alice"
+  },
+  "assignees": [],
+  "created_at": "2026-08-15T09:00:00Z",
+  "updated_at": "2026-08-20T10:05:00Z",
+  "closed_at": null,
+  "milestone": null,
+  "references": {
+   "full": "project/evalgate#1000002"
+  },
+  "description": "## Problem\nA client whose token lacks a scope gets a bare 403. It cannot tell which scope to ask for, or where the resource metadata is.\n\n## Proposed resolution\n1. A 403 on a route that requires a scope carries a `WWW-Authenticate` challenge as described in `docs/protocol.md`.\n2. With that challenge alone, a client can obtain a token that opens the route and carry on.\n3. Successful responses and 401 responses do not change."
+ }
+}
