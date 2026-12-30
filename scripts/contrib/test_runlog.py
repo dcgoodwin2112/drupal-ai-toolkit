@@ -677,6 +677,63 @@ class TelemetryTests(unittest.TestCase):
         self.assertFalse(runlog.stale(old, {"schema": 2, "ended": "2026-09-08T11:00:00Z"}))
         self.assertTrue(runlog.stale(dict(old, schema=2), {"schema": 2, "ended": "2026-09-08T11:00:00Z"}))
 
+    def evals(self, req, n=1):
+        return [tool("Bash", {"command": "python3 evals/run.py --static"}, req="%s%d" % (req, i)) for i in range(n)]
+
+    def test_toolkit_turns_are_not_charged_to_the_last_item(self):
+        plain = lambda req, n: [tool("Bash", req="%s%d" % (req, i)) for i in range(n)]
+        recs = [human("review"), self.doc(self.A, "a1")] + plain("a", 2)
+        recs += [human("go on")] + plain("b", 4)                                          # still the review
+        recs += [human("build the replay set"), self.doc(self.A, "c1")] + plain("c", 5) + self.evals("ce")  # reads the item as an example
+        recs += [human("open the PR")] + plain("d", 3)                                    # names nothing after toolkit work
+        with tempfile.TemporaryDirectory() as tmp:
+            got = self.items(tmp, with_model(recs, "claude-opus-5-6"))
+            self.assertEqual((sorted(got), sum(got[self.A]["tool_calls"].values()), got[self.A]["prompts"]), ([self.A], 7, 2))
+        back = recs + [human("back to the review"), self.doc(self.A, "e1")] + plain("e", 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            got = self.items(tmp, with_model(back, "claude-opus-5-6"))
+            self.assertEqual((sum(got[self.A]["tool_calls"].values()), got[self.A]["prompts"]), (9, 3))
+
+    def test_a_subagent_of_a_toolkit_turn_is_not_charged(self):
+        spawn = tool("Agent", {"prompt": "review the toolkit PR"}, req="b1", i=5)
+        recs = with_model([human("review"), self.doc(self.A, "a1"), human("toolkit")] + self.evals("e") + [spawn], "claude-opus-5-6")
+        for i, o in enumerate(recs):
+            o["timestamp"] = _ts(i)
+        nested = dict(tool("Read", req="s2", sidechain=True), timestamp=_ts(9))
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "s" / "subagents"; d.mkdir(parents=True)
+            for name, use in (("a1", spawn["message"]["content"][0]["id"]), ("a2", "toolu_nested")):
+                (d / ("agent-%s.jsonl" % name)).write_text(json.dumps(with_model([nested], "claude-fable-5-2")[0]) + "\n")
+                (d / ("agent-%s.meta.json" % name)).write_text(json.dumps({"agentType": "general-purpose", "toolUseId": use}))
+            self.assertEqual(self.items(tmp, recs)[self.A]["subagents"], [])
+
+    def test_an_eval_call_or_two_in_a_long_review_turn_keeps_the_turn(self):
+        recs = [human("review"), self.doc(self.A, "a1")] + [tool("Bash", req="b%d" % i) for i in range(20)] + self.evals("e", 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(sum(self.items(tmp, with_model(recs, "claude-opus-5-6"))[self.A]["tool_calls"].values()), 23)
+
+    def test_a_later_scan_removes_or_shrinks_what_it_no_longer_charges(self):
+        first = [human("review"), self.doc(self.A, "a1"), human("replay"), self.doc(self.A, "b1"), self.doc(self.B, "b2")]
+        with tempfile.TemporaryDirectory() as tmp:
+            before = self.items(tmp, with_model(first, "claude-opus-5-6"))
+            self.assertEqual((sorted(before), sum(before[self.A]["tool_calls"].values())), ([self.A, self.B], 2))
+            items = next((Path(tmp) / "runs").glob("*/items"))
+            other = items / ("%s-%s.json" % (self.B, "0" * 12)); other.write_text(json.dumps(before[self.B]))  # another session's record
+            grown = first + self.evals("e", 2)
+            for i, o in enumerate(grown):
+                o["timestamp"] = _ts(i)
+            self.items(tmp, with_model(grown, "claude-opus-5-6"))
+            left = {f.name: json.loads(f.read_text()) for f in items.glob("*.json")}
+            self.assertEqual(len(left), 2)
+            self.assertIn(other.name, left)
+            self.assertEqual([sum(r["tool_calls"].values()) for n, r in left.items() if n.startswith(self.A)], [1])
+            self.items(tmp, with_model(first, "claude-opus-5-6"))  # an older snapshot of the transcript does not bring them back
+            self.assertEqual(len(list(items.glob("*.json"))), 2)
+
+    def test_eval_fixture_ids_are_not_items(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.items(tmp, with_model([self.doc("1000002", "a1")], "claude-opus-5-6")), {})
+
     def test_toolkit_development_is_kept_out_of_the_summaries(self):
         self.assertTrue(runlog.is_live("ai-contrib-build", {self.A: 1}, 2, 25))
         self.assertTrue(runlog.is_live("ai-contrib-build", {self.A: 1, "9300301": 5}))

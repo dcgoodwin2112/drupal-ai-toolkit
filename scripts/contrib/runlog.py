@@ -34,8 +34,9 @@ TRACKED = ("ai-sprint-radar", "ai-contrib-review", "ai-contrib-build", "ai-contr
 REPORT_SKILLS = (*TRACKED, "ai-sprint-hours", "ai-contrib-plan")
 SPRINT1_START = dt.date(2026, 1, 12)  # same anchor as contrib.py; only used before the first ledger header
 MIN_TOOL_CALLS = 3
+TOOLKIT_SHARE = 10  # at least 1 eval call in this many marks a turn as toolkit work; review turns had none (2026-12)
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-SCHEMA = 2  # 2: whole-item records, cache writes split by TTL, copied fork history left out
+SCHEMA = 3  # 2: whole-item records, cache writes split by TTL, copied fork history left out; 3: toolkit turns not charged to items
 # Nominal API prices, USD per MTok: (input, output, cache read). Runs are subscription-billed, so this is a comparison unit
 # across models, not spend. An id missing here makes the run's cost null. Checked 2026-12-25 against
 # platform.claude.com/docs/en/about-claude/pricing (Haiku: prompts up to 100k tokens) and
@@ -230,7 +231,7 @@ def sprint_dir(day, root=ROOT):
 
 # The folder was `reviews/` until 2026-12-01; older transcripts and run records carry that name.
 ITEM_RE = re.compile(r"contributions/(?:issues|reviews)/(\d{7})/")
-FIXTURE_RE = re.compile(r"1000001|9\d{6}")  # ids the evals and tests use; real issue ids start at 3
+FIXTURE_RE = re.compile(r"100\d{4}|9\d{6}")  # ids the evals and tests use; real issue ids start at 3
 EVALS_RE = re.compile(r"(?:^|[\s\"'=(:]|drupal-ai-(?:toolkit|dev)/)evals/(?:run|sandbox|test_|cases|fixtures|baselines|static)")
 
 
@@ -408,27 +409,52 @@ def resume_rewrites(records):
     return out
 
 
+def last_stamp(records):
+    return max((o["timestamp"] for o in records if o.get("timestamp")), default=None)
+
+
+def toolkit_turns(records):
+    """Indexes of the main-thread replies in turns that develop the toolkit: at least one tool call in TOOLKIT_SHARE
+    touches the evals. A turn runs from one human prompt to the next. Reviews never touch the evals."""
+    out, turn, calls, evals = set(), [], 0, 0
+    for n, o in enumerate([*records, None]):
+        if o is None or prompt_kind(o) == "prompt":
+            if evals and evals * TOOLKIT_SHARE >= calls:
+                out.update(turn)
+            turn, calls, evals = [], 0, 0
+        elif o.get("type") == "assistant" and not o.get("isSidechain"):
+            turn.append(n)
+            for b in blocks(o):
+                if b.get("type") == "tool_use":
+                    calls += 1
+                    evals += bool(EVALS_RE.search(json.dumps(b.get("input") or {})))
+    return out
+
+
 def item_records(records, session_id, subagents=(), copied=()):
     """One record per review item worked in a session, skill invocation or not: every main-thread reply is attributed
     to the `contributions/issues/<iid>/` its tool inputs name, and replies that name none inherit the last one.
-    Replies inside another tracked skill's run (radar, log, retro) are left out. A heuristic: it answers "which model
+    Replies inside another tracked skill's run (radar, log, retro) and in toolkit turns are left out, and so is what
+    follows them until an item is named again. A heuristic: it answers "which model
     and effort did this item's work", not exact token accounting. Tool calls cover the whole item, so tier budgets are
     checked here, not on skill runs, which end at the next user message. `copied` holds the uuids of fork history that
     belongs to another transcript: it still says which item is current but is not counted. A prompt counts for the item
-    worked next, an interruption for the item it stopped."""
+    worked next, unless other work came between, and an interruption for the item it stopped."""
     per, marks, cur, seen_ids = {}, [], None, {}
-    prompts, stops, waiting, rewrites = {}, {}, 0, resume_rewrites(records)
-    for o in records:
+    prompts, stops, waiting, rewrites, toolkit = {}, {}, 0, resume_rewrites(records), toolkit_turns(records)
+    snapshot, away = last_stamp(records), False
+    for n, o in enumerate(records):
         kind = None if o.get("uuid") in copied else prompt_kind(o)
         if kind == "prompt":
-            waiting += 1
+            waiting = 1 if away else waiting + 1
         elif kind and cur:
             stops[cur] = stops.get(cur, 0) + 1
         if o.get("isSidechain") or o.get("type") != "assistant":
             continue
         skill = o.get("attributionSkill")
-        if skill in TRACKED and skill not in WARN_SKILLS:
-            cur, waiting = None, 0
+        if n in toolkit or skill in TRACKED and skill not in WARN_SKILLS:
+            cur, waiting, away = None, 0, True
+            marks.append((o.get("timestamp") or "", None))
             continue
         found = {}
         for b in blocks(o):
@@ -437,7 +463,7 @@ def item_records(records, session_id, subagents=(), copied=()):
                 for iid in ITEM_RE.findall(json.dumps(inp) if isinstance(inp, (dict, list)) else str(inp)):
                     found[iid] = found.get(iid, 0) + 1
         if found:
-            cur = dominant(found)
+            cur, away = dominant(found), False
         if cur is None or FIXTURE_RE.fullmatch(cur) or o.get("uuid") in copied:
             continue
         prompts[cur], waiting = prompts.get(cur, 0) + waiting, 0
@@ -463,7 +489,7 @@ def item_records(records, session_id, subagents=(), copied=()):
         messages = sum(any(b.get("type") in ("tool_use", "text") for b in blocks(o)) for o in recs)
         again = [rewrites[i] for i in {message_id(o) for o in recs} if i in rewrites]
         out.append({"schema": SCHEMA, "item": iid, "session": hashlib.sha256(session_id.encode()).hexdigest()[:12],
-                    "started": min(stamps) if stamps else None, "ended": max(stamps) if stamps else None,
+                    "started": min(stamps) if stamps else None, "ended": max(stamps) if stamps else None, "snapshot": snapshot,
                     "model": dominant(u["models"]), "models": u["models"], "model_switches": u["model_switches"],
                     "fallbacks": u["fallbacks"], "first_fallback": u["first_fallback"], "effort": u["effort"],
                     "skills": sorted({o["attributionSkill"] for o in recs if o.get("attributionSkill") in WARN_SKILLS}),
@@ -485,7 +511,25 @@ def stale(existing, new):
     return a > b or (a == b and existing.get("truncated") is None and new.get("truncated") is not None)
 
 
-def write_atomic(path, data):
+def write_items(out, session, snapshot, recs, root=ROOT):
+    """Replace the item records of one session. A later scan can charge an item less, or not at all: the turn that
+    named it turned out to be toolkit work. An older snapshot of the transcript changes nothing."""
+    old = {}
+    for f in out.glob("*/items/*-%s.json" % session):
+        try:
+            old[f] = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+    if any(r.get("schema", 1) >= SCHEMA and (r.get("snapshot") or "") > (snapshot or "") for r in old.values()):
+        return
+    paths = {out / sprint_dir(dt.date.fromisoformat(r["started"][:10]), root) / "items" / ("%s-%s.json" % (r["item"], session)): r for r in recs}
+    for f in set(old) - set(paths):
+        f.unlink(missing_ok=True)
+    for path, rec in paths.items():
+        write_atomic(path, rec, replace=True)
+
+
+def write_atomic(path, data, replace=False):
     """Write under a per-directory lock through a uniquely named temp file; never let an older snapshot overwrite a newer record."""
     import fcntl
     import tempfile
@@ -496,7 +540,7 @@ def write_atomic(path, data):
             existing = json.loads(path.read_text()) if path.exists() else None
         except ValueError:
             existing = None
-        if stale(existing, data):
+        if not replace and stale(existing, data):
             return False
         fd, tmp = tempfile.mkstemp(prefix=path.stem + ".", suffix=".tmp", dir=path.parent)
         with os.fdopen(fd, "w") as f:
@@ -527,11 +571,11 @@ def extract(transcript, out=OUT, root=ROOT, items=None):
         path = out / sprint_dir(day, root) / ("%s.json" % rec["run_id"])
         if write_atomic(path, rec):
             written.append(path)
-    for rec in item_records(records, Path(transcript).stem if copied else session_id, subagents, copied):
-        if rec["models"] and rec["started"]:
-            if items is not None:
-                items.append(rec)
-            write_atomic(out / sprint_dir(dt.date.fromisoformat(rec["started"][:10]), root) / "items" / ("%s-%s.json" % (rec["item"], rec["session"])), rec)
+    owner = Path(transcript).stem if copied else session_id
+    recs = [r for r in item_records(records, owner, subagents, copied) if r["models"] and r["started"]]
+    if items is not None:
+        items.extend(recs)
+    write_items(out, hashlib.sha256(owner.encode()).hexdigest()[:12], last_stamp(records), recs, root)
     return written
 
 
