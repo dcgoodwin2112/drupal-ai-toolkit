@@ -895,8 +895,8 @@ def refresh_pre_initiative(user):
 
 def notes_targets(argv):
     """`notes ai 9100003` (legacy positional) or `notes ai#9100003 ai_agents!71001 …` → [(project, kind, iid)]."""
-    if len(argv) == 2 and argv[1].isdigit() and "#" not in argv[0] and "!" not in argv[0]:
-        return [(argv[0], "issue", int(argv[1]))]
+    if len(argv) == 2 and argv[1].isdecimal() and "#" not in argv[0] and "!" not in argv[0]:
+        return [parse_ref("#".join(argv))]
     return [parse_ref(a) for a in argv]
 
 
@@ -932,7 +932,7 @@ class BadRef(ValueError):
 
 def parse_ref(ref):
     """'ai#9100003' / 'project/ai#9100003' / 'ai!71006' → (project, kind, iid)."""
-    m = re.match(r"^(?:project/)?([A-Za-z0-9_.-]+)([#!])(\d+)$", ref.strip())
+    m = re.match(r"^(?:project/)?([A-Za-z0-9_.-]+)([#!])(\d{1,18})$", ref.strip())
     if not m:
         raise BadRef("bad ref %r (want project#iid or project!iid)" % ref)
     return m.group(1), ("issue" if m.group(2) == "#" else "mr"), int(m.group(3))

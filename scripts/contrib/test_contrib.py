@@ -699,7 +699,8 @@ class FixtureIntegrationTests(unittest.TestCase):
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()
 
     def test_malformed_refs_exit_2_and_runtime_errors_surface(self):
-        for args in (["context", "ai", "--mr", "1"], ["lookup", "ai"], ["context", "ai!5"], ["notes", "--all", "ai"]):
+        for args in (["context", "ai", "--mr", "1"], ["lookup", "ai"], ["context", "ai!5"], ["notes", "--all", "ai"],
+                     ["notes", "--all", "ai", "\u00b2"], ["notes", "--all", "ai", "9" * 5000], ["lookup", "ai#" + "9" * 5000]):
             r = self._run(9, *args)  # nothing listens on port 9: a bad ref never reaches the network
             self.assertEqual((r.returncode, r.stdout, len(r.stderr.splitlines())), (2, "", 1), r.stderr)
             self.assertIn("project#iid", r.stderr)
