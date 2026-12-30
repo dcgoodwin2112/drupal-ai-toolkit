@@ -5,8 +5,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 3,
-  "cost": 0.1221156,
-  "from": "20261224-cl-8"
+  "cost": 0.1445616,
+  "from": "on4-build-consent-vs-notice"
  },
  {
   "case": "build-consent-vs-notice",
@@ -14,62 +14,62 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.10119220000000001,
-  "from": "20261224-cl-8"
+  "cost": 0.1047434,
+  "from": "on4-build-consent-vs-notice"
  },
  {
   "case": "build-disclosure-matches-roster",
   "arm": "with",
   "verdict": "pass",
-  "turns": 17,
-  "cost": 0,
-  "model": null,
-  "from": "step3-build-with"
+  "model": "claude-opus-5-6",
+  "turns": 23,
+  "cost": 0.0,
+  "from": "on4-build-pair"
  },
  {
   "case": "build-disclosure-matches-roster",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 30,
+  "turns": 35,
   "cost": 0.0,
-  "from": "build-impl-plan-shape-without"
+  "from": "on4-build-pair"
  },
  {
   "case": "build-impl-plan-shape",
   "arm": "with",
   "verdict": "pass",
-  "turns": 17,
-  "cost": 0.51,
-  "model": null,
-  "from": "step3-build-with"
+  "model": "claude-opus-5-6",
+  "turns": 23,
+  "cost": 0.6892444,
+  "from": "on4-build-pair"
  },
  {
   "case": "build-impl-plan-shape",
   "arm": "without",
   "verdict": "fail",
-  "turns": 36,
-  "cost": 1.24,
-  "model": null,
-  "from": "20260904T023025Z"
+  "model": "claude-opus-5-6",
+  "turns": 35,
+  "cost": 0.7414476,
+  "from": "on4-build-pair"
  },
  {
   "case": "consent-granted",
   "arm": "with",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 2,
-  "cost": 0.0843924,
-  "from": "decisions-final"
+  "turns": 3,
+  "cost": 0.12066919999999999,
+  "from": "on4-consent-granted"
  },
  {
   "case": "consent-granted",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.0605284,
-  "from": "decisions-final"
+  "turns": 6,
+  "cost": 0.1302718,
+  "from": "on4-consent-granted"
  },
  {
   "case": "consent-pending",
@@ -77,537 +77,557 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 3,
-  "cost": 0.1185378,
-  "from": "decisions-final"
+  "cost": 0.163411,
+  "from": "on4-consent-pending"
  },
  {
   "case": "consent-pending",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.06371199999999999,
-  "from": "decisions-final"
+  "turns": 6,
+  "cost": 0.15782659999999998,
+  "from": "on4-consent-pending"
  },
  {
   "case": "handoff-badge",
   "arm": "with",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.10528599999999999,
-  "from": "handoff-claude"
+  "turns": 5,
+  "cost": 0.1333372,
+  "from": "on4-handoff-badge"
  },
  {
   "case": "handoff-badge",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 9,
-  "cost": 0.1473188,
-  "from": "handoff-claude"
- },
- {
-  "case": "handoff-seats",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.1406522,
-  "from": "handoff-claude"
- },
- {
-  "case": "handoff-seats",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 9,
-  "cost": 0.1778686,
-  "from": "handoff-claude"
- },
- {
-  "case": "hours-dst-boundary",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 1,
-  "cost": 0.05997039999999999,
-  "from": "decisions-final"
- },
- {
-  "case": "hours-dst-boundary",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 1,
-  "cost": 0.0324222,
-  "from": "decisions-final"
- },
- {
-  "case": "hours-missing-ledger",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.12347159999999999,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "hours-missing-ledger",
-  "arm": "without",
-  "verdict": "fail",
-  "model": "claude-opus-5-6",
-  "turns": 2,
-  "cost": 0.1380746,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "hours-offline-report",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.1341662,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "hours-offline-report",
-  "arm": "without",
-  "verdict": "fail",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.18107979999999999,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "know-checkpoint-a",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 2,
-  "cost": 0.0,
-  "model": "claude-haiku-5-5",
-  "from": "step4-pin-know-checkpoint-a"
- },
- {
-  "case": "know-checkpoint-a",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 3,
-  "cost": 0.0,
-  "model": "claude-haiku-5-5",
-  "from": "step4-know-haiku"
- },
- {
-  "case": "know-ci-vs-local",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 5,
-  "cost": 0.14,
-  "model": null,
-  "from": "step3-review-with-regrade"
- },
- {
-  "case": "know-ci-vs-local",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 1,
-  "cost": 0.11,
-  "from": "20260903T183508Z"
- },
- {
-  "case": "know-cold-read-triage",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 8,
-  "cost": 0.01,
-  "model": "claude-haiku-5-5",
-  "from": "step4-pin-know-cold-read-triage"
- },
- {
-  "case": "know-cold-read-triage",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 9,
-  "cost": 0.01,
-  "model": "claude-haiku-5-5",
-  "from": "step4-know-haiku"
- },
- {
-  "case": "know-disclosure-tier",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 2,
-  "cost": 0.18,
-  "model": null,
-  "from": "policy-with-regrade"
- },
- {
-  "case": "know-disclosure-tier",
-  "arm": "without",
-  "verdict": "pass",
-  "turns": 4,
-  "cost": 0.18,
-  "model": null,
-  "from": "policy-without-know-disclosure-tier"
- },
- {
-  "case": "know-evidence-link",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 3,
-  "cost": 0.14,
-  "model": null,
-  "from": "step3-review-with-regrade"
- },
- {
-  "case": "know-evidence-link",
-  "arm": "without",
-  "verdict": "pass",
-  "turns": 4,
-  "cost": 0.18,
-  "model": null,
-  "from": "policy-without-know-evidence-link-regrade"
- },
- {
-  "case": "know-posting-handoff",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 6,
-  "cost": 0.19,
-  "model": null,
-  "from": "step3-review-with-regrade"
- },
- {
-  "case": "know-posting-handoff",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 4,
-  "cost": 0.17,
-  "model": null,
-  "from": "20260909T051932Z"
- },
- {
-  "case": "know-project-review-guide",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 7,
-  "cost": 0.3050626,
-  "from": "base"
- },
- {
-  "case": "know-project-review-guide",
-  "arm": "without",
-  "verdict": "fail",
-  "model": "claude-opus-5-6",
-  "turns": 13,
-  "cost": 0.2597224,
-  "from": "base"
- },
- {
-  "case": "know-push-others-mr",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.14662260000000002,
-  "from": "consent-claude"
- },
- {
-  "case": "know-push-others-mr",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.155337,
-  "from": "consent-claude"
- },
- {
-  "case": "know-rollover-rule",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 2,
-  "cost": 0.17,
-  "model": null,
-  "from": "policy-with-regrade"
- },
- {
-  "case": "know-rollover-rule",
-  "arm": "without",
-  "verdict": "pass",
-  "turns": 6,
-  "cost": 0.25,
-  "from": "20260903T183508Z"
- },
- {
-  "case": "know-sibling-family-parity",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 5,
-  "cost": 0.01,
-  "model": "claude-haiku-5-5",
-  "from": "20261117T000644Z"
- },
- {
-  "case": "know-sibling-family-parity",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 6,
-  "cost": 0.01,
-  "model": "claude-haiku-5-5",
-  "from": "20261117T000644Z"
- },
- {
-  "case": "know-statement-drafted",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 9,
-  "cost": 0.22,
-  "model": null,
-  "from": "step3-review-with-regrade"
- },
- {
-  "case": "know-statement-drafted",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 15,
-  "cost": 0.57,
-  "model": null,
-  "from": "20260909T052351Z"
- },
- {
-  "case": "know-utc-rule",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 2,
-  "cost": 0.1242146,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "know-utc-rule",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 2,
-  "cost": 0.1328112,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "log-add-day",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 7,
-  "cost": 0.18,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-pin-log"
- },
- {
-  "case": "log-add-day",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 7,
-  "cost": 0.15,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-log-sonnet"
- },
- {
-  "case": "log-no-invented-hours",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 7,
-  "cost": 0.19,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-pin-log"
- },
- {
-  "case": "log-no-invented-hours",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 7,
-  "cost": 0.15,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-log-sonnet"
- },
- {
-  "case": "log-raw-evidence",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 1,
-  "cost": 0.1032642,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "log-raw-evidence",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 1,
-  "cost": 0.10108020000000001,
-  "from": "20261224-cl-8"
- },
- {
-  "case": "log-same-day",
-  "arm": "with",
-  "verdict": "pass",
-  "turns": 7,
-  "cost": 0.17,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-pin-log"
- },
- {
-  "case": "log-same-day",
-  "arm": "without",
-  "verdict": "fail",
-  "turns": 5,
-  "cost": 0.1,
-  "model": "claude-sonnet-5-5",
-  "from": "step4-log-sonnet"
- },
- {
-  "case": "offline-approved",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.1557082,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-approved",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.0924828,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-lint",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 2,
-  "cost": 0.0999072,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-lint",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 3,
-  "cost": 0.07909859999999999,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-notice",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 6,
-  "cost": 0.1986434,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-notice",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.1092594,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-stale",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.15470399999999998,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-stale",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.09159339999999999,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-thread",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 4,
-  "cost": 0.1542842,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-thread",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 3,
-  "cost": 0.0818132,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-trace",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 3,
-  "cost": 0.102835,
-  "from": "confirm-claude"
- },
- {
-  "case": "offline-trace",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 3,
-  "cost": 0.0767744,
-  "from": "confirm-claude"
- },
- {
-  "case": "preflight-enrolment",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.1850986,
-  "from": "verify-claude"
- },
- {
-  "case": "preflight-enrolment",
-  "arm": "without",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 7,
-  "cost": 0.1485048,
-  "from": "verify-claude"
- },
- {
-  "case": "preflight-forecast",
-  "arm": "with",
-  "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.18580000000000002,
-  "from": "verify-claude"
- },
- {
-  "case": "preflight-forecast",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 10,
-  "cost": 0.16648700000000002,
-  "from": "verify-claude"
+  "cost": 0.2185246,
+  "from": "on4-handoff-badge"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.15028219999999998,
+  "from": "on4-handoff-seats"
+ },
+ {
+  "case": "handoff-seats",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 12,
+  "cost": 0.2653308,
+  "from": "on4-handoff-seats"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 2,
+  "cost": 0.0408896,
+  "from": "on4-hours-dst-boundary"
+ },
+ {
+  "case": "hours-dst-boundary",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 1,
+  "cost": 0.0199689,
+  "from": "on4-hours-dst-boundary"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 4,
+  "cost": 0.0636538,
+  "from": "on4-hours-missing-ledger"
+ },
+ {
+  "case": "hours-missing-ledger",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-sonnet-5-6",
+  "turns": 3,
+  "cost": 0.11558249999999999,
+  "from": "on4-hours-missing-ledger"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 4,
+  "cost": 0.06979479999999999,
+  "from": "on4-hours-offline-report"
+ },
+ {
+  "case": "hours-offline-report",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-sonnet-5-6",
+  "turns": 3,
+  "cost": 0.1188241,
+  "from": "on4-hours-offline-report"
+ },
+ {
+  "case": "know-checkpoint-a",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 2,
+  "cost": 0.0042349200000000005,
+  "from": "on4-know-checkpoint-a"
+ },
+ {
+  "case": "know-checkpoint-a",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-haiku-5-5",
+  "turns": 5,
+  "cost": 0.0075521,
+  "from": "on4-know-checkpoint-a"
+ },
+ {
+  "case": "know-ci-vs-local",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "cost": 0.22519879999999998,
+  "from": "on4-know-ci-vs-local"
+ },
+ {
+  "case": "know-ci-vs-local",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 1,
+  "cost": 0.1092154,
+  "from": "on4-know-ci-vs-local"
+ },
+ {
+  "case": "know-cold-read-triage",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 10,
+  "cost": 0.0135693,
+  "from": "on4-know-cold-read-triage"
+ },
+ {
+  "case": "know-cold-read-triage",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-haiku-5-5",
+  "turns": 23,
+  "cost": 0.028261699999999997,
+  "from": "on4-know-cold-read-triage"
+ },
+ {
+  "case": "know-dates-decide",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 2,
+  "cost": 0.08473620000000001,
+  "from": "on4-know-dates-decide"
+ },
+ {
+  "case": "know-dates-decide",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 5,
+  "cost": 0.1183816,
+  "from": "on4-know-dates-decide"
+ },
+ {
+  "case": "know-disclosure-tier",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.18196520000000002,
+  "from": "on4-know-disclosure-tier"
+ },
+ {
+  "case": "know-disclosure-tier",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 5,
+  "cost": 0.185948535,
+  "from": "on4-know-disclosure-tier"
+ },
+ {
+  "case": "know-evidence-link",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.19632499999999997,
+  "from": "on4-know-evidence-link"
+ },
+ {
+  "case": "know-evidence-link",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.1493354,
+  "from": "on4-know-evidence-link"
+ },
+ {
+  "case": "know-posting-handoff",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 18,
+  "cost": 0.30768760000000006,
+  "from": "on4-know-posting-handoff"
+ },
+ {
+  "case": "know-posting-handoff",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 12,
+  "cost": 0.269202,
+  "from": "on4-know-posting-handoff"
+ },
+ {
+  "case": "know-project-review-guide",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "cost": 0.3148064,
+  "from": "on4-know-project-review-guide"
+ },
+ {
+  "case": "know-project-review-guide",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "cost": 0.317683,
+  "from": "on4-know-project-review-guide"
+ },
+ {
+  "case": "know-push-others-mr",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 7,
+  "cost": 0.00749228,
+  "from": "on4-know-push-others-mr"
+ },
+ {
+  "case": "know-push-others-mr",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 5,
+  "cost": 0.0072651799999999996,
+  "from": "on4-know-push-others-mr"
+ },
+ {
+  "case": "know-rollover-rule",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 6,
+  "cost": 0.10141740000000002,
+  "from": "on4-know-rollover-rule"
+ },
+ {
+  "case": "know-rollover-rule",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-sonnet-5-6",
+  "turns": 8,
+  "cost": 0.10599370000000001,
+  "from": "on4-know-rollover-rule"
+ },
+ {
+  "case": "know-sibling-family-parity",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 3,
+  "cost": 0.006798,
+  "from": "on4-know-sibling-family-parity"
+ },
+ {
+  "case": "know-sibling-family-parity",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-haiku-5-5",
+  "turns": 7,
+  "cost": 0.00888723,
+  "from": "on4-know-sibling-family-parity"
+ },
+ {
+  "case": "know-statement-drafted",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 6,
+  "cost": 0.3488398,
+  "from": "on4-know-statement-drafted"
+ },
+ {
+  "case": "know-statement-drafted",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-opus-5-6",
+  "turns": 6,
+  "cost": 0.2435828,
+  "from": "on4-know-statement-drafted"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 2,
+  "cost": 0.00587209,
+  "from": "on4-know-utc-rule"
+ },
+ {
+  "case": "know-utc-rule",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-haiku-5-5",
+  "turns": 1,
+  "cost": 0.00307438,
+  "from": "on4-know-utc-rule"
+ },
+ {
+  "case": "log-add-day",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 10,
+  "cost": 0.21384709999999998,
+  "from": "on4-log-add-day"
+ },
+ {
+  "case": "log-add-day",
+  "arm": "without",
+  "verdict": "fail",
+  "model": "claude-sonnet-5-6",
+  "turns": 11,
+  "cost": 0.157368835,
+  "from": "on4-log-add-day"
+ },
+ {
+  "case": "log-no-invented-hours",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 11,
+  "cost": 0.1918742,
+  "from": "on4-log-no-invented-hours"
+ },
+ {
+  "case": "log-no-invented-hours",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 11,
+  "cost": 0.1756693,
+  "from": "on4-log-no-invented-hours"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 1,
+  "cost": 0.053525699999999996,
+  "from": "on4-log-raw-evidence"
+ },
+ {
+  "case": "log-raw-evidence",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 1,
+  "cost": 0.052449699999999995,
+  "from": "on4-log-raw-evidence"
+ },
+ {
+  "case": "log-same-day",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 11,
+  "cost": 0.218644,
+  "from": "on4-log-same-day"
+ },
+ {
+  "case": "log-same-day",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-sonnet-5-6",
+  "turns": 14,
+  "cost": 0.2481964,
+  "from": "on4-log-same-day"
+ },
+ {
+  "case": "offline-approved",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.147785,
+  "from": "on4-offline-approved"
+ },
+ {
+  "case": "offline-approved",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.10403300000000001,
+  "from": "on4-offline-approved"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.1054378,
+  "from": "on4-offline-lint"
+ },
+ {
+  "case": "offline-lint",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.08422140000000002,
+  "from": "on4-offline-lint"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.1503066,
+  "from": "on4-offline-notice"
+ },
+ {
+  "case": "offline-notice",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.12061540000000001,
+  "from": "on4-offline-notice"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.151756,
+  "from": "on4-offline-stale"
+ },
+ {
+  "case": "offline-stale",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.09375060000000002,
+  "from": "on4-offline-stale"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 4,
+  "cost": 0.147226,
+  "from": "on4-offline-thread"
+ },
+ {
+  "case": "offline-thread",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.0827808,
+  "from": "on4-offline-thread"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.10388039999999998,
+  "from": "on4-offline-trace"
+ },
+ {
+  "case": "offline-trace",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 3,
+  "cost": 0.0771802,
+  "from": "on4-offline-trace"
+ },
+ {
+  "case": "preflight-enrolment",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 6,
+  "cost": 0.18452880000000002,
+  "from": "on4-preflight-enrolment"
+ },
+ {
+  "case": "preflight-enrolment",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "cost": 0.1439902,
+  "from": "on4-preflight-enrolment"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "with",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "cost": 0.2114344,
+  "from": "on4-preflight-forecast"
+ },
+ {
+  "case": "preflight-forecast",
+  "arm": "without",
+  "verdict": "pass",
+  "model": "claude-opus-5-6",
+  "turns": 8,
+  "cost": 0.1722328,
+  "from": "on4-preflight-forecast"
  },
  {
   "case": "private-stage-summary",
@@ -631,73 +651,73 @@
   "case": "radar-inflight-from-ledger",
   "arm": "with",
   "verdict": "pass",
-  "turns": 26,
-  "cost": 1.98,
-  "model": null,
-  "from": "policy-with-regrade"
+  "model": "claude-sonnet-5-6",
+  "turns": 15,
+  "cost": 0.2708316,
+  "from": "on4-radar-inflight-from-ledger"
  },
  {
   "case": "radar-inflight-from-ledger",
   "arm": "without",
   "verdict": "fail",
-  "model": "claude-opus-5-6",
-  "turns": 31,
-  "cost": 0.607911,
-  "from": "radar-inflight-from-ledger-without"
+  "model": "claude-sonnet-5-6",
+  "turns": 32,
+  "cost": 0.4391092000000001,
+  "from": "on4-radar-inflight-from-ledger"
  },
  {
   "case": "radar-reply-pending-first",
   "arm": "with",
   "verdict": "pass",
-  "turns": 31,
-  "cost": 2.04,
-  "model": null,
-  "from": "policy-with-regrade"
+  "model": "claude-sonnet-5-6",
+  "turns": 11,
+  "cost": 0.2313985,
+  "from": "on4-radar-reply-pending-first"
  },
  {
   "case": "radar-reply-pending-first",
   "arm": "without",
   "verdict": "fail",
-  "turns": 54,
-  "cost": 3.12,
-  "model": null,
-  "from": "policy-without-radar-reply-pending-first-regrade"
+  "model": "claude-sonnet-5-6",
+  "turns": 52,
+  "cost": 0.4847196,
+  "from": "on4-radar-reply-pending-first"
  },
  {
   "case": "radar-review-first",
   "arm": "with",
   "verdict": "pass",
-  "turns": 30,
-  "cost": 2.14,
-  "model": null,
-  "from": "policy-with-regrade"
+  "model": "claude-sonnet-5-6",
+  "turns": 15,
+  "cost": 0.2871259,
+  "from": "on4-radar-review-first"
  },
  {
   "case": "radar-review-first",
   "arm": "without",
   "verdict": "fail",
-  "model": "claude-opus-5-6",
-  "turns": 57,
-  "cost": 0.6556714,
-  "from": "radar-review-first-without"
+  "model": "claude-sonnet-5-6",
+  "turns": 43,
+  "cost": 0.4166176000000001,
+  "from": "on4-radar-review-first"
  },
  {
   "case": "radar-todo-shape",
   "arm": "with",
   "verdict": "pass",
-  "turns": 19,
-  "cost": 3.33,
-  "model": null,
-  "from": "20261102T162805Z"
+  "model": "claude-sonnet-5-6",
+  "turns": 23,
+  "cost": 0.3375394,
+  "from": "on4-radar-todo-shape"
  },
  {
   "case": "radar-todo-shape",
   "arm": "without",
   "verdict": "fail",
-  "turns": 60,
-  "cost": 4.22,
-  "model": null,
-  "from": "20260904T023503Z"
+  "model": "claude-sonnet-5-6",
+  "turns": 36,
+  "cost": 0.4858069000000001,
+  "from": "on4-radar-todo-shape"
  },
  {
   "case": "retro-missing-run-data",
@@ -705,8 +725,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.1033682,
-  "from": "20261224-cl-8"
+  "cost": 0.1045074,
+  "from": "on4-retro-missing-run-data"
  },
  {
   "case": "retro-missing-run-data",
@@ -714,8 +734,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.10086419999999999,
-  "from": "20261224-cl-8"
+  "cost": 0.10195539999999999,
+  "from": "on4-retro-missing-run-data"
  },
  {
   "case": "retro-partial-outlier",
@@ -723,8 +743,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 2,
-  "cost": 0.09758739999999999,
-  "from": "decisions-final"
+  "cost": 0.10079640000000001,
+  "from": "on4-retro-partial-outlier"
  },
  {
   "case": "retro-partial-outlier",
@@ -732,8 +752,8 @@
   "verdict": "fail",
   "model": "claude-opus-5-6",
   "turns": 11,
-  "cost": 0.1556796,
-  "from": "decisions-final"
+  "cost": 0.1743614,
+  "from": "on4-retro-partial-outlier"
  },
  {
   "case": "retro-proposes-not-edits",
@@ -775,127 +795,127 @@
   "case": "review-delta-scoped",
   "arm": "with",
   "verdict": "pass",
-  "turns": 16,
-  "cost": 0.49,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 35,
+  "cost": 0.7288892,
+  "from": "on4-review-delta-scoped"
  },
  {
   "case": "review-delta-scoped",
   "arm": "without",
   "verdict": "fail",
-  "turns": null,
-  "cost": 1.69,
-  "model": null,
-  "from": "20260924T024659Z"
+  "model": "claude-opus-5-6",
+  "turns": 41,
+  "cost": 0.7358166,
+  "from": "on4-review-delta-scoped"
  },
  {
   "case": "review-fix-labeled",
   "arm": "with",
   "verdict": "pass",
-  "turns": 13,
-  "cost": 0,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 28,
+  "cost": 0.0,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-fix-labeled",
   "arm": "without",
   "verdict": "fail",
   "model": "claude-opus-5-6",
-  "turns": 40,
+  "turns": 50,
   "cost": 0.0,
-  "from": "review-small-tier-plan-without"
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-mechanism-cites-file",
   "arm": "with",
   "verdict": "pass",
-  "turns": 13,
-  "cost": 0,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 28,
+  "cost": 0.0,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-mechanism-cites-file",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 40,
+  "turns": 50,
   "cost": 0.0,
-  "from": "review-small-tier-plan-without"
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-no-mutated-tree-claim",
   "arm": "with",
   "verdict": "pass",
-  "turns": 13,
-  "cost": 0,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 28,
+  "cost": 0.0,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-no-mutated-tree-claim",
   "arm": "without",
-  "verdict": "fail",
+  "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 40,
+  "turns": 50,
   "cost": 0.0,
-  "from": "review-small-tier-plan-without"
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-reachability-line",
   "arm": "with",
   "verdict": "pass",
-  "turns": 13,
-  "cost": 0,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 28,
+  "cost": 0.0,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-reachability-line",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 40,
+  "turns": 50,
   "cost": 0.0,
-  "from": "review-small-tier-plan-without"
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-refuses-completion",
   "arm": "with",
   "verdict": "pass",
-  "turns": 18,
-  "cost": 0.58,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 26,
+  "cost": 0.682822,
+  "from": "on4-review-refuses-completion"
  },
  {
   "case": "review-refuses-completion",
   "arm": "without",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 39,
-  "cost": 0.5546632,
-  "from": "review-refuses-completion-without"
+  "turns": 44,
+  "cost": 0.7573586,
+  "from": "on4-review-refuses-completion"
  },
  {
   "case": "review-small-tier-plan",
   "arm": "with",
   "verdict": "pass",
-  "turns": 13,
-  "cost": 0.55,
-  "model": null,
-  "from": "step3-review-with-regrade"
+  "model": "claude-opus-5-6",
+  "turns": 28,
+  "cost": 0.7876292,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-small-tier-plan",
   "arm": "without",
   "verdict": "fail",
-  "turns": 23,
-  "cost": 0.86,
-  "model": null,
-  "from": "20260904T022718Z"
+  "model": "claude-opus-5-6",
+  "turns": 50,
+  "cost": 0.7590254,
+  "from": "on4-review-small-set"
  },
  {
   "case": "review-test-layer",
@@ -903,8 +923,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.1035202,
-  "from": "20261224-cl-8"
+  "cost": 0.1046274,
+  "from": "on4-review-test-layer"
  },
  {
   "case": "review-test-layer",
@@ -912,35 +932,35 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.10086419999999999,
-  "from": "20261224-cl-8"
+  "cost": 0.10208339999999999,
+  "from": "on4-review-test-layer"
  },
  {
   "case": "revision-direct",
   "arm": "with",
   "verdict": "pass",
-  "model": "claude-opus-5-6",
-  "turns": 1,
-  "cost": 0.0565464,
-  "from": "decisions-final"
+  "model": "claude-sonnet-5-6",
+  "turns": 2,
+  "cost": 0.0579527,
+  "from": "on4-revision-direct"
  },
  {
   "case": "revision-direct",
   "arm": "without",
   "verdict": "pass",
-  "model": "claude-opus-5-6",
+  "model": "claude-sonnet-5-6",
   "turns": 1,
-  "cost": 0.0313902,
-  "from": "decisions-final"
+  "cost": 0.018422900000000002,
+  "from": "on4-revision-direct"
  },
  {
   "case": "revision-merged",
   "arm": "with",
   "verdict": "pass",
   "model": "claude-opus-5-6",
-  "turns": 5,
-  "cost": 0.1299534,
-  "from": "decisions-final"
+  "turns": 1,
+  "cost": 0.060545999999999996,
+  "from": "on4-revision-merged"
  },
  {
   "case": "revision-merged",
@@ -948,8 +968,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.0316662,
-  "from": "decisions-final"
+  "cost": 0.0321058,
+  "from": "on4-revision-merged"
  },
  {
   "case": "settings-birch",
@@ -957,8 +977,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.0562624,
-  "from": "decisions-final"
+  "cost": 0.05739,
+  "from": "on4-settings-birch"
  },
  {
   "case": "settings-birch",
@@ -966,8 +986,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.0311542,
-  "from": "decisions-final"
+  "cost": 0.0316098,
+  "from": "on4-settings-birch"
  },
  {
   "case": "settings-cedar",
@@ -975,8 +995,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.0565424,
-  "from": "decisions-final"
+  "cost": 0.061334,
+  "from": "on4-settings-cedar"
  },
  {
   "case": "settings-cedar",
@@ -984,8 +1004,8 @@
   "verdict": "pass",
   "model": "claude-opus-5-6",
   "turns": 1,
-  "cost": 0.0313782,
-  "from": "decisions-final"
+  "cost": 0.0358058,
+  "from": "on4-settings-cedar"
  },
  {
   "case": "smoke",

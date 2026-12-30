@@ -689,10 +689,24 @@ class FixtureIntegrationTests(unittest.TestCase):
             for must in ("/issues/1000001", "/merge_requests/1", "/merge_requests/1/pipelines", "/issues/1000001/notes?per_page=100&sort=asc&page=1", "/merge_requests/1/notes?per_page=100&sort=asc&page=1"):
                 self.assertTrue(any(p.endswith(must) for p in paths), must)
             self.assertFalse(any(p.endswith("/projects") for p in paths))
+            with_flag = r.stdout
+            r = self._run(port, "context", "evalmod#1000001")
+            self.assertIn("mrs=ok matched=1 returned=1", r.stdout)
+            self.assertEqual(r.stdout.splitlines()[1:], with_flag.splitlines()[1:])  # discovery finds the same MR; only the coverage line differs
             r = self._run(port, "context", "evalmod#4242", "--no-notes")
             self.assertEqual(r.stdout.strip(), "missing\tissue evalmod#4242\t404")
         finally:
             proc.terminate(); proc.wait(timeout=5); proc.stdout.close()
+
+    def test_malformed_refs_exit_2_and_runtime_errors_surface(self):
+        for args in (["context", "ai", "--mr", "1"], ["lookup", "ai"], ["context", "ai!5"], ["notes", "--all", "ai"],
+                     ["notes", "--all", "ai", "\u00b2"], ["notes", "--all", "ai", "9" * 5000], ["lookup", "ai#" + "9" * 5000]):
+            r = self._run(9, *args)  # nothing listens on port 9: a bad ref never reaches the network
+            self.assertEqual((r.returncode, r.stdout, len(r.stderr.splitlines())), (2, "", 1), r.stderr)
+            self.assertIn("project#iid", r.stderr)
+        r = self._run(9, "lookup", "ai#5")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("URLError", r.stderr)
 
     def test_sprint_against_radar_recordings(self):
         import os, shutil, tempfile

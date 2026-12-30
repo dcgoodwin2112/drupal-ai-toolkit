@@ -895,8 +895,8 @@ def refresh_pre_initiative(user):
 
 def notes_targets(argv):
     """`notes ai 9100003` (legacy positional) or `notes ai#9100003 ai_agents!71001 …` → [(project, kind, iid)]."""
-    if len(argv) == 2 and argv[1].isdigit() and "#" not in argv[0] and "!" not in argv[0]:
-        return [(argv[0], "issue", int(argv[1]))]
+    if len(argv) == 2 and argv[1].isdecimal() and "#" not in argv[0] and "!" not in argv[0]:
+        return [parse_ref("#".join(argv))]
     return [parse_ref(a) for a in argv]
 
 
@@ -926,11 +926,15 @@ def cmd_notes(args):
             print("--- note %s · %s · %s\n%s\n" % (n["id"], n["created_at"][:16], n["author"]["username"], n["body"].rstrip()))
 
 
+class BadRef(ValueError):
+    """A malformed or wrong-kind reference on the command line: main() reports it and exits 2."""
+
+
 def parse_ref(ref):
     """'ai#9100003' / 'project/ai#9100003' / 'ai!71006' → (project, kind, iid)."""
-    m = re.match(r"^(?:project/)?([A-Za-z0-9_.-]+)([#!])(\d+)$", ref.strip())
+    m = re.match(r"^(?:project/)?([A-Za-z0-9_.-]+)([#!])(\d{1,18})$", ref.strip())
     if not m:
-        raise ValueError("bad ref %r (want project#iid or project!iid)" % ref)
+        raise BadRef("bad ref %r (want project#iid or project!iid)" % ref)
     return m.group(1), ("issue" if m.group(2) == "#" else "mr"), int(m.group(3))
 
 
@@ -992,7 +996,7 @@ def context(ref, mr_iid=None, with_notes=True, *, coverage=None):
     failures = (urllib.error.HTTPError, RuntimeError)
     proj, kind, iid = parse_ref(ref)
     if kind != "issue":
-        raise ValueError("context wants an issue ref (project#iid); pass the MR with --mr")
+        raise BadRef("context wants an issue ref (project#iid); pass the MR with --mr")
     pbase = "projects/project%%2F%s" % proj
     rows = []
     try:
@@ -1332,7 +1336,11 @@ def main():
     args = ap.parse_args()
     if getattr(args, "hook", False) and not CONTRIB.is_dir():
         return
-    args.fn(args)
+    try:
+        args.fn(args)
+    except BadRef as ex:
+        print("contrib.py: %s" % ex, file=sys.stderr)
+        sys.exit(2)
 
 
 if __name__ == "__main__":
