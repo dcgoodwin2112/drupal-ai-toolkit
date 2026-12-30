@@ -86,6 +86,18 @@ Repeated Read calls use exact tool inputs. Neither measure identifies every
 repeated operation inside shell commands. Inspect traces before removing a
 read, especially when an earlier write could have changed the result.
 
+To test an edit to a skill or reference file, compare two versions of the guidance:
+
+```bash
+python3 evals/compare.py main --cases 'ai-contrib-review/know-protocol-response' --budget-usd 1
+```
+
+The new side defaults to the working tree. Both sides use the current cases, graders and
+runner, and the command stops if anything else differs. Five trials per side can only
+establish a large effect (0 of 5 against 4 of 5). `no clear difference` does not mean equal.
+Read the answers before trusting a count: a grader can pass an answer that misses the point.
+Results never enter a baseline.
+
 Preselect repeat cases. The runner reverses the arm order on alternate trials.
 Compare matching cases with the same settings. Count a dependent check once
 as a grade and never as a new provider call. Preserve failures from both arms
@@ -902,7 +914,8 @@ a pass.
 1. Pick a synthetic scenario. `python3 evals/fixtures/generate_sprint.py <empty-output-directory>` rebuilds the log, smoke, radar and retro fixtures offline. Compare generated files before replacing fixtures. The issue, merge request and note numbers are invented for the tests. Keep them consistent with the graders and use them only with the offline server. Actors, tasks, notes and hours are fictional. Sandboxes set their own records path and user. Live recording with `fixtures/record.py` requires a private directory outside the toolkit. Never copy those responses or personal ledgers into evals.
 2. `cases/<skill>/<name>/prompt.md` + at least one grader; prefer structural graders (`card_mentions`, `keyed_set`, `section_order`, `table_rows`, `count_equal`, `git_diff`, `server`) over text regexes. A `command` grader that inspects module git state (stash list, working-tree deviations) takes `live_only: true`: it is scored in the live run only, and a regrade carries the recorded verdict instead of re-running it against a rebuilt module. `not_regex` asserts a pattern is absent.
 3. `python3 evals/run.py --validate`, then `--provider none` dry run, then the model run; accept a baseline with `--accept-baseline` once the with-arm passes and the without-arm shows signal.
-4. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
+4. For a case that covers one line of guidance, run `evals/compare.py` against the version without the line. If the old text already passes, the prompt points at the answer or the line adds nothing.
+5. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
 
 ## Manual integration check
 

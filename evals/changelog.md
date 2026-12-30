@@ -2,6 +2,11 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Comparing two versions of the guidance
+
+- `evals/compare.py` runs the same cases on an old and a new version of the skills and
+  references. On the protocol checks below it gave 0 of 5 against 5 of 5.
+
 ## Correctness and budget apart
 
 - A verdict no longer turns to fail when a run exceeds its turn, token or cost limit. The breach

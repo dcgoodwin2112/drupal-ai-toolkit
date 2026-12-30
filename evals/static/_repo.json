@@ -194,6 +194,12 @@
    "description": "Replay set: case validation, matching, module left out of the reference code",
    "check": "command",
    "run": "python3 scripts/contrib/test_replay.py"
+  },
+  {
+   "id": "R33",
+   "description": "Guidance comparison: only the guidance differs, only clear differences are called",
+   "check": "command",
+   "run": "python3 evals/test_compare.py"
   }
  ]
 }
