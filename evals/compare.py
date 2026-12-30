@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the same cases against two versions of the guidance and compare the answers."""
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 import json
@@ -12,6 +13,8 @@ import statistics
 import subprocess
 import sys
 import tempfile
+
+import sandbox as sb
 
 ROOT = Path(__file__).resolve().parent.parent
 # What a sandbox copies from the toolkit. Everything else comes from the current evals.
@@ -62,6 +65,39 @@ def fisher(a, n, b, m):
     return min(1.0, sum(p(k) for k in range(max(0, hits - m), min(n, hits) + 1) if p(k) <= observed * (1 + 1e-9)))
 
 
+def case_groups(dirs):
+    """{primary: [primary, dependents...]}. A dependent grades its primary's run, so it never starts its own."""
+    groups = {}
+    for d in sorted(set(dirs)):
+        meta = sb.load_case(d)["meta"]
+        name = "/".join(d.parts[-2:])
+        parent = meta.get("reuse_run")
+        primary = "/".join(sb.find_cases("*/" + parent)[0].parts[-2:]) if parent else name
+        members = groups.setdefault(primary, [primary])
+        if name not in members:
+            members.append(name)
+    return groups
+
+
+def grader_table(old, new):
+    """Passes per grader, for cases with more than one."""
+    def count(rows):
+        out = {}
+        for r in rows:
+            if r["verdict"] in ("pass", "fail"):
+                for g in r.get("graders") or []:
+                    hit = out.setdefault((r["case"], g["name"]), [0, 0])
+                    hit[0] += g["verdict"] == "pass"
+                    hit[1] += 1
+        return out
+    a, b = count(old), count(new)
+    several = {c for c, n in Counter(c for c, _ in a.keys() | b.keys()).items() if n > 1}
+    lines = ["| case | grader | old | new |", "|---|---|---:|---:|"]
+    for key in sorted(k for k in a.keys() | b.keys() if k[0] in several):
+        lines.append("| %s | %s | %d/%d | %d/%d |" % (*key, *a.get(key, (0, 0)), *b.get(key, (0, 0))))
+    return "\n".join(lines) if several else ""
+
+
 def tally(rows):
     """Errors and contaminated sandboxes are not answers, so they never count as failures."""
     out = {}
@@ -108,15 +144,20 @@ def main():
     ap.add_argument("--jobs", type=int, default=4, help="cases run at the same time")
     ap.add_argument("--claude-model")
     ap.add_argument("--output", type=Path)
+    ap.add_argument("--plan", action="store_true", help="list the runs without starting them")
     a = ap.parse_args()
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    groups = case_groups([d for g in a.cases for d in sb.find_cases(g)])
+    if not groups:
+        ap.error("no cases matched")
+    if a.plan:
+        for primary, names in groups.items():
+            print("%s: %d runs per version%s" % (primary, a.repeat, ", also graded for " + ", ".join(names[1:]) if names[1:] else ""))
+        return
     out = (a.output or ROOT / "evals/results" / ("compare-" + stamp)).resolve()
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
         ap.error("use an empty output directory")
-    names = sorted({"/".join(d.parts[-2:]) for g in a.cases for d in (ROOT / "evals/cases").glob(g) if (d / "prompt.md").exists()})
-    if not names:
-        ap.error("no cases matched")
     with tempfile.TemporaryDirectory(prefix="eval-compare-") as tmp:
         trees = {side: Path(tmp) / side for side in ("old", "new")}
         for side, ref in (("old", a.old), ("new", a.new)):
@@ -129,13 +170,13 @@ def main():
             ap.error("the guidance is the same in both versions")
         print("changed guidance: %s" % ", ".join(inside), flush=True)
         # Both sides of a case start together, so neither gets a different time of day.
-        jobs = [(side, name) for name in names for side in ("old", "new")]
+        jobs = [(side, name) for name in groups for side in ("old", "new")]
         share = a.budget_usd / len(jobs)
 
         def run(job):
             side, name = job
             target = out / side / name.replace("/", "__")
-            cmd = [sys.executable, "evals/run.py", "--cases", name, "--provider", "claude", "--arms", "with", "--repeat", str(a.repeat),
+            cmd = [sys.executable, "evals/run.py", "--cases", ",".join(groups[name]), "--provider", "claude", "--arms", "with", "--repeat", str(a.repeat),
                    "--budget-usd", "%.4f" % share, "--keep-going", "--output", str(target)]
             if a.claude_model:
                 cmd += ["--claude-model", a.claude_model]
@@ -155,8 +196,8 @@ def main():
                 rows[side] += got
     old, new = tally(rows["old"]), tally(rows["new"])
     cost = sum(float(r.get("cost") or 0) for side in rows.values() for r in side)
-    text = "# %s against %s\n\nChanged guidance: %s\n\n%s\n\nCost $%.2f. Read the answers under %s before trusting a count.\n" % (
-        a.new, a.old, ", ".join(inside), table(old, new), cost, out.name)
+    text = "# %s against %s\n\nChanged guidance: %s\n\n%s\n\n%s\n\nCost $%.2f. Read the answers under %s before trusting a count.\n" % (
+        a.new, a.old, ", ".join(inside), table(old, new), grader_table(rows["old"], rows["new"]), cost, out.name)
     (out / "compare.md").write_text(text)
     print(text)
     print("results: %s" % out)

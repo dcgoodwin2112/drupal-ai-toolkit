@@ -1,0 +1,1 @@
+Yes, the guide applies; read it at the tip of `1.x`. You assigned the issue to yourself, so you can push the fix without asking the author. The draft carries `AI-Generated: Yes (...)` and you add the `[x] AI assisted comment` line.

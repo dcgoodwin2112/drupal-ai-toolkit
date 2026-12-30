@@ -1,0 +1,1 @@
+The check is sibling-family parity. Search the MR head for every branch that handles lists alone, such as `instanceof ListDataDefinition`. Run each contract that lists have against a map: refinement narrowing, coercion, cloning and output validation.

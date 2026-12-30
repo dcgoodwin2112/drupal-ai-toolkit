@@ -7,6 +7,12 @@ Record shared changes and synthetic eval results here. Keep live evidence privat
 - `evals/compare.py` runs the same cases on an old and a new version of the skills and
   references. On the protocol checks below it gave 0 of 5 against 5 of 5.
 
+## Stored answers for pattern graders
+
+- `--validate` scores right and wrong answers stored with each case. The first pass over 18
+  cases found that the UTC, protocol and rollover graders accepted a wrong answer, and the
+  CI grader rejected a right one.
+
 ## Correctness and budget apart
 
 - A verdict no longer turns to fail when a run exceeds its turn, token or cost limit. The breach

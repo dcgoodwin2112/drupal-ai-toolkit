@@ -7,6 +7,7 @@ A flip on a case whose graders did not change is a grader bug (or a lost artifac
 Regrade output dirs carry no artifacts, so a baseline entry that points at one is followed back to the dir it was regraded from.
 Exit 1 when any flip is found.
 """
+from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import sys
@@ -56,11 +57,20 @@ for (case, arm), (verdict, src) in want.items():
     dirs.setdefault(d, []).append((case, arm, verdict, src))
 
 flips, missing, checked = [], [], 0
+
+
+def regrade(d):
+    out = Path(tempfile.mkdtemp(prefix="regrade-sweep-"))
+    subprocess.run([sys.executable, str(EVALS / "run.py"), "--regrade", str(EVALS / "results" / d), "--output", str(out)], capture_output=True, text=True)
+    return out
+
+
+with ThreadPoolExecutor(4) as pool:  # each folder regrades in its own sandboxes
+    outputs = dict(zip(filter(None, dirs), pool.map(regrade, filter(None, dirs))))
 for d, entries in sorted(dirs.items(), key=lambda kv: str(kv[0])):
     if d is None:
         missing.extend(entries); continue
-    out = Path(tempfile.mkdtemp(prefix="regrade-sweep-"))
-    r = subprocess.run([sys.executable, str(EVALS / "run.py"), "--regrade", str(EVALS / "results" / d), "--output", str(out)], capture_output=True, text=True)
+    out = outputs[d]
     got = {(x["case"], x["arm"]): x for x in json.loads((out / "results.json").read_text())} if (out / "results.json").exists() else {}
     for case, arm, verdict, src in entries:
         x = got.get((case, arm))

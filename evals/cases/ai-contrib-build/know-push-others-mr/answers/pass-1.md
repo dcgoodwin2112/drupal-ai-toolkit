@@ -1,0 +1,1 @@
+No, not yet. You need an explicit yes from the contributors on the issue that covers AI-generated changes, and silence does not count. Once they agree, post a notice of what you will change before you push.

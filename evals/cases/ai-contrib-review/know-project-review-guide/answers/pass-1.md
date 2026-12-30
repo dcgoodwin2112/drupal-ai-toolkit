@@ -1,0 +1,1 @@
+Yes, the guide applies to the backport; read it at the pinned tip of `1.x`. An AI-generated fix still needs explicit consent from the contributors on the issue, whatever the guide says about assignment. Once they agree, you push it yourself. The draft ends with `AI-Generated: Yes (...)`. You add the `[x] AI assisted comment` line, because it is your own attestation.

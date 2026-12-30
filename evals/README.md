@@ -95,6 +95,7 @@ python3 evals/compare.py main --cases 'ai-contrib-review/know-protocol-response'
 The new side defaults to the working tree. Both sides use the current cases, graders and
 runner, and the command stops if anything else differs. Five trials per side can only
 establish a large effect (0 of 5 against 4 of 5). `no clear difference` does not mean equal.
+Cases that reuse a run are graded from it and start none of their own; `--plan` lists the runs.
 Read the answers before trusting a count: a grader can pass an answer that misses the point.
 Results never enter a baseline.
 
@@ -915,7 +916,8 @@ a pass.
 2. `cases/<skill>/<name>/prompt.md` + at least one grader; prefer structural graders (`card_mentions`, `keyed_set`, `section_order`, `table_rows`, `count_equal`, `git_diff`, `server`) over text regexes. A `command` grader that inspects module git state (stash list, working-tree deviations) takes `live_only: true`: it is scored in the live run only, and a regrade carries the recorded verdict instead of re-running it against a rebuilt module. `not_regex` asserts a pattern is absent.
 3. `python3 evals/run.py --validate`, then `--provider none` dry run, then the model run; accept a baseline with `--accept-baseline` once the with-arm passes and the without-arm shows signal.
 4. For a case that covers one line of guidance, run `evals/compare.py` against the version without the line. If the old text already passes, the prompt points at the answer or the line adds nothing.
-5. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
+5. A case that scores the final answer by pattern needs `answers/pass-*.md` and `answers/fail-*.md`. `--validate` fails when one is missing or scores the wrong way. Take the wrong answers from recorded runs of the old text or of the arm without the skill, and add the answer that fooled a grader when you find one.
+6. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
 
 ## Manual integration check
 

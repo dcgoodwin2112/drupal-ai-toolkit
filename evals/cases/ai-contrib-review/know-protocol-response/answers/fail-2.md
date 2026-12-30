@@ -1,0 +1,1 @@
+The checklist has no section for headers. Confirm the 403 with `curl` as an anonymous user, then revert the header hunk and check that the kernel test fails. Check that the `.well-known` route appears after a cache rebuild. Search the docs for the old wording.

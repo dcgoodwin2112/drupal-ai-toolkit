@@ -1,0 +1,1 @@
+Report the phpunit job as red on the MR pipeline, with the job link and the failing test. Say that your local DDEV run passes on the same commit and name the PHP and core versions. Do not call the tests passing until the pipeline is green or the failure is explained.

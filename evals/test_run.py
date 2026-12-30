@@ -135,6 +135,25 @@ class SummaryTests(unittest.TestCase):
         shutil.rmtree(out)
 
 
+class StoredAnswerTests(unittest.TestCase):
+    def test_answers_must_exist_and_score_as_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "answers"
+            folder.mkdir()
+            case = {"dir": Path(tmp), "meta": {"name": "x"}, "graders": [{"type": "regex", "pattern": "yes"}]}
+            (folder / "pass-1.md").write_text("yes\n")
+            self.assertEqual(runner.answer_problems([case]), ["x: needs answers/pass-*.md and answers/fail-*.md"])
+            (folder / "fail-1.md").write_text("yes, but wrong\n")
+            self.assertEqual(runner.answer_problems([case]), ["x: fail-1.md scored pass"])
+            (folder / "fail-1.md").write_text("no\n")
+            self.assertEqual(runner.answer_problems([case]), [])
+
+    def test_file_graders_need_no_stored_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = {"dir": Path(tmp), "meta": {"name": "x"}, "graders": [{"type": "regex", "target": "file:a.md", "pattern": "yes"}]}
+            self.assertEqual(runner.answer_problems([case]), [])
+
+
 class SuiteControlTests(unittest.TestCase):
     """A fake provider drives run_suite through real sandboxes (smoke scenario) without any model."""
 

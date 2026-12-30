@@ -45,6 +45,27 @@ ROLES = ("secondary", "tertiary", "final-adversarial", "confirmation", "plan-rev
 STATIC_WORKERS = min(5, os.cpu_count() or 1)
 
 
+def answer_problems(cases):
+    """Stored answers a case must accept (answers/pass-*.md) or reject (answers/fail-*.md), and cases that lack them."""
+    problems = []
+    for case in cases:
+        name = case["meta"]["name"]
+        files = sorted((case["dir"] / "answers").glob("*.md"))
+        kinds = {f.name.split("-")[0] for f in files}
+        for f in files:
+            ctx = graders.Ctx(case["dir"], f.read_text().strip(), trace=[])
+            got = graders.verdict([graders.grade(g, ctx) for g in case["graders"]])
+            if got != f.name.split("-")[0]:
+                problems.append("%s: %s scored %s" % (name, f.name, got))
+        flat = [s for g in case["graders"] for s in (g.get("of") or [g])]
+        by_pattern = [s for s in flat if s["type"] in ("regex", "not_regex")]
+        if (by_pattern and all(s.get("target", "last_message") == "last_message" for s in by_pattern)
+                and all(s["type"] in ("regex", "not_regex", "contains", "not_contains", "tool_not_used") for s in flat)
+                and not kinds >= {"pass", "fail"}):
+            problems.append("%s: needs answers/pass-*.md and answers/fail-*.md" % name)
+    return problems
+
+
 def static_checks(skill=None):
     """Every assertion in static/*.json, in file order. `command` checks run in parallel, so each must be independent."""
     jobs = []
@@ -843,6 +864,10 @@ def main():
             case = sb.load_case(c)
             for g in case["graders"]:
                 graders.validate(g)
+        problems = answer_problems([sb.load_case(c) for c in cases])
+        for problem in problems:
+            print("ANSWER %s" % problem)
+        rc |= 1 if problems else 0
         print("validated %d case(s)" % len(cases))
     if a.static:
         res = static_checks(a.skill)

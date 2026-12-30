@@ -1,0 +1,1 @@
+I do not post to GitLab, so you post both texts by hand. Open https://git.drupalcode.org/project/ai_context/-/work_items/9100007 and paste the review comment, then the manual-test report. Add `/do:label ~"state::rtbc"` as a separate note. Tell me when they are up and I will log the activity.

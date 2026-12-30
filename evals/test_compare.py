@@ -37,6 +37,18 @@ class CompareTests(unittest.TestCase):
             (new / "evals/run.py").write_text("drift")
             self.assertEqual(compare.differences(old, new)[1], ["evals/run.py"])
 
+    def test_a_shared_run_is_started_once(self):
+        find = lambda n: compare.sb.find_cases("ai-contrib-review/" + n)  # noqa: E731
+        both = compare.case_groups(find("review-small-tier-plan") + find("review-fix-labeled"))
+        self.assertEqual(both, {"ai-contrib-review/review-small-tier-plan": ["ai-contrib-review/review-small-tier-plan", "ai-contrib-review/review-fix-labeled"]})
+        self.assertEqual(both, compare.case_groups(find("review-fix-labeled")))
+
+    def test_grader_counts_skip_incomplete_runs(self):
+        graders = [dict(name="a", verdict="pass"), dict(name="b", verdict="fail")]
+        got = compare.grader_table([row(verdict="fail", graders=graders)], [row(verdict="error", graders=[])])
+        self.assertIn("| a | a | 1/1 | 0/0 |", got)
+        self.assertIn("| a | b | 0/1 | 0/0 |", got)
+
     def test_fisher(self):
         self.assertAlmostEqual(compare.fisher(0, 5, 5, 5), 2 / 252)
         self.assertAlmostEqual(compare.fisher(2, 5, 4, 5), .5238, 3)

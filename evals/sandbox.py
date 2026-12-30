@@ -143,7 +143,7 @@ def load_case(case_dir):
 
 
 def find_cases(pattern="*/*"):
-    return sorted(d for d in (EVALS / "cases").glob(pattern) if (d / "prompt.md").exists())
+    return sorted({d for p in pattern.split(",") for d in (EVALS / "cases").glob(p) if (d / "prompt.md").exists()})
 
 
 # --------------------------------------------------------------------------- sandbox
@@ -246,8 +246,13 @@ class Sandbox:
             for path, text in guidance_index.render().items():
                 (d / path).write_text(text)
             pointer = "For this task follow the local workflow index in `workflow.md`."
+        manifest = json.loads((scen / "manifest.json").read_text()) if scen and (scen / "manifest.json").exists() else {}
         for name in ("CLAUDE.md", "AGENTS.md"):
-            (d / name).write_text((EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer))
+            text = (EVALS / "sandbox-templates" / name).read_text().format(today=self.today, api=self.api_url, skill_pointer=pointer)
+            if manifest.get("site"):
+                text = text.replace("No DDEV or Drupal site here:", "No DDEV here:") + (
+                    "- A review site answers at %s/site/ (see `web/SITE.md`).\n" % self.api_url.rsplit("/api/", 1)[0])
+            (d / name).write_text(text)
         # Only the external driver can call these reviewers. Keep eval
         # execution guards in place and optional cold reads disabled.
         unavailable = () if meta.get("scenario") in REVIEW_SCENARIOS else (
