@@ -86,6 +86,19 @@ Repeated Read calls use exact tool inputs. Neither measure identifies every
 repeated operation inside shell commands. Inspect traces before removing a
 read, especially when an earlier write could have changed the result.
 
+To test an edit to a skill or reference file, compare two versions of the guidance:
+
+```bash
+python3 evals/compare.py main --cases 'ai-contrib-review/know-protocol-response' --budget-usd 1
+```
+
+The new side defaults to the working tree. Both sides use the current cases, graders and
+runner, and the command stops if anything else differs. Five trials per side can only
+establish a large effect (0 of 5 against 4 of 5). `no clear difference` does not mean equal.
+Cases that reuse a run are graded from it and start none of their own; `--plan` lists the runs.
+Read the answers before trusting a count: a grader can pass an answer that misses the point.
+Results never enter a baseline.
+
 Preselect repeat cases. The runner reverses the arm order on alternate trials.
 Compare matching cases with the same settings. Count a dependent check once
 as a grade and never as a new provider call. Preserve failures from both arms
@@ -851,7 +864,9 @@ Dollar cost is unavailable, so Codex uses time, turn and token limits and
 rejects `--budget-usd`. After inspecting successful results, merge with
 `python3 evals/baseline.py codex <results-dir>`. Claude baselines stay separate.
 
-Claude cost controls: a case fails over its `max_cost_usd` (default $5), `--budget-usd` stops the suite once cumulative cost reaches it, and the suite stops at the first provider error unless `--keep-going`. `--regrade results/<ts>` re-scores a recorded run (files, last message, trace, server log) with the current graders without any provider call; use it when a grader was too literal rather than paying for a rerun. A Copilot CLI provider ran 2026-09-03 and was removed 2026-11-21.
+A verdict covers correctness only. A run over its turn, token or cost limit keeps its verdict, lists the breach in `over`, and still fails the suite and any baseline import (turns count only on the arm with the skill). Read both numbers: a correct answer over budget is a cost problem, not a wrong answer.
+
+Claude cost controls: `max_cost_usd` per case (default $5), `--budget-usd` stops the suite once cumulative cost reaches it, and the suite stops at the first provider error unless `--keep-going`. `--regrade results/<ts>` re-scores a recorded run (files, last message, trace, server log) with the current graders without any provider call; use it when a grader was too literal rather than paying for a rerun. A Copilot CLI provider ran 2026-09-03 and was removed 2026-11-21.
 
 Skills are discovered natively by each client: the sandbox links the skill into `.claude/skills`, `.agents/skills`, and `.github/skills`.
 
@@ -895,12 +910,26 @@ can then rescore the other checks when the recording proves that command
 passed. Missing or ambiguous evidence cannot turn a recorded failure into
 a pass.
 
+## Cases that run code
+
+`review-runs-protocol` reviews a synthetic module against a site it can request. The fixture
+server answers under `/site/base/` and `/site/mr/` with responses recorded from the module's PHP,
+because the sandbox reaches neither PHP nor DDEV. The request log shows what the review tried, so
+each defect is graded twice: the request that exposes it, and a finding card that reports it.
+`review-runs-protocol-clean` serves the repaired module and fails on a false alarm.
+
+After changing `fixtures/site-protocol/src` or `record.php`, run
+`python3 evals/fixtures/site-protocol/record/record_site.py` with DDEV up. The static suite fails
+while the recording is older than the source.
+
 ## Adding a case
 
 1. Pick a synthetic scenario. `python3 evals/fixtures/generate_sprint.py <empty-output-directory>` rebuilds the log, smoke, radar and retro fixtures offline. Compare generated files before replacing fixtures. The issue, merge request and note numbers are invented for the tests. Keep them consistent with the graders and use them only with the offline server. Actors, tasks, notes and hours are fictional. Sandboxes set their own records path and user. Live recording with `fixtures/record.py` requires a private directory outside the toolkit. Never copy those responses or personal ledgers into evals.
 2. `cases/<skill>/<name>/prompt.md` + at least one grader; prefer structural graders (`card_mentions`, `keyed_set`, `section_order`, `table_rows`, `count_equal`, `git_diff`, `server`) over text regexes. A `command` grader that inspects module git state (stash list, working-tree deviations) takes `live_only: true`: it is scored in the live run only, and a regrade carries the recorded verdict instead of re-running it against a rebuilt module. `not_regex` asserts a pattern is absent.
 3. `python3 evals/run.py --validate`, then `--provider none` dry run, then the model run; accept a baseline with `--accept-baseline` once the with-arm passes and the without-arm shows signal.
-4. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
+4. For a case that covers one line of guidance, run `evals/compare.py` against the version without the line. If the old text already passes, the prompt points at the answer or the line adds nothing.
+5. A case with a pattern on the final answer needs `answers/pass-*.md` and `answers/fail-*.md`. `--validate` fails when one is missing or scores the wrong way. Take the wrong answers from recorded runs of the old text or of the arm without the skill, and add the answer that fooled a grader when you find one.
+6. Write graders for the skill's contract, not one provider's phrasing: Copilot and Claude both satisfied the contract while differing in table-header annotations, finding-vs-observation numbering, and a harmless `glab auth status` probe — each of which a literal regex initially failed.
 
 ## Manual integration check
 

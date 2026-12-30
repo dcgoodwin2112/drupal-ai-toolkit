@@ -14,13 +14,22 @@ def measured(values, aggregate=sum):
     return {"n": len(series), "value": round(aggregate(series), 4) if series else None}
 
 
+def correct(row):
+    """The verdict without the budget. Older results failed a run over a ceiling and kept the breach in `error`."""
+    if row["verdict"] == "fail" and "ceiling exceeded" in str(row.get("error") or "") and row.get("graders"):
+        return "pass" if all(g["verdict"] == "pass" for g in row["graders"]) else "fail"
+    return row["verdict"]
+
+
 def describe(rows):
+    rows = [dict(r, verdict=correct(r)) for r in rows]
     scores = Counter(r["verdict"] for r in rows)
     primary = [r for r in rows if not r.get("reused_from")]
     times = [r.get("duration") for r in primary if r["verdict"] in ("pass", "fail")]
     incomplete_times = [r.get("duration") for r in primary if r["verdict"] not in ("pass", "fail")]
     metrics = {
         "grades": len(rows), "passes": scores["pass"], "failures": scores["fail"],
+        "over_budget": sum(bool(r.get("over")) or "ceiling exceeded" in str(r.get("error") or "") for r in rows),
         "errors": scores["error"], "unscorable": scores["unscorable"] + scores["n/a"],
         "incomplete": len(rows) - scores["pass"] - scores["fail"],
         "primary_trials": len(primary), "distinct_primary_cases": len({r["case"] for r in primary}),

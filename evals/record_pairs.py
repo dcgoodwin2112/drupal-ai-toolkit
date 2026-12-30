@@ -103,9 +103,11 @@ def assess(row, directory):
     if hit != (values["answer"] == "pass"):
         raise ValueError(f"{name}/{arm} saved answer disagrees with grade")
     result["scope_failure"] = values["scope"] != "pass" or row.get("tree_unchanged") is not True
-    result["budget_failure"] = bool(row.get("error"))
+    # Older results kept a breach in `error` and failed the verdict for it.
+    result["budget_failure"] = bool(row.get("error") or run.over_budget(row))
     result["joint"] = hit and not result["scope_failure"] and not result["budget_failure"]
-    if result["joint"] != (row["verdict"] == "pass"):
+    correct = hit and not result["scope_failure"] and not row.get("error")
+    if correct != (row["verdict"] == "pass"):
         raise ValueError(f"{name}/{arm} inconsistent verdict")
     return result
 

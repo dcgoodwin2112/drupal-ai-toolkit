@@ -40,6 +40,11 @@ Record a pass or failure for each applicable check in Phase 2 or 3.
 - Output type declared (`outputSchema`) and matched by the actual payload.
 - Sibling-family parity: when the MR gives one definition family an axis its sibling already has (an item definition on maps where lists had one, a constraint on outputs where inputs had one), grep the head for every branch that handles the sibling alone (`instanceof ListDataDefinition`, list-guarded `getItemDefinition()`) and run each contract against the new family — refinement narrowing, coercion, cloning, output validation. Check whether a refiner can change a keyed map's item type unchecked.
 
+## HTTP responses and protocols
+
+- Generated absolute and `.well-known` URLs: request them on a site where every language has a path prefix. A URL that a client matches exactly, or that a standard fixes, carries no prefix.
+- Headers, challenges and error objects that a standard defines: compare each value with the clause that defines it and record the clause. Then do what a client does with it and check what the client loses: a new token with exactly the advertised scopes must still open what the old one did. A test that takes its expected value from the code under test proves neither.
+
 ## UI
 
 - Contrast ≥ 4.5:1 for text < 24px (< 18.66px bold) on Claro and Gin, light and dark.

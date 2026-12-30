@@ -1,0 +1,20 @@
+evalgate.catalog:
+  path: '/api/catalog'
+  defaults:
+    _controller: '\Drupal\evalgate\Controller\CatalogController::catalog'
+  requirements:
+    _evalgate_scope: 'catalog.read'
+
+evalgate.drafts:
+  path: '/api/drafts'
+  defaults:
+    _controller: '\Drupal\evalgate\Controller\CatalogController::drafts'
+  requirements:
+    _evalgate_scope: 'catalog.drafts'
+
+evalgate.metadata:
+  path: '/.well-known/oauth-protected-resource'
+  defaults:
+    _controller: '\Drupal\evalgate\Controller\CatalogController::metadata'
+  requirements:
+    _access: 'TRUE'

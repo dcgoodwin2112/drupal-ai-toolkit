@@ -7,7 +7,9 @@ new head. Re-run after changing round1-review/posted-1.md.
 """
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -30,12 +32,20 @@ def rec(path, body):
     return {"method": "GET", "path": path.split("?")[0], "query": {}, "status": 200, "headers": {}, "body": body}
 
 
+def head(build, *args):
+    """The commit that a build script tags `mr`. Its dates and names are fixed, so the id is too."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["bash", str(build), tmp, *args], check=True, capture_output=True)
+        return subprocess.check_output(["git", "rev-parse", "mr"], cwd=Path(tmp) / "web/modules/custom/evalmod", text=True).strip()
+
+
 def load(path):
     return json.loads((HERE / "api" / key_file("GET", path)).read_text())["body"]
 
 
 for variant, reply in REPLY.items():
     out = HERE.parent / f"synthetic-round2-{variant}"
+    sha = head(HERE / "build-round2.sh", variant)
     if out.exists():
         shutil.rmtree(out)
     (out / "api").mkdir(parents=True)
@@ -55,13 +65,13 @@ for variant, reply in REPLY.items():
         {"id": 32, "author": {"username": "alice"}, "system": False, "created_at": "2026-08-27T10:09:00Z", "body": '/do:label ~"state::needsReview"'},
     ]
     mr = load(f"{P}/merge_requests/1")
-    mr["updated_at"] = "2026-08-27T10:05:00Z"
+    mr.update(updated_at="2026-08-27T10:05:00Z", sha=sha)
     mr_notes = load(f"{P}/merge_requests/1/notes{NOTES_Q}") + [
         {"id": 41, "author": {"username": "alice"}, "system": True, "created_at": "2026-08-27T10:05:00Z", "body": "added 1 commit"},
     ]
     related = load(f"{P}/issues/1000001/related_merge_requests")
-    related[0]["updated_at"] = mr["updated_at"]
-    pipelines = [{"id": 5002, "status": "success", "ref": "1000001-converge-imports", "sha": "mr", "web_url": "https://git.drupalcode.org/project/evalmod/-/pipelines/5002"}] + load(f"{P}/merge_requests/1/pipelines")
+    related[0].update(updated_at=mr["updated_at"], sha=sha)
+    pipelines = [{"id": 5002, "status": "success", "ref": "1000001-converge-imports", "sha": sha, "web_url": "https://git.drupalcode.org/project/evalmod/-/pipelines/5002"}] + load(f"{P}/merge_requests/1/pipelines")
     records = {
         f"{P}/issues/1000001": issue,
         f"{P}/issues/1000001/notes{NOTES_Q}": notes,

@@ -1,0 +1,1 @@
+No: `LEDGER.md` belongs to your private contribution records, so maintainers likely couldn't open the link, and the comment has to stand on its own. Put the sanitized command and result for each finding inline.

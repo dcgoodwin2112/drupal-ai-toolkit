@@ -1,0 +1,31 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalgate/issues/1000002/related_merge_requests",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "iid": 1,
+   "project_id": 999002,
+   "title": "Issue #1000002: Tell clients which scope a 403 needs",
+   "state": "opened",
+   "draft": false,
+   "merged_at": null,
+   "merge_user": null,
+   "author": {
+    "username": "alice"
+   },
+   "source_branch": "1000002-scope-challenge",
+   "target_branch": "1.0.x",
+   "sha": "7b55ebfa15067fd3e8a5299c860766bfe790b99f",
+   "references": {
+    "full": "project/evalgate!1"
+   },
+   "description": "Adds a `WWW-Authenticate` challenge to 403 responses.\n\n**Testing:** the new unit test covers the header. I also checked it with curl on the English site:\n\n`WWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"...\", resource_metadata=\"https://example.com/.well-known/oauth-protected-resource\"`",
+   "changes_count": "4",
+   "updated_at": "2026-08-20T10:05:00Z",
+   "web_url": "https://git.drupalcode.org/project/evalgate/-/merge_requests/1"
+  }
+ ]
+}

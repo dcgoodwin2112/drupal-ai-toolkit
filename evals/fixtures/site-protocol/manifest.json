@@ -1,0 +1,11 @@
+{
+ "recorded": "2026-08-21",
+ "note": "synthetic project evalgate: issue #1000002, MR !1 (planted: discovery URL takes the language prefix, advertised scope costs the client its other scope)",
+ "site": {
+  "file": "site.json",
+  "copies": {
+   "base": "base",
+   "mr": "mr"
+  }
+ }
+}

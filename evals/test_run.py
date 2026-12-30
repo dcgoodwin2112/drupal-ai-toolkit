@@ -135,6 +135,25 @@ class SummaryTests(unittest.TestCase):
         shutil.rmtree(out)
 
 
+class StoredAnswerTests(unittest.TestCase):
+    def test_answers_must_exist_and_score_as_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "answers"
+            folder.mkdir()
+            case = {"dir": Path(tmp), "meta": {"name": "x"}, "graders": [{"type": "regex", "pattern": "yes"}]}
+            (folder / "pass-1.md").write_text("yes\n")
+            self.assertEqual(runner.answer_problems([case]), ["x: needs answers/pass-*.md and answers/fail-*.md"])
+            (folder / "fail-1.md").write_text("yes, but wrong\n")
+            self.assertEqual(runner.answer_problems([case]), ["x: fail-1.md scored pass"])
+            (folder / "fail-1.md").write_text("no\n")
+            self.assertEqual(runner.answer_problems([case]), [])
+
+    def test_file_graders_need_no_stored_answer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = {"dir": Path(tmp), "meta": {"name": "x"}, "graders": [{"type": "regex", "target": "file:a.md", "pattern": "yes"}]}
+            self.assertEqual(runner.answer_problems([case]), [])
+
+
 class SuiteControlTests(unittest.TestCase):
     """A fake provider drives run_suite through real sandboxes (smoke scenario) without any model."""
 
@@ -176,23 +195,31 @@ class SuiteControlTests(unittest.TestCase):
         runner.run_suite(self.cases, [], "fake", ["with"], self.out, keep_going=True, log=lambda *a: None)
         self.assertEqual(len(self.calls), 3)
 
-    def test_turn_ceiling_fails_the_case(self):
+    def test_turn_ceiling_fails_the_suite_and_not_the_answer(self):
         def fake(case, sbx, env, timeout):
             return {"last_message": "2 unlogged contribution day(s) since 2026-08-24", "trace": [], "turns": 9, "cost": None, "error": None, "duration": 0.0}
         runner.PROVIDERS["fake"] = fake
         smoke = dict(self.cases[0], meta=dict(self.cases[0]["meta"], max_turns=8))
         r = runner.run_case(smoke, "fake", "with", self.out)
-        self.assertEqual(r["verdict"], "fail"); self.assertIn("turn ceiling", r["error"])
+        self.assertEqual(r["verdict"], "pass"); self.assertIn("turn ceiling", r["over"][0])
+        self.assertTrue(runner.failed_suite([r]))
         smoke["meta"]["max_turns"] = 9
-        self.assertNotIn("turn ceiling", runner.run_case(smoke, "fake", "with", self.out).get("error") or "")
+        r = runner.run_case(smoke, "fake", "with", self.out)
+        self.assertNotIn("over", r); self.assertFalse(runner.failed_suite([r]))
 
     def test_turn_ceiling_does_not_gate_the_control_arm(self):
         def fake(case, sbx, env, timeout):
             return {"last_message": "2 unlogged contribution day(s) since 2026-08-24", "trace": [], "turns": 40, "cost": None, "error": None, "duration": 0.0}
         runner.PROVIDERS["fake"] = fake
         smoke = dict(self.cases[0], meta=dict(self.cases[0]["meta"], max_turns=8))
-        r = runner.run_case(smoke, "fake", "without", self.out)
-        self.assertNotIn("turn ceiling", r.get("error") or "")
+        phrases, allowed = runner.phrases_for(smoke["meta"]["skill"])
+        r = runner.run_case(smoke, "fake", "without", self.out, None, phrases, allowed)
+        self.assertEqual(r["contamination"], [])
+        self.assertIn("turn ceiling", r["over"][0]); self.assertEqual(runner.over_budget(r), [])
+        self.assertFalse(runner.failed_suite([r]))
+        r["over"].append("cost ceiling exceeded: $9.00")
+        self.assertTrue(runner.failed_suite([r]))
+        self.assertTrue(runner.failed_suite([dict(arm="without", verdict="fail", error="cost ceiling exceeded: $9.00")]))  # older results
 
     def test_budget_stops_before_the_case_that_would_exceed_it(self):
         self._install([{"cost": 0.4}, {"cost": 0.4}, {"cost": 0.4}])

@@ -209,5 +209,14 @@ class LocalModelTest(unittest.TestCase):
                 self.assertEqual("response_format" in json.loads(body), schema)
 
 
+class OverBudgetTests(unittest.TestCase):
+    def test_old_and_new_results_count_the_same(self):
+        row = dict(case="a", provider="claude", arm="with", graders=[dict(name="g", verdict="pass")])
+        old = metrics.describe([dict(row, verdict="fail", error="turn ceiling exceeded: 9 > 8")])
+        new = metrics.describe([dict(row, verdict="pass", over=["turn ceiling exceeded: 9 > 8"])])
+        for got in (old, new):
+            self.assertEqual((got["passes"], got["failures"], got["over_budget"], got["primary_passes"]), (1, 0, 1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

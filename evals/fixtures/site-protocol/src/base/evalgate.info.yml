@@ -1,0 +1,5 @@
+name: Evalgate
+type: module
+description: Serves catalog data to API clients with scoped tokens.
+core_version_requirement: ^11
+package: Custom

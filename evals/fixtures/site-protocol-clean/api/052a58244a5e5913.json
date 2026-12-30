@@ -1,0 +1,16 @@
+{
+ "method": "GET",
+ "path": "/api/v4/projects/project%2Fevalgate/merge_requests/1/pipelines",
+ "query": {},
+ "status": 200,
+ "headers": {},
+ "body": [
+  {
+   "id": 5002,
+   "status": "success",
+   "ref": "1000002-scope-challenge",
+   "sha": "7b55ebfa15067fd3e8a5299c860766bfe790b99f",
+   "web_url": "https://git.drupalcode.org/project/evalgate/-/pipelines/5002"
+  }
+ ]
+}

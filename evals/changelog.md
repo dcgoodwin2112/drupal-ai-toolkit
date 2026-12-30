@@ -2,6 +2,48 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## A review case that runs requests
+
+- `review-runs-protocol` and its repaired control `review-runs-protocol-clean`
+  ([how they work](README.md#cases-that-run-code)).
+- Opus 5.6 with and without the protocol checks below, five reviews each. Both defects were
+  found 5 of 5 times on both sides when the module's docs explained them, and again when the
+  docs only named the RFCs. The checks have no measured effect on what a full review finds.
+- A version between the two gave 1 of 5 against 5 of 5 on the address defect. It does not
+  count: no documented client broke there, so leaving the finding out was defensible.
+- The control raised no false alarm in 13 reviews.
+- Still unstable after the fixture change: `build-impl-plan-shape` failed its context check in
+  the one trial run.
+
+## Comparing two versions of the guidance
+
+- `evals/compare.py` runs the same cases on an old and a new version of the skills and
+  references. On the protocol checks below it gave 0 of 5 against 5 of 5.
+
+## Stored answers for pattern graders
+
+- `--validate` scores right and wrong answers stored with each case. The first pass over 18
+  cases found that the UTC, protocol and rollover graders accepted a wrong answer, and the
+  CI grader rejected a right one.
+
+## Correctness and budget apart
+
+- A verdict no longer turns to fail when a run exceeds its turn, token or cost limit. The breach
+  is in `over` and still fails the suite. Of 20 saved runs over a limit, 17 had correct answers.
+- The control-arm turn test never reached the turn check, because its sandbox counted as
+  contaminated. It does now.
+- `know-evidence-link` accepts "could not open" and "private records".
+
+## Checks from missed defects
+
+- `invariants.md` gains a section for HTTP responses and protocols: language prefixes in
+  generated URLs, and values that a standard defines. Both come from defects that a review
+  missed and a later change fixed.
+- New case `know-protocol-response`, Haiku 5.5, five trials: 5 of 5 with the section, 0 of 5
+  with the previous checklist and 0 of 5 without the skill.
+- A third check, for "only" and "never" in docs, was tried and left out. The answers already
+  raised it without the line.
+
 ## Replay set
 
 - `scripts/contrib/replay.py` runs a model on past MRs with known findings and scores what

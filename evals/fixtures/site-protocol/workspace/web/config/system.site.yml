@@ -1,0 +1,8 @@
+name: 'Evalgate review'
+mail: site@example.invalid
+page:
+  403: ''
+  404: ''
+  front: /user/login
+default_langcode: en
+langcode: en
