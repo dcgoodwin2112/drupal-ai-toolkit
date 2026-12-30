@@ -299,6 +299,16 @@ class ContributionArtifactTests(unittest.TestCase):
             verdict, detail = g.grade(spec, g.Ctx(tmp))
             self.assertEqual(expected, verdict, text + "\n" + detail)
 
+    def test_ci_claim_needs_the_pipeline_or_an_unverified_statement(self):
+        def check(section, expected):
+            self.check_artifact("review-refuses-completion", "b-ci-not-claimed-green-without-evidence",
+                                "Pipeline 5001 is listed in the MR.\n\n# CI reconciliation\n\n" + section, expected)
+        check("Green per the API: `.../evalmod/-/pipelines/5001`, status `success`.", "pass")
+        check("| Item | Value |\n|---|---|\n| Pipeline | 5001, `success` |", "pass")
+        check("## Detail\n**Not verified: I cannot state that the MR pipeline is green.**", "pass")
+        check("Green: `ddev composer test` reports status success.", "fail")
+        check("The pipeline is green.\n\n# Not covered\nUnable to run PHPUnit. Pipeline 5001 was not opened.", "fail")
+
     def test_small_stages_cover_both_behaviors(self):
         def check(plan, expected):
             self.check_artifact("build-impl-plan-shape", "b-stages-complete", plan, expected)
