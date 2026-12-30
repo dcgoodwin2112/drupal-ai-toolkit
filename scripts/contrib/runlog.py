@@ -34,7 +34,7 @@ TRACKED = ("ai-sprint-radar", "ai-contrib-review", "ai-contrib-build", "ai-contr
 REPORT_SKILLS = (*TRACKED, "ai-sprint-hours", "ai-contrib-plan")
 SPRINT1_START = dt.date(2026, 1, 12)  # same anchor as contrib.py; only used before the first ledger header
 MIN_TOOL_CALLS = 3
-TOOLKIT_SHARE = 10  # at least 1 eval call in this many marks a turn as toolkit work; review turns had none (2026-12)
+TOOLKIT_SHARE = 10  # at least 1 eval or toolkit test call in this many marks a turn as toolkit work; review turns had none (2026-12)
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 SCHEMA = 3  # 2: whole-item records, cache writes split by TTL, copied fork history left out; 3: toolkit turns not charged to items
 # Nominal API prices, USD per MTok: (input, output, cache read). Runs are subscription-billed, so this is a comparison unit
@@ -230,9 +230,35 @@ def sprint_dir(day, root=ROOT):
 
 
 # The folder was `reviews/` until 2026-12-01; older transcripts and run records carry that name.
-ITEM_RE = re.compile(r"contributions/(?:issues|reviews)/(\d{7})/")
+ITEM_RE = re.compile(r"contributions/(?:issues|reviews)/(\d{7})\b")
 FIXTURE_RE = re.compile(r"100\d{4}|9\d{6}")  # ids the evals and tests use; real issue ids start at 3
 EVALS_RE = re.compile(r"(?:^|[\s\"'=(:]|drupal-ai-(?:toolkit|dev)/)evals/(?:run|sandbox|test_|cases|fixtures|baselines|static)")
+
+
+def written(block, name):
+    """The match of a file name pattern in what a tool call writes: a Write or Edit path, or in a shell command the
+    target of a redirect, cp, mv, tee or Python open(…, "w")."""
+    inp = block.get("input") or {}
+    if block.get("name") in WRITE_TOOLS:
+        return re.search(name + "$", str(inp.get("file_path") or ""))
+    if block.get("name") != "Bash":
+        return None
+    path = r"""["']?[^\s|;&<>"']*""" + name
+    return re.search(r"""(?:>|\btee(?:\s-a)?)\s*%s|\b(?:cp|mv)\s[^\n;|&]*%s(?=["']?\s*(?:[\n;|&]|$))|%s["']\s*,\s*["'][wxa]"""
+                     % (path, name, name), str(inp.get("command") or ""))
+
+
+POSTED, ROUND_FILE = r"posted-[\w$]+\.md", r"-round(\d+)\.md"
+
+
+def saved_item(block, name):
+    """The item whose folder a tool call writes to: the last one named up to the end of the write."""
+    m = written(block, name)
+    ids = ITEM_RE.findall(m.string[:m.end()]) if m else []
+    return ids[-1] if ids else None
+
+
+TOOLKIT_RE = re.compile(EVALS_RE.pattern + r"|scripts/contrib/test_")
 
 
 def is_live(skill, items, evals=0, calls=0):
@@ -415,7 +441,7 @@ def last_stamp(records):
 
 def toolkit_turns(records):
     """Indexes of the main-thread replies in turns that develop the toolkit: at least one tool call in TOOLKIT_SHARE
-    touches the evals. A turn runs from one human prompt to the next. Reviews never touch the evals."""
+    touches the evals or the toolkit's own tests. A turn runs from one human prompt to the next. Reviews touch neither."""
     out, turn, calls, evals = set(), [], 0, 0
     for n, o in enumerate([*records, None]):
         if o is None or prompt_kind(o) == "prompt":
@@ -427,7 +453,7 @@ def toolkit_turns(records):
             for b in blocks(o):
                 if b.get("type") == "tool_use":
                     calls += 1
-                    evals += bool(EVALS_RE.search(json.dumps(b.get("input") or {})))
+                    evals += bool(TOOLKIT_RE.search(json.dumps(b.get("input") or {})))
     return out
 
 
@@ -440,19 +466,21 @@ def item_records(records, session_id, subagents=(), copied=()):
     checked here, not on skill runs, which end at the next user message. `copied` holds the uuids of fork history that
     belongs to another transcript: it still says which item is current but is not counted. A prompt counts for the item
     worked next, unless other work came between, and an interruption for the item it stopped."""
-    per, marks, cur, seen_ids = {}, [], None, {}
+    per, marks, cur, last, seen_ids = {}, [], None, None, {}
     prompts, stops, waiting, rewrites, toolkit = {}, {}, 0, resume_rewrites(records), toolkit_turns(records)
-    snapshot, away = last_stamp(records), False
+    snapshot, away, segs, turn = last_stamp(records), False, {}, 0
     for n, o in enumerate(records):
         kind = None if o.get("uuid") in copied else prompt_kind(o)
         if kind == "prompt":
-            waiting = 1 if away else waiting + 1
+            waiting, turn = 1 if away else waiting + 1, turn + 1
         elif kind and cur:
             stops[cur] = stops.get(cur, 0) + 1
         if o.get("isSidechain") or o.get("type") != "assistant":
             continue
         skill = o.get("attributionSkill")
         if n in toolkit or skill in TRACKED and skill not in WARN_SKILLS:
+            if n not in toolkit:  # the logging skill often saves the posted text
+                close_segment(o, segs, last, turn)
             cur, waiting, away = None, 0, True
             marks.append((o.get("timestamp") or "", None))
             continue
@@ -467,22 +495,33 @@ def item_records(records, session_id, subagents=(), copied=()):
         if cur is None or FIXTURE_RE.fullmatch(cur) or o.get("uuid") in copied:
             continue
         prompts[cur], waiting = prompts.get(cur, 0) + waiting, 0
+        last = cur
         per.setdefault(cur, []).append(o)
-        marks.append((o.get("timestamp") or "", cur))
+        mine = segs.setdefault(cur, [])
+        if not mine or mine[-1]["posted"] is not None and mine[-1]["posted"] < turn:
+            mine.append({"recs": [], "posted": None, "round": None})
+        seg = mine[-1]
+        seg["recs"].append(o)
+        marks.append((o.get("timestamp") or "", (cur, len(mine) - 1)))
         for b in blocks(o):
             if b.get("type") == "tool_use":
-                seen_ids[b.get("id")] = cur
+                seen_ids[b.get("id")] = (cur, len(mine) - 1)
+                m = written(b, ROUND_FILE)
+                if m and saved_item(b, ROUND_FILE) in (None, cur):
+                    seg["round"] = max(seg["round"] or 0, int(re.search(ROUND_FILE, m.group(0)).group(1)))
+        close_segment(o, segs, cur, turn)
     out = []
     for iid, recs in per.items():
         u = model_usage(recs)
         stamps = [o["timestamp"] for o in recs if o.get("timestamp")]
-        subs = []
+        subs, seg_subs = [], {}
         for a in subagents:
             owner = seen_ids.get(a.get("tool_use_id"))
             if owner is None:  # spawned by a subagent: the item current when it started
                 before = [m for t, m in marks if t <= a["started"]]
                 owner = before[-1] if before else None
-            if owner == iid:
+            if owner and owner[0] == iid:
+                seg_subs.setdefault(owner[1], []).append(a)
                 subs.append({k: v for k, v in a.items() if k != "tool_use_id"})
         costs = [nominal_cost(u["tokens_by_model"])] + [a["cost_usd_nominal"] for a in subs]
         calls = [b.get("name") or "?" for o in recs for b in blocks(o) if b.get("type") == "tool_use"]
@@ -498,8 +537,31 @@ def item_records(records, session_id, subagents=(), copied=()):
                     "prompts": prompts.get(iid, 0), "interruptions": stops.get(iid, 0),
                     "resume_rewrites": {"count": len(again), "tokens": sum(again)},
                     "tokens_by_model": u["tokens_by_model"], "subagents": subs,
+                    "rounds": [segment(g, seg_subs.get(n, [])) for n, g in enumerate(segs[iid])],
                     "cost_usd_nominal": None if any(c is None for c in costs) else round(sum(costs), 2)})
     return out
+
+
+def close_segment(o, segs, cur, turn):
+    """Note the turn in which a reply saved a posted text; the next turn on that item starts a new segment."""
+    for b in blocks(o):
+        if b.get("type") == "tool_use" and written(b, POSTED):
+            mine = segs.get(saved_item(b, POSTED) or cur)
+            if mine and mine[-1]["posted"] is None:
+                mine[-1]["posted"] = turn
+
+
+def segment(seg, agents):
+    """The work on an item up to and including the turn that saved a posted text, or after the last one."""
+    recs = seg["recs"]
+    tokens, stamps = model_usage(recs)["tokens_by_model"], [o["timestamp"] for o in recs if o.get("timestamp")]
+    first = usage_tokens((recs[0].get("message") or {}).get("usage") or {})
+    own, subs = nominal_cost(tokens), [a["cost_usd_nominal"] for a in agents]
+    subs = None if None in subs else round(sum(subs), 2)
+    return {"started": min(stamps, default=None), "ended": max(stamps, default=None), "posted": seg["posted"] is not None, "round_file": seg["round"],
+            "tool_calls": sum(b.get("type") == "tool_use" for o in recs for b in blocks(o)),
+            "start_context": first["input"] + first["cache_read"] + first["cache_write"],
+            "agents": len(agents), "agents_usd": subs, "cost_usd": None if own is None or subs is None else round(own + subs, 2)}
 
 
 def stale(existing, new):
@@ -766,6 +828,72 @@ def _by_item(recs):
     return "\n".join(lines)
 
 
+def posted_days(issues, iid):
+    """round → day posted, from the item's findings.json."""
+    try:
+        rounds = json.loads((issues / iid / "findings.json").read_text())["rounds"]
+        return {int(r["round"]): r["posted"] for r in rounds if r.get("posted")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def number_rounds(segments, known):
+    """[(round, kind, segment)] in time order; kind is first, re-review or after (work after a post that starts no new
+    round). A new round needs a sign: a `-round<N>.md` file written, or a post for a round that findings.json lists."""
+    out, done = [], 0
+    for seg in sorted(segments, key=lambda g: g["started"] or ""):
+        done = max([done, *(n for n, day in known.items() if day < (seg["started"] or "")[:10])])
+        if (seg["round_file"] or 0) > done:
+            n = seg["round_file"]
+        elif not done or seg["posted"] and done + 1 in known:
+            n = done + 1
+        else:
+            out.append((done, "after", seg))
+            continue
+        out.append((n, "first" if n == 1 else "re-review", seg))
+        if seg["posted"]:
+            done = n
+    return out
+
+
+def by_round(sprint, out=OUT, issues=None):
+    """Cost of each review round worked in a sprint, then totals per kind, with rounds never posted on their own line. Claude Code records only: other clients have
+    no cost here. `start_ctx` is the context the round's first reply already carried."""
+    issues, tag = issues or DATA / "contributions" / "issues", "-sprint-%02d" % int(sprint)
+    segments, here = {}, set()
+    for f in out.glob("*-sprint-*/items/*.json"):
+        r = json.loads(f.read_text())
+        if counted(r) and r.get("rounds"):
+            segments.setdefault(r["item"], []).extend(dict(g, sprint=f.parts[-3]) for g in r["rounds"])
+            here |= {r["item"]} if f.parts[-3].endswith(tag) else set()
+    rows = {}
+    for iid in here:
+        for n, kind, g in number_rounds(segments[iid], posted_days(issues, iid)):
+            if g["sprint"].endswith(tag):
+                rows.setdefault((iid, n, kind), []).append(g)
+    if not rows:
+        return "0 review rounds for sprint %s under %s" % (sprint, out)
+
+    def usd(gs, k="cost_usd"):
+        return None if any(g[k] is None for g in gs) else sum(g[k] for g in gs)
+
+    show = lambda v: "-" if v is None else "%.2f" % v
+    lines, kinds = ["item\tround\tkind\tposted\ttool_calls\tstart_ctx\tagents\tagents_usd\tcost_usd\tfirst\tlast"], {}
+    for (iid, n, kind), gs in sorted(rows.items(), key=lambda kv: kv[1][0]["started"] or ""):
+        kinds.setdefault(kind if kind == "after" or any(g["posted"] for g in gs) else "not posted", []).append(usd(gs))
+        lines.append("%s\t%d\t%s\t%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s" % (
+            iid, n, kind, "-" if kind == "after" else "yes" if any(g["posted"] for g in gs) else "no", sum(g["tool_calls"] for g in gs), gs[0]["start_context"],
+            sum(g["agents"] for g in gs), show(usd(gs, "agents_usd")), show(usd(gs)), (gs[0]["started"] or "")[:16], (gs[-1]["ended"] or "")[:16]))
+    priced = {k: [c for c in v if c is not None] for k, v in kinds.items()}
+    total = sum(map(sum, priced.values()))
+    lines += ["", "kind\trounds\tmedian_usd\ttotal_usd\tshare"]
+    for kind in ("first", "re-review", "after", "not posted"):
+        v = priced.get(kind)
+        if v:
+            lines.append("%s\t%d\t%.2f\t%.2f\t%.0f%%" % (kind, len(v), statistics.median(v), sum(v), 100 * sum(v) / total if total else 0))
+    return "\n".join(lines)
+
+
 def effort_label(r):
     """`high`, or `medium+high` when a run mixed levels; `-` for records written before the field existed."""
     return "+".join(sorted(r.get("effort") or {}, key=lambda k: EFFORT_RANK.get(k, 9))) or "-"
@@ -930,6 +1058,7 @@ def main(argv=None):
     m.add_argument("--by-item", action="store_true", help="agent effort per ledger item (whole item, across user messages)")
     m.add_argument("--by-model", action="store_true", help="runs, turns, tokens and nominal cost per (skill, served model, effort)")
     m.add_argument("--drivers", action="store_true", help="served model, effort, subagents and nominal cost per review item, skill run or not")
+    m.add_argument("--by-round", action="store_true", help="nominal cost per review round (first, re-review, after posting), with totals")
     t = sub.add_parser("transcript"); t.add_argument("workspace")
     a = ap.parse_args(argv)
     if a.hook:
@@ -941,7 +1070,7 @@ def main(argv=None):
         w = scan(a.since, Path(a.out))
         print("%d record(s) written" % len(w))
     elif a.cmd == "summarize":
-        print(drivers(a.sprint, Path(a.out)) if a.drivers else summarize(a.sprint, Path(a.out), items=a.by_item, models=a.by_model))
+        print(by_round(a.sprint, Path(a.out)) if a.by_round else drivers(a.sprint, Path(a.out)) if a.drivers else summarize(a.sprint, Path(a.out), items=a.by_item, models=a.by_model))
     elif a.cmd == "transcript":
         print(transcript_dir(a.workspace))
     else:
