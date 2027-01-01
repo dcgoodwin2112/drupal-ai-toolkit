@@ -57,10 +57,10 @@
   },
   {
    "id": "S08",
-   "description": "tooling: Posting section (user posts by hand) and Statement drafted by the skill, edited by the user",
+   "description": "tooling: Posting section (user posts by hand) and Statement in a closing details block, drafted by the skill, edited by the user",
    "check": "regex",
    "file": "contributions/reference/tooling.md",
-   "pattern": "(?s)## Posting.*?made by the user by hand.*?## Statement.*?AI-Generated: Yes \\(.*?edit the sentence before posting"
+   "pattern": "(?s)## Posting.*?made by the user by hand.*?## Statement.*?<summary>AI disclosure</summary>\\s+AI-Generated: Yes \\(.*?edit the sentence before posting"
   },
   {
    "id": "S09",

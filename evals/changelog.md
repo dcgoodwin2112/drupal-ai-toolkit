@@ -2,6 +2,19 @@
 
 Record shared changes and synthetic eval results here. Keep live evidence private.
 
+## Opening and disclosure of posted texts
+
+- Posted texts open with a plain result sentence. A `## ` heading is only for a title of at most
+  80 characters.
+- The `AI-Generated: Yes (…)` statement moves into a closing "AI disclosure" details block
+  ([form](../contributions/reference/tooling.md#statement-every-other-posted-text)).
+  `draft_check.py` rejects drafts without either.
+- On a project with a review guide only the MR comment has that block. Issue notes end with the
+  guide's checkbox line, and `draft_check.py` checks the issue pointer for it.
+- `know-statement-drafted` now asks for the block. Its baselines predate the change.
+- The frozen guidance pages `policy`, `posting` and `publish` follow the new text. Compare indexed runs only within
+  one version.
+
 ## Item costs in `runlog.py`
 
 - `runlog.sh --sprint NN --by-round` shows the cost of each review round, with totals for first

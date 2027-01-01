@@ -175,10 +175,10 @@
   },
   {
    "id": "S25",
-   "description": "The guide's attestation checkbox joins the statement, stays out of drafts and is added by the user",
+   "description": "The guide's attestation checkbox joins the statement on the MR comment, where the user adds it, and stands alone on issue notes",
    "check": "regex",
    "file": "contributions/reference/tooling.md",
-   "pattern": "(?s)an addition, never a replacement, and the user adds it.*?stays the last line of each posted comment\\. Leave the guide's checkbox line \\([^)]*\\) out of the drafts"
+   "pattern": "(?s)an addition, never a replacement, and the user adds it.*?stays at the end of the MR comment\\. Leave the guide's checkbox line \\([^)]*\\) out of that draft.*?Issue notes, the pointer included, have no block and no `AI-Generated` line: their drafts end with the checkbox line"
   },
   {
    "id": "S26",
