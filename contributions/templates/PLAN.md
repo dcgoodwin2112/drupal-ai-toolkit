@@ -45,6 +45,6 @@ Suites at head and merge-base, reconciled with the MR pipeline: <paths>. Mutatio
 - Every patch or test we suggest, applied and run on the pinned head: <finding → result | direction only, untested>. Tree restored.
 
 ## Phase 6 — Report, post, log
-GOAL.md passes and confirmation. Two comments (review with Not covered; manual-test report), or with a review guide the MR review table and the issue pointer, each ending with the drafted statement. ⏸ Checkpoint C: re-fetch head, then the hand-off (contributions/reference/tooling.md "Posting", "Statement"); after "posted", save `posted-<n>.md`; `ai-contrib-log`.
+GOAL.md passes and confirmation. Two comments (review with Not covered; manual-test report), or with a review guide the MR review table and the issue pointer, each ending with the drafted statement in its details block (the issue pointer: the guide's checkbox line). ⏸ Checkpoint C: re-fetch head, then the hand-off (contributions/reference/tooling.md "Posting", "Statement"); after "posted", save `posted-<n>.md`; `ai-contrib-log`.
 
 Long poles: <phases>. Snapshots: `pre-<iid>`, `<base>-seeded`, `post-<step>`.

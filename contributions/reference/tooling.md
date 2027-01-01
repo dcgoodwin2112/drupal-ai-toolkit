@@ -123,7 +123,7 @@ Choose the narrowest [Drupal test type](https://classic.drupal.org/docs/develop/
 - AI-use disclosure is mandatory: [policy](https://classic.drupal.org/docs/develop/issues/issue-procedures-and-etiquette/policy-on-the-use-of-ai-when-contributing-to-drupal) (updated 2026-12-15). "Significant" = entire functions, classes, architectural scaffolding, or extensive documentation blocks; single-line autocomplete and syntax fixes are exempt. Disclosure is owed regardless of how thoroughly the output was reviewed. Every comment, MR description, or issue summary a skill drafts is significant AI text.
 - Template first: where the project's MR template has an **AI Compliance** section (ai has one; ai_agents and mcp_server do not), the MR description ticks exactly one box and adds no second statement. Everywhere else the text ends with a statement in the policy's example form (our house convention, below). The ai issue templates ask for AI-generated issue text to be noted in a comment: an issue we file gets the statement in its first comment.
 - Anti-patterns the policy names and where our skills guard against them: adding AI-generated code to an existing MR without prior contributor consent (Author mechanics); rewrite proposals beyond the MR (review "Findings bar"); maintainer feedback left unanswered (radar "reply pending"); unreviewed model output posted as our words (Checkpoint C).
-- `ai_context`'s review guide asks for an attestation checkbox (`[x] AI assisted comment, reviewed and refined by the author.`). It joins the policy line and does not replace it ([Project-specific review guides](#project-specific-review-guides)).
+- `ai_context`'s review guide asks for an attestation checkbox (`[x] AI assisted comment, reviewed and refined by the author.`). On the MR comment it joins the policy line. On issue notes it stands alone ([Project-specific review guides](#project-specific-review-guides)).
 - Credit is self-service: drupalbot's first note on each issue has an "Attribute your contribution" link; the maintainer grants credit at fix time. Track it with the `credit:` checkbox in the sprint ledger.
 
 ## AI Compliance (MR description on a project whose template has the section)
@@ -140,14 +140,29 @@ Every issue and MR post — review comments, manual-test reports, fix-round anno
 
 ## Statement (every other posted text)
 
-Form: `AI-Generated: Yes (…)` as the last line. The skill drafts it from the fact checklist below as the last line of every text it hands over, and asks the user in chat to edit the sentence before posting. Draft only the factual parts from facts at hand, never a `<…>` placeholder. A fact the skill does not have (a pipeline URL nobody captured) is left out of the sentence; a model id comes from the fallbacks in `REVIEWERS.md` "Disclosure ids". At Checkpoint C — and at Checkpoint B for anything published between B and C: the MR description on a project without an AI Compliance section, a fix-round announcement — the skill prints the checklist next to the draft:
+**Opening.** Start each posted text with its result in one or two plain sentences. Use a `## ` heading only for a short title (80 characters at most, never a full sentence). Nothing goes above the opening.
+
+**Form.** `AI-Generated: Yes (…)` on one line, in a details block that closes the text:
+
+```markdown
+<details>
+<summary>AI disclosure</summary>
+
+AI-Generated: Yes (…)
+
+</details>
+```
+
+**Exception.** On a project with a review guide, only the MR comment carries this block. Issue notes end with the guide's checkbox line instead ([Disclosure](#project-specific-review-guides)).
+
+The skill drafts this block from the fact checklist below for every other text it hands over, and asks the user in chat to edit the sentence before posting. Draft only the factual parts from facts at hand, never a `<…>` placeholder. A fact the skill does not have (a pipeline URL nobody captured) is left out of the sentence; a model id comes from the fallbacks in `REVIEWERS.md` "Disclosure ids". At Checkpoint C — and at Checkpoint B for anything published between B and C: the MR description on a project without an AI Compliance section, a fix-round announcement — the skill prints the checklist next to the draft:
 
 - model ids from the resolved roster (`Reviewers:` line in PLAN.md / IMPL-PLAN.md, an optional role that resolved to `none` is not named; codex from `~/.codex/sessions/<date>/rollout-*.jsonl` → `"model"`, or the id the user states from that log; never plugin docs; `cold-read` from `served` in `evidence/cold-read.summary.json`, named only when its `status` is `ok`). A role that inherits the session model (`agents`, `client`) discloses the drafting session's own model id. The drafting session's id and effort are the ones served, not the ones the session believes it has: `scripts/contrib/runlog.sh --sprint <NN> --drivers` prints them per review item from the transcript (driver, effort, fresh-pass models, fallbacks); a fallback or a model change in that row is named in the statement, and so is a served driver that differs from the `--driver` the roster was resolved with (the audit pairing was then chosen for the other model);
 - what was generated: the review text and its evidence commands · the code and tests · the issue text;
 - how it was verified — only what has already happened when the statement is drafted: at B, local facts (each new test fails without its fix; suites and static checks green; live replay) · at C, the same plus the pipeline result (id and status; its URL only when one was captured) · for a review, every finding reproduced locally before posting · for an issue, computed values re-checked. A statement never claims CI before it ran;
 - a reminder that the user must personally review the work and state their responsibility in their own words. Never attest on their behalf.
 
-The skill checks that the statement starts with `AI-Generated: Yes (` and names exactly the ids that ran (the `Reviewed by:` line) and none that did not, then records the version the user actually posted in `posted-<n>.md`. A project review guide's attestation checkbox is an addition, never a replacement, and the user adds it ([below](#project-specific-review-guides)).
+The skill checks that the statement starts with `AI-Generated: Yes (`, sits in the closing **AI disclosure** block and names exactly the ids that ran (the `Reviewed by:` line) and none that did not, then records the version the user actually posted in `posted-<n>.md`. On the MR comment, a project review guide's attestation checkbox is an addition, never a replacement, and the user adds it ([below](#project-specific-review-guides)).
 
 Evidence never links into the private records repository (a maintainer cannot open `$DATA/contributions/issues/<iid>/`): only sanitized commands, outcome summaries and reviewed illustrations go in `<details><summary>` blocks in the comment or as an attachment (Uploads, above). Length outside details blocks: review comment ≤ 500 words and ≤ 6 lines per finding; manual-test report ≤ 300 words; MR description ≤ 400 words; push or issue comment 3–8 lines. Longer material moves into a details block or an attachment.
 
@@ -167,8 +182,8 @@ Exactly one path counts as a review guide: `docs/contribute/ai_review.md` (today
   | excluded by the issue or a reviewer | Out of scope | ➖ | No |
 
   The Findings bar still decides what enters: at most three note rows, and our own out-of-scope observations stay in the ledger. Put each finding's Evidence / Reachability / Fix lines under the table inside the same `<details>`, by row number. Row numbers change when the table is regenerated, so map row → F-id in `LEDGER.md`. **Not run** is the guide's name for **Not covered**.
-- **Another person's MR.** Post in this order: (1) `review-draft.md` on the **MR**: `## ` heading, the result and reviewed commit, then table, tests and Not run inside `<details>`; no separate manual-test report. (2) `issue-pointer-draft.md` on the **issue**: a placeholder for the MR comment's permalink and the number of open rows with "Yes". (3) The `/do:label` line as its own issue note.
+- **Another person's MR.** Post in this order: (1) `review-draft.md` on the **MR**: the result and reviewed commit as plain text ("Statement", Opening), then table, tests and Not run inside `<details>`; no separate manual-test report. (2) `issue-pointer-draft.md` on the **issue**: a placeholder for the MR comment's permalink and the number of open rows with "Yes", ending with the checkbox line (Disclosure, below). (3) The `/do:label` line as its own issue note.
 - **Our own MR.** Fill in the table from the `self-authored` results before Checkpoint B and fix or explain its open rows. Hand over the MR comment at Checkpoint C, after confirming the published revision. No issue pointer; never self-RTBC.
 - **Delta rounds.** Repeat the version check at the new target tip. Post on the MR, with a pointer and label note as in round 1. Name the fixed rows and their commits; after a large change or a conflict resolution post a new table. If round 1 had no table, keep its F-ids.
-- **Disclosure.** `AI-Generated: Yes (…)` stays the last line of each posted comment. Leave the guide's checkbox line (`[x] AI assisted comment, reviewed and refined by the author.`) out of the drafts: print it in the hand-off for the user to add above the `AI-Generated` line once it is true.
+- **Disclosure.** The **AI disclosure** block with `AI-Generated: Yes (…)` stays at the end of the MR comment. Leave the guide's checkbox line (`[x] AI assisted comment, reviewed and refined by the author.`) out of that draft: print it in the hand-off for the user to add below the block once it is true, where it stays visible as the guide asks. Issue notes, the pointer included, have no block and no `AI-Generated` line: their drafts end with the checkbox line, and the hand-off says to post it only after reviewing the text. Label notes carry neither.
 - **Logging.** Record the MR and issue note ids under the issue entry. In `findings.json` attach a finding only to the notes that state it; a pointer that gives only counts states none.

@@ -25,7 +25,7 @@ AI Compliance: tick exactly one box in the template's section (`contributions/re
 
 ## Issue comment
 
-<3–8 lines: what was pushed (commits), which acceptance items / review findings it addresses, the CI link, what the maintainer needs to decide (design note), ending with the drafted statement the user edits before posting; then `/do:label ~"state::needsReview"` as a separate note. Both posted by hand (tooling.md "Posting")>.
+<3–8 lines: what was pushed (commits), which acceptance items / review findings it addresses, the CI link, what the maintainer needs to decide (design note), ending with the drafted statement in its details block, which the user edits before posting; then `/do:label ~"state::needsReview"` as a separate note. Both posted by hand (tooling.md "Posting")>.
 
 ## Text checks (run each; log the pass)
 
